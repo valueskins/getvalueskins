@@ -62,6 +62,9 @@ function row(over: Partial<OwnerDealRow> = {}): OwnerDealRow {
       { kind: 'COMMISSION_TAX_INVOICE', number: 'VS/2026-27/000123' },
       { kind: 'ADVANCE_PAYMENT_RECORD', number: 'VS-PR/2026-27/000045' },
     ],
+    razorpayFeePaise: 2_089,
+    netPaise: 72_911,
+    razorpayFeeUnavailable: false,
     ...over,
   };
 }
@@ -86,6 +89,8 @@ const DRAFT = row({
   advancePaidAt: null,
   completedAt: null,
   invoices: [],
+  razorpayFeePaise: null,
+  netPaise: null,
 });
 
 function list(items: OwnerDealRow[], over: { nextCursor?: string | null; total?: number } = {}) {
@@ -127,7 +132,7 @@ describe('/owner every deal', () => {
         'By the date the deal was created. Dates in India Standard Time. Drafts included, newest first.',
       ),
     ).toBeInTheDocument();
-    expect(table.querySelectorAll('thead th')).toHaveLength(20);
+    expect(table.querySelectorAll('thead th')).toHaveLength(22);
     const [first, second] = within(table).getAllByRole('row').slice(1);
     const cell = (r: HTMLElement, label: string) => r.querySelector(`td[data-label="${label}"]`)!;
 
@@ -149,6 +154,8 @@ describe('/owner every deal', () => {
     expect(cell(first!, 'ValueSkins fee')).toHaveTextContent('₹750.00');
     expect(cell(first!, 'GST')).toHaveTextContent('₹135.00');
     expect(cell(first!, 'Brand paid')).toHaveTextContent('₹885.00');
+    expect(cell(first!, 'Razorpay fee')).toHaveTextContent('₹20.89');
+    expect(cell(first!, 'Net')).toHaveTextContent('₹729.11');
     expect(cell(first!, 'Created')).toHaveTextContent('28 Sep 2026');
     expect(cell(first!, 'Fee paid')).toHaveTextContent('2 Oct 2026');
     expect(cell(first!, 'Completed')).toHaveTextContent('7 Oct 2026');
@@ -160,6 +167,7 @@ describe('/owner every deal', () => {
 
     expect(cell(second!, 'Deal')).toHaveTextContent('VS3H8D2Q');
     expect(cell(second!, 'Status')).toHaveTextContent('Draft');
+    expect(cell(second!, 'Razorpay fee')).toHaveTextContent('None');
     expect(screen.getByText('2 deals')).toBeInTheDocument();
     expect(dealQueries(api.fetchMock).map((q) => q.toString())).toEqual(['']);
   });
@@ -206,6 +214,23 @@ describe('/owner every deal', () => {
     await waitFor(() =>
       expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=last-month&q=TestBrand'),
     );
+  });
+
+  it("says when a deal's Razorpay fee could not be loaded", async () => {
+    mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/summary': EMPTY_SUMMARY,
+      'GET /owner/deals': list([
+        row({ razorpayFeePaise: null, netPaise: null, razorpayFeeUnavailable: true }),
+      ]),
+    });
+    renderWithProviders(<OwnerPage />);
+    const table = await screen.findByRole('region', { name: 'Deals table' });
+    const fee = table.querySelector('td[data-label="Razorpay fee"]')!;
+    const net = table.querySelector('td[data-label="Net"]')!;
+    expect(fee).toHaveTextContent('Razorpay data could not be loaded');
+    expect(net).toHaveTextContent('Razorpay data could not be loaded');
+    expect(fee).not.toHaveTextContent('₹');
   });
 
   it('says when there are no deals at all', async () => {
@@ -392,6 +417,68 @@ function detail(over: Partial<OwnerDealDetailResponse> = {}): OwnerDealDetailRes
   };
 }
 
+const SETTLEMENT = {
+  id: 'setl_TEST0001',
+  amountPaise: 1_234_500,
+  feesPaise: 0,
+  taxPaise: 0,
+  status: 'processed',
+  utr: 'UTRTEST0001',
+  createdAt: '2026-10-08T05:00:00.000Z',
+};
+
+describe('/owner settlements', () => {
+  function render(settlements: unknown) {
+    mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/summary': EMPTY_SUMMARY,
+      'GET /owner/deals': list([]),
+      'GET /owner/settlements': settlements,
+    });
+    renderWithProviders(<OwnerPage />);
+  }
+
+  it('lists the latest settlements with the date, amount, fees, status and UTR', async () => {
+    render({
+      settlements: [
+        SETTLEMENT,
+        { ...SETTLEMENT, id: 'setl_TEST0002', status: 'created', utr: null, amountPaise: 50_000 },
+      ],
+    });
+    const table = await screen.findByRole('region', { name: 'Settlements table' });
+    expect(
+      screen.getByText(
+        'The latest 10 transfers from Razorpay to the bank account. A transfer covers many payments, so the date range and hidden deals do not apply.',
+      ),
+    ).toBeInTheDocument();
+    const [first, second] = within(table).getAllByRole('row').slice(1);
+    const cell = (r: HTMLElement, label: string) => r.querySelector(`td[data-label="${label}"]`)!;
+    expect(cell(first!, 'Date')).toHaveTextContent('8 Oct 2026');
+    expect(cell(first!, 'Amount')).toHaveTextContent('₹12,345.00');
+    expect(cell(first!, 'Fees')).toHaveTextContent('₹0.00');
+    expect(cell(first!, 'Status')).toHaveTextContent('Processed');
+    expect(cell(first!, 'Bank reference (UTR)')).toHaveTextContent('UTRTEST0001');
+    expect(cell(second!, 'Status')).toHaveTextContent('Created');
+    expect(cell(second!, 'Bank reference (UTR)')).toHaveTextContent('None yet');
+  });
+
+  it('says when there are no settlements', async () => {
+    render({ settlements: [] });
+    expect(await screen.findByText('No settlements yet')).toBeInTheDocument();
+  });
+
+  it('says Razorpay data could not be loaded when the settlements are missing', async () => {
+    render({ settlements: null });
+    const section = (await screen.findByRole('heading', { name: 'Settlements' })).closest(
+      'section',
+    )!;
+    expect(
+      await within(section).findByText('Razorpay data could not be loaded'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Every deal' })).toBeInTheDocument();
+  });
+});
+
 describe('/owner/deals/<id>', () => {
   it('shows every section, read only, with masked UPI IDs', async () => {
     mockApi({
@@ -406,6 +493,9 @@ describe('/owner/deals/<id>', () => {
       '/owner',
     );
     expect(screen.getByText('Test Brand Private Limited')).toBeInTheDocument();
+    const facts = screen.getByText('Net to ValueSkins', { selector: 'dt' }).closest('dl')!;
+    expect(facts).toHaveTextContent('Razorpay fee₹20.89');
+    expect(facts).toHaveTextContent('Net to ValueSkins₹729.11');
     expect(screen.getByText('29ABCDE1234F1Z5')).toBeInTheDocument();
     expect(screen.getByText(/VS-PR\/2026-27\/000045/)).toBeInTheDocument();
     expect(screen.getAllByText('VS/2026-27/000123').length).toBeGreaterThan(0);

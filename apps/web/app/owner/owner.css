@@ -226,3 +226,10 @@
   font-size: 14px;
   color: var(--hm-ink-2);
 }
+/* A Razorpay figure that could not be loaded (SPEC 12a): words, never ₹0.00. */
+.owner-unavailable {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--hm-ink-2);
+}

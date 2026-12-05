@@ -7,13 +7,14 @@ import { OwnerDealsSection } from './OwnerDealsSection';
 import { OwnerFrame, useOwnerSessionExpiry } from './OwnerFrame';
 import { OwnerCards, OwnerMonthTable, OwnerRevenueChart } from './OwnerMoney';
 import { OwnerRangePicker, rangeText } from './OwnerRangePicker';
+import { OwnerSettlements } from './OwnerSettlements';
 import { useOwnerSummary } from './ownerApi';
 import { readOwnerRange, type OwnerRangeChoice } from './ownerRange';
 
 /**
- * /owner (SPEC 12a): the date range, then the money numbers and every deal. The range and the deal
- * filters live in the page URL; the page renders inside a Suspense boundary (app/owner/page.tsx)
- * because it reads the search params.
+ * /owner (SPEC 12a): the date range, then the money numbers, the settlements and every deal. The
+ * range and the deal filters live in the page URL; the page renders inside a Suspense boundary
+ * (app/owner/page.tsx) because it reads the search params.
  */
 export function OwnerHome() {
   const params = useSearchParams();
@@ -29,6 +30,7 @@ export function OwnerHome() {
         <p className="owner-range-text">{rangeText(choice.range)}</p>
       </div>
       <OwnerMoneySection choice={choice} />
+      <OwnerSettlements />
       <OwnerDealsSection range={choice.range} />
     </OwnerFrame>
   );

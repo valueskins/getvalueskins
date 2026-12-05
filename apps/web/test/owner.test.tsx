@@ -24,6 +24,8 @@ const EMPTY_SUMMARY = {
     averageBudgetPaise: 0,
     averageFeePaise: 0,
     cancelledAfterFeeCount: 0,
+    razorpayFeesPaise: 0,
+    netPaise: 0,
   },
   months: [],
 };

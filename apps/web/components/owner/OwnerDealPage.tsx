@@ -15,6 +15,7 @@ import { formatFullDayTime } from '@/lib/dealFormat';
 import { at } from '@/lib/dealView';
 import { formatCount } from '@/lib/format';
 import { OwnerFrame, useOwnerSessionExpiry } from './OwnerFrame';
+import { DealRazorpayAmount } from './OwnerMoney';
 import { useOwnerDeal } from './ownerApi';
 
 type Detail = OwnerDealDetailResponse;
@@ -71,6 +72,17 @@ function DealFacts({ deal }: { deal: Detail['deal'] }) {
         <dd>{amount(deal.commissionGstPaise)}</dd>
         <dt>Brand paid ValueSkins</dt>
         <dd>{amount(deal.commissionTotalPaise)}</dd>
+        <dt>Razorpay fee</dt>
+        <dd>
+          <DealRazorpayAmount
+            paise={deal.razorpayFeePaise}
+            unavailable={deal.razorpayFeeUnavailable}
+          />
+        </dd>
+        <dt>Net to ValueSkins</dt>
+        <dd>
+          <DealRazorpayAmount paise={deal.netPaise} unavailable={deal.razorpayFeeUnavailable} />
+        </dd>
         <dt>Created</dt>
         <dd>{when(deal.createdAt)}</dd>
         <dt>Published</dt>
