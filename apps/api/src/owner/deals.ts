@@ -1,0 +1,219 @@
+import {
+  OWNER_DEALS_PAGE,
+  type OwnerDealDetailResponse,
+  type OwnerDealListQuery,
+  type OwnerDealListResponse,
+  type OwnerDealRow,
+} from '@valueskins/shared';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  isNull,
+  like,
+  lt,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { escapeLike, loadDealActivity } from '../admin/dealActivity.js';
+import { db } from '../db/client.js';
+import {
+  brandBilling,
+  contentUploads,
+  deals,
+  invoices,
+  ownerHiddenDeals,
+  users,
+} from '../db/schema/index.js';
+import { findDeal, notFound, parseId } from '../deals/access.js';
+import { decodeCursor, encodeCursor } from '../deals/cursor.js';
+import { DELETED_USER_NAME, iso } from '../deals/dealView.js';
+import { notHiddenFromOwner } from './hidden.js';
+import { ownerRangeInstants } from './range.js';
+
+const brand = alias(users, 'owner_brand');
+const creator = alias(users, 'owner_creator');
+
+/** Every column of a row (SPEC 12a): the deal's own columns, its brand, billing and creator. */
+const rowColumns = {
+  deal: deals,
+  brandUsername: brand.username,
+  brandName: brand.name,
+  brandDeletedAt: brand.deletedAt,
+  billingName: brandBilling.billingName,
+  gstin: brandBilling.gstin,
+  creatorUsername: creator.username,
+  creatorName: creator.name,
+  creatorDeletedAt: creator.deletedAt,
+  hiddenAt: ownerHiddenDeals.hiddenAt,
+  applicationCount: sql<number>`(select count(*) from applications where applications.deal_id = ${deals.id})::int`,
+};
+
+type RowData = {
+  deal: typeof deals.$inferSelect;
+  brandUsername: string;
+  brandName: string;
+  brandDeletedAt: Date | null;
+  billingName: string | null;
+  gstin: string | null;
+  creatorUsername: string | null;
+  creatorName: string | null;
+  creatorDeletedAt: Date | null;
+  hiddenAt: Date | null;
+  applicationCount: number;
+};
+
+function selectRows() {
+  return db
+    .select(rowColumns)
+    .from(deals)
+    .innerJoin(brand, eq(brand.id, deals.brandId))
+    .leftJoin(brandBilling, eq(brandBilling.userId, deals.brandId))
+    .leftJoin(creator, eq(creator.id, deals.creatorId))
+    .leftJoin(ownerHiddenDeals, eq(ownerHiddenDeals.dealId, deals.id));
+}
+
+/** Every invoice and payment record number of these deals, oldest first. */
+async function invoicesOf(dealIds: string[]): Promise<Map<string, OwnerDealRow['invoices']>> {
+  const byDeal = new Map<string, OwnerDealRow['invoices']>();
+  if (dealIds.length === 0) return byDeal;
+  const rows = await db
+    .select({ dealId: invoices.dealId, kind: invoices.kind, number: invoices.number })
+    .from(invoices)
+    .where(inArray(invoices.dealId, dealIds))
+    .orderBy(asc(invoices.issuedAt), asc(invoices.id));
+  for (const row of rows) {
+    const list = byDeal.get(row.dealId) ?? [];
+    list.push({ kind: row.kind, number: row.number });
+    byDeal.set(row.dealId, list);
+  }
+  return byDeal;
+}
+
+function toRow(r: RowData, invoiceList: OwnerDealRow['invoices']): OwnerDealRow {
+  const d = r.deal;
+  return {
+    id: d.id,
+    shortId: d.shortId,
+    title: d.title,
+    status: d.status,
+    hidden: r.hiddenAt !== null,
+    hiddenAt: iso(r.hiddenAt),
+    brand: r.brandDeletedAt
+      ? { username: DELETED_USER_NAME, name: null, billingName: null, gstin: null }
+      : {
+          username: r.brandUsername,
+          name: r.brandName,
+          billingName: r.billingName,
+          gstin: r.gstin,
+        },
+    creator:
+      r.creatorUsername === null
+        ? null
+        : r.creatorDeletedAt
+          ? { username: DELETED_USER_NAME, name: null }
+          : { username: r.creatorUsername, name: r.creatorName },
+    applicationCount: r.applicationCount,
+    budgetPaise: d.budgetPaise,
+    creatorAmountPaise: d.creatorAmountPaise,
+    advancePaise: d.advancePaise,
+    finalPaise: d.finalPaise,
+    commissionBasePaise: d.commissionBasePaise,
+    commissionGstPaise: d.commissionGstPaise,
+    commissionTotalPaise: d.commissionTotalPaise,
+    createdAt: d.createdAt.toISOString(),
+    publishedAt: iso(d.publishedAt),
+    confirmedAt: iso(d.confirmedAt),
+    commissionPaidAt: iso(d.commissionPaidAt),
+    advancePaidAt: iso(d.advancePaidAt),
+    completedAt: iso(d.completedAt),
+    invoices: invoiceList,
+  };
+}
+
+/**
+ * GET /api/owner/deals (SPEC 12a): every deal, drafts included, newest first, 25 a page. The range
+ * is on the deal's creation date. Hidden deals are left out unless `showHidden` is `true`.
+ */
+export async function listOwnerDeals(query: OwnerDealListQuery): Promise<OwnerDealListResponse> {
+  const filters: SQL[] = [];
+  const range = query.from && query.to ? { from: query.from, to: query.to } : null;
+  const instants = ownerRangeInstants(range);
+  if (instants) {
+    filters.push(gte(deals.createdAt, instants.start), lt(deals.createdAt, instants.end));
+  }
+  if (query.status) filters.push(eq(deals.status, query.status));
+  if (query.q) {
+    const contains = `%${escapeLike(query.q)}%`;
+    filters.push(
+      or(
+        like(deals.shortId, `${escapeLike(query.q.toUpperCase())}%`),
+        // A deleted account's anonymized username is never searched.
+        and(isNull(brand.deletedAt), ilike(brand.username, contains)),
+        and(isNull(creator.deletedAt), ilike(creator.username, contains)),
+      )!,
+    );
+  }
+  if (query.showHidden !== 'true') filters.push(notHiddenFromOwner);
+  const where = filters.length ? and(...filters) : undefined;
+
+  const after = query.cursor ? decodeCursor(query.cursor, { needsTime: false }) : null;
+  const pageWhere = after ? and(where, lt(deals.id, after.i)) : where;
+
+  const [rows, [totalRow]] = await Promise.all([
+    selectRows()
+      .where(pageWhere)
+      .orderBy(desc(deals.id))
+      .limit(OWNER_DEALS_PAGE + 1),
+    db
+      .select({ n: count() })
+      .from(deals)
+      .innerJoin(brand, eq(brand.id, deals.brandId))
+      .leftJoin(creator, eq(creator.id, deals.creatorId))
+      .where(where),
+  ]);
+
+  const page = rows.slice(0, OWNER_DEALS_PAGE);
+  const invoiceMap = await invoicesOf(page.map((r) => r.deal.id));
+  const last = page[page.length - 1];
+  return {
+    items: page.map((r) => toRow(r, invoiceMap.get(r.deal.id) ?? [])),
+    nextCursor: rows.length > OWNER_DEALS_PAGE && last ? encodeCursor({ i: last.deal.id }) : null,
+    total: totalRow?.n ?? 0,
+  };
+}
+
+/**
+ * GET /api/owner/deals/:id (SPEC 12a): read only, hidden or not. The records are the same as the
+ * admin deal page's (`loadDealActivity`); UPI IDs appear only masked.
+ */
+export async function getOwnerDeal(rawId: unknown): Promise<OwnerDealDetailResponse> {
+  const deal = await findDeal(parseId(rawId));
+  if (!deal) throw notFound();
+
+  const [[row], invoiceMap, activity, uploads] = await Promise.all([
+    selectRows().where(eq(deals.id, deal.id)).limit(1),
+    invoicesOf([deal.id]),
+    loadDealActivity(deal),
+    db
+      .select({ link: contentUploads.link, uploadedAt: contentUploads.uploadedAt })
+      .from(contentUploads)
+      .where(eq(contentUploads.dealId, deal.id))
+      .orderBy(asc(contentUploads.uploadedAt), asc(contentUploads.id)),
+  ]);
+  if (!row) throw notFound();
+
+  return {
+    deal: toRow(row, invoiceMap.get(deal.id) ?? []),
+    contentLink: deal.contentLink,
+    contentUploads: uploads.map((u) => ({ link: u.link, uploadedAt: u.uploadedAt.toISOString() })),
+    ...activity,
+  };
+}
