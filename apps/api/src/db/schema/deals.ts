@@ -88,6 +88,8 @@ export const deals = pgTable(
     index('deals_application_deadline_idx').on(t.applicationDeadline),
     index('deals_content_upload_deadline_idx').on(t.contentUploadDeadline),
     index('deals_deal_deadline_idx').on(t.dealDeadline),
+    // The owner deal table (SPEC 12a) filters by the date the deal was created.
+    index('deals_created_at_idx').on(t.createdAt),
     // The owner page (SPEC 12a) filters and groups every number by the date the fee was paid.
     index('deals_commission_paid_at_idx')
       .on(t.commissionPaidAt)
