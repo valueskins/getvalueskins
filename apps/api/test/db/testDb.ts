@@ -23,6 +23,8 @@ const TABLES_IN_DELETE_ORDER = [
   'webhook_events',
   'rate_limiter_points',
   'job_runs',
+  'owner_login_codes',
+  'owner_sessions',
   'users',
 ];
 

@@ -21,13 +21,14 @@ export function getCookie(req: Pick<IncomingMessage, 'headers'>, name: string): 
   return undefined;
 }
 
-function cookieOptions(env: Env, maxAge: number) {
+/** HttpOnly, Secure, SameSite=Lax, on `COOKIE_DOMAIN` (none on localhost). The owner cookie narrows the path. */
+export function cookieOptions(env: Env, maxAge: number, path = '/') {
   return {
     httpOnly: true,
     secure: true,
     sameSite: 'lax' as const,
     domain: env.COOKIE_DOMAIN || undefined,
-    path: '/',
+    path,
     maxAge,
   };
 }

@@ -606,6 +606,7 @@ These are staging's settings. Rows that say `render.yaml` mean the earlier file 
 | `EMAIL_FROM`               | `ValueSkins <notifications@valueskins.com>`                      | `render.yaml`                                                                                                                          |
 | `EMAIL_TRANSPORT`          | `resend`                                                         | `render.yaml`; `console` is refused in production                                                                                      |
 | `ADMIN_INSTAGRAM_USER_IDS` | prompted (`none`, then your id)                                  | section 14                                                                                                                             |
+| `OWNER_EMAIL`              | optional, set by hand                                            | The one address that may log in to `/owner` (section 21.13). Leave it out to keep owner login closed on staging                        |
 | `SUPPORT_EMAIL`            | `founder@valueskins.com`                                         | `render.yaml`. Required, with no default anywhere. The one address users write to: every email footer, the reply-to and error messages |
 | `DISPUTE_EMAIL`            | omitted (defaults to `SUPPORT_EMAIL`)                            | optional: where disputes and admin alerts go, if not the support address                                                               |
 | `ENABLE_DEV_LOGIN`         | `true`                                                           | `render.yaml`; the variable is required, and must be `false` in production (section 21)                                                |
@@ -740,6 +741,7 @@ Cookies: the web app and the API are both under `valueskins.com`, so the session
 | `EMAIL_FROM`               | `ValueSkins <notifications@valueskins.com>` (file)               | The Resend sending domain                                                                                                                                                                    | Engineer                                           |
 | `EMAIL_TRANSPORT`          | `resend` (file)                                                  | The API refuses `console` in production                                                                                                                                                      | Engineer                                           |
 | `ADMIN_INSTAGRAM_USER_IDS` | prompted: `none` at first, then the admins' ids, comma-separated | Each admin's `instagram_user_id`, read from the database after they sign in once (section 14, run from your own machine: section 21.4). An admin signs in again to pick it up                | Engineer reads it, the admin signs in              |
+| `OWNER_EMAIL`              | prompted: the owner's email address                              | The one address that may log in to `/owner` (section 21.13). Never write it in the repository, which is public. Without it, owner login is closed and the API still starts                   | Founders decide, Engineer sets it                  |
 | `SUPPORT_EMAIL`            | `founder@valueskins.com` (file)                                  | The mailbox users write to. It is the reply-to and the footer of every email. `DISPUTE_EMAIL` follows it                                                                                     | Founders (the mailbox must exist and receive mail) |
 | `ENABLE_DEV_LOGIN`         | `false` (file)                                                   | The variable is required; the API refuses `true` in production                                                                                                                               | Engineer                                           |
 | `AUTH_EMAIL_ENABLED`       | `false` (file)                                                   | The API refuses `true` in production. Sign-in is Instagram only                                                                                                                              | Engineer                                           |
@@ -999,3 +1001,30 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 - The dump wakes Neon's compute for a few minutes a day, which is negligible against the 100 compute-unit hours a month (section 21.8). If those hours run out, Neon suspends the compute and the backup fails until the next billing period.
 - Rotating the key: make a new pair, change `BACKUP_AGE_RECIPIENT`, and keep the old private key for as long as old artifacts (30 days) may be needed.
 - A backup is a copy of production data. Handle a decrypted dump like the database itself: use it on a trusted machine and delete it afterwards.
+
+### 21.13 The owner page
+
+`https://valueskins.com/owner` is a private page for the company owner (SPEC 12a). It has its own login: a 6-digit code emailed to one address, `OWNER_EMAIL`. It has nothing to do with `/admin` or `ADMIN_INSTAGRAM_USER_IDS`, and it works while user email sign-in (`AUTH_EMAIL_ENABLED`) is off.
+
+**Who:** the Founders choose the address, the Engineer sets it.
+
+**Setting `OWNER_EMAIL` on Render.**
+
+1. Render > service `valueskins-api` > **Environment**. When the Blueprint is applied, Render prompts for `OWNER_EMAIL` (`sync: false` in `render.yaml`); otherwise add it there.
+2. Enter the owner's address, for example `owner@example.com` with the real one in its place. Spaces around it and capital letters do not matter. Never put the real address in the repository, a pull request or a document in it: the repository is public.
+3. Save. The service restarts with the new value. No deploy is needed.
+
+**Closed when empty.** Without `OWNER_EMAIL`, owner login is closed to everyone: the login page still answers "If this email is allowed, a code has been sent." for any address, but no code is made or sent. The API starts normally. To close owner login later, delete the variable in the dashboard. Do not enter a placeholder such as `none`: the API refuses to start when `OWNER_EMAIL` is set to something that is not an email address.
+
+**Logging in for the first time.**
+
+1. Open `https://valueskins.com/owner`. It goes to `/owner/login`.
+2. Enter the address in `OWNER_EMAIL` and click **Send code**.
+3. The email "Your ValueSkins owner login code" arrives from `notifications@valueskins.com` (check spam). Enter the code within 10 minutes and click **Log in**. You land on `/owner`.
+4. **Log out** ends the session. A session lasts 12 hours from login and is never extended: after that the page goes back to `/owner/login`.
+
+**Limits.** A code works once, and stops working after 5 wrong tries or 10 minutes. A new code cancels the older one. At most 5 codes are sent in an hour; a 6th request in that hour gets the usual answer but no email, so wait for the hour to pass. Each IP address may try the two login steps 10 times an hour (then a 15-minute pause).
+
+**What ends every owner session.** Changing `OWNER_EMAIL`, deleting it, or changing `SESSION_SECRET`. The owner tables store a keyed hash of the address, never the address itself, and the key is `SESSION_SECRET`.
+
+**Staging.** The same works on `https://staging.valueskins.com/owner` once `OWNER_EMAIL` is set on `valueskins-api-staging` (section 18). Staging's owner cookie has its own name (`vs_session_staging_owner`), so it never mixes with production's (`vs_session_owner`).

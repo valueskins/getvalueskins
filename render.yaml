@@ -105,6 +105,10 @@ services:
       # Enter `none` at first, then the admins' Instagram user ids, comma-separated.
       - key: ADMIN_INSTAGRAM_USER_IDS
         sync: false
+      # The one address that may log in to the owner page (docs/DEPLOYMENT.md section 21.13). Never
+      # written here: the repository is public. Without it, owner login is closed and the API still starts.
+      - key: OWNER_EMAIL
+        sync: false
       # The address users write to. DISPUTE_EMAIL is omitted on purpose: it defaults to this.
       - key: SUPPORT_EMAIL
         value: founder@valueskins.com

@@ -23,6 +23,8 @@ const EXPECTED_TABLES = [
   'meta_deletion_requests',
   'rate_limiter_points',
   'job_runs',
+  'owner_login_codes',
+  'owner_sessions',
 ];
 
 describe('migrations', () => {

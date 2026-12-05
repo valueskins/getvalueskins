@@ -22,6 +22,7 @@ const BASE_RAW_ENV: NodeJS.ProcessEnv = {
   EMAIL_FROM: 'notifications@valueskins.com',
   EMAIL_TRANSPORT: 'console',
   ADMIN_INSTAGRAM_USER_IDS: '',
+  OWNER_EMAIL: '',
   SUPPORT_EMAIL: 'valueskinsfounder@gmail.com',
   ENABLE_DEV_LOGIN: 'true',
   COMPANY_LEGAL_NAME: 'Valueskins Private Limited',

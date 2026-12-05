@@ -45,6 +45,31 @@ describe('send()', () => {
     expect(rows[0]?.sentAt).not.toBeNull();
   });
 
+  it('redactInLog keeps a value out of the stored copy but sends it in the email', async () => {
+    let sentText = '';
+    server.use(
+      http.post('https://api.resend.com/emails', async ({ request }) => {
+        sentText = ((await request.json()) as { text: string }).text;
+        return HttpResponse.json({ id: 'email_redacted' });
+      }),
+    );
+    const env = buildTestEnv({ EMAIL_TRANSPORT: 'resend' });
+
+    const result = await send(
+      'OWNER_LOGIN_CODE',
+      'owner@example.test',
+      { code: '482913', expiresInMinutes: 10 },
+      env,
+      { redactInLog: ['482913'] },
+    );
+
+    expect(result.status).toBe('SENT');
+    expect(sentText).toContain('482913');
+    const [row] = await db.select().from(emailLog).where(eq(emailLog.id, result.emailLogId));
+    expect(row!.bodyText).not.toContain('482913');
+    expect(row!.bodyText).toContain('Your ValueSkins owner login code is ******.');
+  });
+
   it('a failed Resend send resolves with a FAILED row, never throws', async () => {
     server.use(
       http.post('https://api.resend.com/emails', () =>

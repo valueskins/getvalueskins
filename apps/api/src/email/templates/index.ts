@@ -26,6 +26,7 @@ import { launchCreatorsTemplate } from './launchCreators.js';
 import { newApplicationTemplate } from './newApplication.js';
 import { reviewReminderTemplate } from './reviewReminder.js';
 import { signInCodeTemplate } from './signInCode.js';
+import { ownerLoginCodeTemplate } from './ownerLoginCode.js';
 import { verifyEmailTemplate } from './verifyEmail.js';
 import { youWereSelectedTemplate } from './youWereSelected.js';
 
@@ -60,6 +61,7 @@ export const templateRegistry: TemplateRegistry = {
   DIRECT_PAYMENT_CONFIRM_REMINDER: directPaymentConfirmReminderTemplate,
   ADMIN_ALERT: adminAlertTemplate,
   SIGN_IN_CODE: signInCodeTemplate,
+  OWNER_LOGIN_CODE: ownerLoginCodeTemplate,
   LAUNCH_BRANDS: launchBrandsTemplate,
   LAUNCH_CREATORS: launchCreatorsTemplate,
 };
