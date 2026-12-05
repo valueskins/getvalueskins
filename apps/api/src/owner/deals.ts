@@ -1,5 +1,6 @@
 import {
   OWNER_DEALS_PAGE,
+  netAfterFeesPaise,
   type OwnerDealDetailResponse,
   type OwnerDealListQuery,
   type OwnerDealListResponse,
@@ -30,6 +31,7 @@ import {
   deals,
   invoices,
   ownerHiddenDeals,
+  payments,
   users,
 } from '../db/schema/index.js';
 import { findDeal, notFound, parseId } from '../deals/access.js';
@@ -37,6 +39,7 @@ import { decodeCursor, encodeCursor } from '../deals/cursor.js';
 import { DELETED_USER_NAME, iso } from '../deals/dealView.js';
 import { notHiddenFromOwner } from './hidden.js';
 import { ownerRangeInstants } from './range.js';
+import { UNAVAILABLE, type Maybe, type OwnerRazorpay } from './razorpayData.js';
 
 const brand = alias(users, 'owner_brand');
 const creator = alias(users, 'owner_creator');
@@ -53,6 +56,9 @@ const rowColumns = {
   creatorName: creator.name,
   creatorDeletedAt: creator.deletedAt,
   hiddenAt: ownerHiddenDeals.hiddenAt,
+  feePaymentRowId: payments.id,
+  feeRazorpayPaymentId: payments.razorpayPaymentId,
+  savedFeePaise: payments.razorpayFeePaise,
   applicationCount: sql<number>`(select count(*) from applications where applications.deal_id = ${deals.id})::int`,
 };
 
@@ -67,17 +73,60 @@ type RowData = {
   creatorName: string | null;
   creatorDeletedAt: Date | null;
   hiddenAt: Date | null;
+  feePaymentRowId: string | null;
+  feeRazorpayPaymentId: string | null;
+  savedFeePaise: number | null;
   applicationCount: number;
 };
 
 function selectRows() {
-  return db
-    .select(rowColumns)
-    .from(deals)
-    .innerJoin(brand, eq(brand.id, deals.brandId))
-    .leftJoin(brandBilling, eq(brandBilling.userId, deals.brandId))
-    .leftJoin(creator, eq(creator.id, deals.creatorId))
-    .leftJoin(ownerHiddenDeals, eq(ownerHiddenDeals.dealId, deals.id));
+  return (
+    db
+      .select(rowColumns)
+      .from(deals)
+      .innerJoin(brand, eq(brand.id, deals.brandId))
+      .leftJoin(brandBilling, eq(brandBilling.userId, deals.brandId))
+      .leftJoin(creator, eq(creator.id, deals.creatorId))
+      .leftJoin(ownerHiddenDeals, eq(ownerHiddenDeals.dealId, deals.id))
+      // A deal has at most one captured ValueSkins fee payment (a unique index), so no row repeats.
+      .leftJoin(
+        payments,
+        and(
+          eq(payments.dealId, deals.id),
+          eq(payments.type, 'COMMISSION'),
+          eq(payments.status, 'CAPTURED'),
+        ),
+      )
+  );
+}
+
+/** Missing fees are asked of Razorpay at most this many at a time. */
+const FEE_FETCH_CONCURRENCY = 5;
+
+/**
+ * Razorpay's fee on each row's captured fee payment (SPEC 12a): the fee saved at capture, or, when
+ * none was saved, Razorpay's answer. A row without a captured fee payment has no entry.
+ */
+async function razorpayFeesOf(
+  rows: RowData[],
+  razorpay: OwnerRazorpay,
+): Promise<Map<string, Maybe<number>>> {
+  const fees = new Map<string, Maybe<number>>();
+  const missing: RowData[] = [];
+  for (const r of rows) {
+    if (r.feePaymentRowId === null) continue;
+    if (r.savedFeePaise !== null) fees.set(r.deal.id, r.savedFeePaise);
+    else if (r.feeRazorpayPaymentId === null) fees.set(r.deal.id, UNAVAILABLE);
+    else missing.push(r);
+  }
+  for (let i = 0; i < missing.length; i += FEE_FETCH_CONCURRENCY) {
+    const batch = missing.slice(i, i + FEE_FETCH_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map((r) => razorpay.paymentFee(r.feeRazorpayPaymentId!)),
+    );
+    batch.forEach((r, j) => fees.set(r.deal.id, results[j]!));
+  }
+  return fees;
 }
 
 /** Every invoice and payment record number of these deals, oldest first. */
@@ -97,8 +146,13 @@ async function invoicesOf(dealIds: string[]): Promise<Map<string, OwnerDealRow['
   return byDeal;
 }
 
-function toRow(r: RowData, invoiceList: OwnerDealRow['invoices']): OwnerDealRow {
+function toRow(
+  r: RowData,
+  invoiceList: OwnerDealRow['invoices'],
+  fee: Maybe<number> | undefined,
+): OwnerDealRow {
   const d = r.deal;
+  const feePaise = fee === undefined || fee === UNAVAILABLE ? null : fee;
   return {
     id: d.id,
     shortId: d.shortId,
@@ -135,6 +189,12 @@ function toRow(r: RowData, invoiceList: OwnerDealRow['invoices']): OwnerDealRow 
     advancePaidAt: iso(d.advancePaidAt),
     completedAt: iso(d.completedAt),
     invoices: invoiceList,
+    razorpayFeePaise: feePaise,
+    netPaise:
+      feePaise === null || d.commissionBasePaise === null
+        ? null
+        : netAfterFeesPaise(d.commissionBasePaise, feePaise),
+    razorpayFeeUnavailable: fee === UNAVAILABLE,
   };
 }
 
@@ -142,7 +202,10 @@ function toRow(r: RowData, invoiceList: OwnerDealRow['invoices']): OwnerDealRow 
  * GET /api/owner/deals (SPEC 12a): every deal, drafts included, newest first, 25 a page. The range
  * is on the deal's creation date. Hidden deals are left out unless `showHidden` is `true`.
  */
-export async function listOwnerDeals(query: OwnerDealListQuery): Promise<OwnerDealListResponse> {
+export async function listOwnerDeals(
+  query: OwnerDealListQuery,
+  razorpay: OwnerRazorpay,
+): Promise<OwnerDealListResponse> {
   const filters: SQL[] = [];
   const range = query.from && query.to ? { from: query.from, to: query.to } : null;
   const instants = ownerRangeInstants(range);
@@ -181,10 +244,13 @@ export async function listOwnerDeals(query: OwnerDealListQuery): Promise<OwnerDe
   ]);
 
   const page = rows.slice(0, OWNER_DEALS_PAGE);
-  const invoiceMap = await invoicesOf(page.map((r) => r.deal.id));
+  const [invoiceMap, fees] = await Promise.all([
+    invoicesOf(page.map((r) => r.deal.id)),
+    razorpayFeesOf(page, razorpay),
+  ]);
   const last = page[page.length - 1];
   return {
-    items: page.map((r) => toRow(r, invoiceMap.get(r.deal.id) ?? [])),
+    items: page.map((r) => toRow(r, invoiceMap.get(r.deal.id) ?? [], fees.get(r.deal.id))),
     nextCursor: rows.length > OWNER_DEALS_PAGE && last ? encodeCursor({ i: last.deal.id }) : null,
     total: totalRow?.n ?? 0,
   };
@@ -194,7 +260,10 @@ export async function listOwnerDeals(query: OwnerDealListQuery): Promise<OwnerDe
  * GET /api/owner/deals/:id (SPEC 12a): read only, hidden or not. The records are the same as the
  * admin deal page's (`loadDealActivity`); UPI IDs appear only masked.
  */
-export async function getOwnerDeal(rawId: unknown): Promise<OwnerDealDetailResponse> {
+export async function getOwnerDeal(
+  rawId: unknown,
+  razorpay: OwnerRazorpay,
+): Promise<OwnerDealDetailResponse> {
   const deal = await findDeal(parseId(rawId));
   if (!deal) throw notFound();
 
@@ -209,9 +278,10 @@ export async function getOwnerDeal(rawId: unknown): Promise<OwnerDealDetailRespo
       .orderBy(asc(contentUploads.uploadedAt), asc(contentUploads.id)),
   ]);
   if (!row) throw notFound();
+  const fees = await razorpayFeesOf([row], razorpay);
 
   return {
-    deal: toRow(row, invoiceMap.get(deal.id) ?? []),
+    deal: toRow(row, invoiceMap.get(deal.id) ?? [], fees.get(deal.id)),
     contentLink: deal.contentLink,
     contentUploads: uploads.map((u) => ({ link: u.link, uploadedAt: u.uploadedAt.toISOString() })),
     ...activity,

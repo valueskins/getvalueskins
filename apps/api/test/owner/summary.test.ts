@@ -37,6 +37,8 @@ const ZERO_MONTH = {
   creatorsEarnedPaise: 0,
   revenuePaise: 0,
   gstPaise: 0,
+  razorpayFeesPaise: 0,
+  netPaise: 0,
 };
 
 let ids: Record<
@@ -124,6 +126,8 @@ describe('GET /api/owner/summary', () => {
         averageBudgetPaise: 0,
         averageFeePaise: 0,
         cancelledAfterFeeCount: 0,
+        razorpayFeesPaise: 0,
+        netPaise: 0,
       },
       months: [],
     });
@@ -144,6 +148,9 @@ describe('GET /api/owner/summary', () => {
       averageBudgetPaise: 958_325,
       averageFeePaise: 85_125,
       cancelledAfterFeeCount: 1,
+      // No fee payment rows in this seed: Razorpay fees are covered in razorpay.test.ts.
+      razorpayFeesPaise: 0,
+      netPaise: 4 * 75_000,
     });
     // From the first paid month to the current month, with empty months as zeros.
     const months = res.body.months as { month: string }[];
@@ -167,6 +174,8 @@ describe('GET /api/owner/summary', () => {
       creatorsEarnedPaise: 425_000,
       revenuePaise: 75_000,
       gstPaise: 0,
+      razorpayFeesPaise: 0,
+      netPaise: 75_000,
     });
     expect(months[1]).toEqual({ month: '2026-01', ...ZERO_MONTH });
     expect(months[9]).toEqual({
@@ -176,6 +185,8 @@ describe('GET /api/owner/summary', () => {
       creatorsEarnedPaise: 1_911_500,
       revenuePaise: 75_000,
       gstPaise: 13_500,
+      razorpayFeesPaise: 0,
+      netPaise: 75_000,
     });
     expect(months[10]).toEqual({
       month: '2026-10',
@@ -184,6 +195,8 @@ describe('GET /api/owner/summary', () => {
       creatorsEarnedPaise: 911_500 + 244_800,
       revenuePaise: 150_000,
       gstPaise: 27_000,
+      razorpayFeesPaise: 0,
+      netPaise: 150_000,
     });
   });
 
@@ -202,6 +215,8 @@ describe('GET /api/owner/summary', () => {
         creatorsEarnedPaise: 1_911_500,
         revenuePaise: 75_000,
         gstPaise: 13_500,
+        razorpayFeesPaise: 0,
+        netPaise: 75_000,
       },
     ]);
 
@@ -230,6 +245,8 @@ describe('GET /api/owner/summary', () => {
         creatorsEarnedPaise: 425_000,
         revenuePaise: 75_000,
         gstPaise: 0,
+        razorpayFeesPaise: 0,
+        netPaise: 75_000,
       },
       { month: '2026-01', ...ZERO_MONTH },
     ]);

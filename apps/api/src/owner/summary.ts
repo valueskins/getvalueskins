@@ -1,14 +1,16 @@
 import {
   averagePaise,
+  netAfterFeesPaise,
   type OwnerDateRange,
   type OwnerSummaryMonth,
   type OwnerSummaryResponse,
 } from '@valueskins/shared';
-import { and, gte, isNotNull, lt, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gte, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { deals } from '../db/schema/index.js';
+import { deals, payments } from '../db/schema/index.js';
 import { notHiddenFromOwner } from './hidden.js';
 import { istMonthOf, monthsBetween, ownerRangeInstants } from './range.js';
+import { UNAVAILABLE, type OwnerRazorpay } from './razorpayData.js';
 
 /** A Postgres sum or count, sent as text so no float is ever involved, as a safe integer. */
 function toSafeInteger(value: string | number | null): number {
@@ -38,6 +40,7 @@ const TOTALS = {
 export async function ownerSummary(
   range: OwnerDateRange | null,
   now: Date,
+  razorpay: OwnerRazorpay,
 ): Promise<OwnerSummaryResponse> {
   const instants = ownerRangeInstants(range);
   const conditions: SQL[] = [isNotNull(deals.commissionPaidAt), notHiddenFromOwner];
@@ -63,6 +66,8 @@ export async function ownerSummary(
     .where(where)
     .groupBy(MONTH_IST);
 
+  const feesByMonth = await razorpayFeesByMonth(where, razorpay);
+
   const paidDeals = toSafeInteger(totals?.paidDeals ?? 0);
   const totalDealValuePaise = toSafeInteger(totals?.totalDealValuePaise ?? 0);
   const brandsPaidPaise = toSafeInteger(totals?.brandsPaidPaise ?? 0);
@@ -77,16 +82,23 @@ export async function ownerSummary(
   const months: OwnerSummaryMonth[] = firstMonth
     ? monthsBetween(firstMonth, lastMonth).map((month) => {
         const row = byMonth.get(month);
+        const revenuePaise = toSafeInteger(row?.revenuePaise ?? 0);
+        const feesPaise = feesByMonth ? (feesByMonth.get(month) ?? 0) : null;
         return {
           month,
           paidDeals: toSafeInteger(row?.paidDeals ?? 0),
           totalDealValuePaise: toSafeInteger(row?.totalDealValuePaise ?? 0),
           creatorsEarnedPaise: toSafeInteger(row?.creatorsEarnedPaise ?? 0),
-          revenuePaise: toSafeInteger(row?.revenuePaise ?? 0),
+          revenuePaise,
           gstPaise: toSafeInteger(row?.gstPaise ?? 0),
+          razorpayFeesPaise: feesPaise,
+          netPaise: feesPaise === null ? null : netAfterFeesPaise(revenuePaise, feesPaise),
         };
       })
     : [];
+
+  const revenuePaise = toSafeInteger(totals?.revenuePaise ?? 0);
+  const feesPaise = feesByMonth ? sumOf(feesByMonth.values()) : null;
 
   return {
     range: { from: range?.from ?? null, to: range?.to ?? null },
@@ -94,13 +106,64 @@ export async function ownerSummary(
       paidDeals,
       totalDealValuePaise,
       creatorsEarnedPaise: toSafeInteger(totals?.creatorsEarnedPaise ?? 0),
-      revenuePaise: toSafeInteger(totals?.revenuePaise ?? 0),
+      revenuePaise,
       gstPaise: toSafeInteger(totals?.gstPaise ?? 0),
       brandsPaidPaise,
       averageBudgetPaise: averagePaise(totalDealValuePaise, paidDeals),
       averageFeePaise: averagePaise(brandsPaidPaise, paidDeals),
       cancelledAfterFeeCount: toSafeInteger(totals?.cancelledAfterFee ?? 0),
+      razorpayFeesPaise: feesPaise,
+      netPaise: feesPaise === null ? null : netAfterFeesPaise(revenuePaise, feesPaise),
     },
     months,
   };
+}
+
+function sumOf(values: Iterable<number>): number {
+  let total = 0;
+  for (const v of values) total += v;
+  if (!Number.isSafeInteger(total)) throw new Error('owner summary: a total is not a safe integer');
+  return total;
+}
+
+/**
+ * Razorpay's fees (SPEC 12a) on the same deals as the revenue, by India Standard Time month: each
+ * deal's one captured ValueSkins fee payment, with the `fee` saved at capture (it includes Razorpay's
+ * GST, so `tax` is never added). A payment without a saved fee is asked of Razorpay. Null when any
+ * of those could not be loaded, so a total never leaves a fee out.
+ */
+async function razorpayFeesByMonth(
+  where: SQL | undefined,
+  razorpay: OwnerRazorpay,
+): Promise<Map<string, number> | null> {
+  const capturedFee = and(
+    eq(payments.dealId, deals.id),
+    eq(payments.type, 'COMMISSION'),
+    eq(payments.status, 'CAPTURED'),
+  );
+  const saved = await db
+    .select({
+      month: MONTH_IST,
+      feesPaise: sql<string>`coalesce(sum(${payments.razorpayFeePaise}), 0)::text`,
+    })
+    .from(deals)
+    .innerJoin(payments, capturedFee)
+    .where(and(where, isNotNull(payments.razorpayFeePaise)))
+    .groupBy(MONTH_IST);
+  const missing = await db
+    .select({ month: MONTH_IST, paymentId: payments.razorpayPaymentId })
+    .from(deals)
+    .innerJoin(payments, capturedFee)
+    .where(and(where, isNull(payments.razorpayFeePaise)));
+
+  const byMonth = new Map(saved.map((row) => [row.month, toSafeInteger(row.feesPaise)]));
+  if (missing.length === 0) return byMonth;
+  // A captured payment always has its Razorpay id; one without cannot be asked about.
+  if (missing.some((row) => !row.paymentId)) return null;
+  const live = await razorpay.paymentFees(missing.map((row) => row.paymentId!));
+  if (live === UNAVAILABLE) return null;
+  for (const row of missing) {
+    byMonth.set(row.month, (byMonth.get(row.month) ?? 0) + live.get(row.paymentId!)!);
+  }
+  return byMonth;
 }
