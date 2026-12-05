@@ -39,7 +39,7 @@ import { decodeCursor, encodeCursor } from '../deals/cursor.js';
 import { DELETED_USER_NAME, iso } from '../deals/dealView.js';
 import { notHiddenFromOwner } from './hidden.js';
 import { ownerRangeInstants } from './range.js';
-import { UNAVAILABLE, type Maybe, type OwnerRazorpay } from './razorpayData.js';
+import { isValidFee, UNAVAILABLE, type Maybe, type OwnerRazorpay } from './razorpayData.js';
 
 const brand = alias(users, 'owner_brand');
 const creator = alias(users, 'owner_creator');
@@ -105,7 +105,7 @@ const FEE_FETCH_CONCURRENCY = 5;
 
 /**
  * Razorpay's fee on each row's captured fee payment (SPEC 12a): the fee saved at capture, or, when
- * none was saved, Razorpay's answer. A row without a captured fee payment has no entry.
+ * none valid was saved, Razorpay's answer. A row without a captured fee payment has no entry.
  */
 async function razorpayFeesOf(
   rows: RowData[],
@@ -115,7 +115,7 @@ async function razorpayFeesOf(
   const missing: RowData[] = [];
   for (const r of rows) {
     if (r.feePaymentRowId === null) continue;
-    if (r.savedFeePaise !== null) fees.set(r.deal.id, r.savedFeePaise);
+    if (isValidFee(r.savedFeePaise)) fees.set(r.deal.id, r.savedFeePaise);
     else if (r.feeRazorpayPaymentId === null) fees.set(r.deal.id, UNAVAILABLE);
     else missing.push(r);
   }

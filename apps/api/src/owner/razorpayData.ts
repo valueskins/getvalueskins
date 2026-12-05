@@ -9,9 +9,23 @@ export const OWNER_RAZORPAY_CACHE_MS = 10 * 60 * 1000;
 /** One attempt gives up after 5 seconds, and is tried once more, so an outage costs seconds. */
 const OWNER_RAZORPAY_TIMEOUT_MS = 5_000;
 const OWNER_RAZORPAY_RETRIES = 1;
-/** Settlements from the last 60 days are asked for, 100 at most (Razorpay's limit). */
-const SETTLEMENT_WINDOW_MS = 60 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * Settlements are asked for over the last 60 days, then the last 365, then with no start, until 10
+ * are found: 100 at most each time (Razorpay's limit), so a quiet spell never hides older ones.
+ */
+const SETTLEMENT_WINDOWS_MS: Array<number | null> = [60 * DAY_MS, 365 * DAY_MS, null];
 const SETTLEMENT_COUNT = 100;
+/** The summary asks Razorpay for at most this many missing fees; more answers unavailable. */
+export const MAX_LIVE_FEES = 50;
+/** A fee Razorpay could not give: not kept in the cache, so the next load asks again. */
+class NoFeeError extends Error {}
+
+/** A fee is a whole, non-negative number of paise; anything else is treated as not loaded. */
+export function isValidFee(value: number | null | undefined): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 /** Missing payment fees are fetched at most this many at a time. */
 const FEE_FETCH_CONCURRENCY = 5;
 
@@ -44,6 +58,7 @@ export function createOwnerRazorpay(deps: OwnerRazorpayDeps) {
     const nowMs = deps.now().getTime();
     const hit = cache.get(key);
     if (hit && hit.expiresAt > nowMs) return hit.value as T;
+    if (hit) cache.delete(key);
     if (!configured) return UNAVAILABLE;
     try {
       const value = await load();
@@ -54,7 +69,6 @@ export function createOwnerRazorpay(deps: OwnerRazorpayDeps) {
         {
           what: key.split(':')[0],
           status: error instanceof RazorpayApiError ? error.status : null,
-          code: error instanceof RazorpayApiError ? error.razorpayCode : null,
         },
         'owner page: Razorpay data could not be loaded',
       );
@@ -62,13 +76,16 @@ export function createOwnerRazorpay(deps: OwnerRazorpayDeps) {
     }
   }
 
-  /** Razorpay's fee on one payment, including Razorpay's GST. Unavailable when Razorpay has none. */
+  /**
+   * Razorpay's fee on one payment, including Razorpay's GST. Unavailable, and not kept, when
+   * Razorpay has no fee or a fee that is not a whole, non-negative number of paise.
+   */
   async function paymentFee(paymentId: string): Promise<Maybe<number>> {
-    const fee = await cached(`payment:${paymentId}`, async () => {
+    return cached(`payment:${paymentId}`, async () => {
       const payment = await client.fetchPayment(paymentId);
-      return payment.fee ?? null;
+      if (!isValidFee(payment.fee)) throw new NoFeeError();
+      return payment.fee;
     });
-    return fee === null ? UNAVAILABLE : fee;
   }
 
   return {
@@ -96,9 +113,14 @@ export function createOwnerRazorpay(deps: OwnerRazorpayDeps) {
     /** The latest settlements, newest first: Razorpay does not document its order, so we sort. */
     async latestSettlements(): Promise<Maybe<OwnerSettlement[]>> {
       return cached('settlements', async () => {
-        const from = Math.floor((deps.now().getTime() - SETTLEMENT_WINDOW_MS) / 1000);
-        const list = await client.listSettlements({ from, count: SETTLEMENT_COUNT });
-        return [...list.items]
+        let items: Awaited<ReturnType<typeof client.listSettlements>>['items'] = [];
+        for (const windowMs of SETTLEMENT_WINDOWS_MS) {
+          const from =
+            windowMs === null ? undefined : Math.floor((deps.now().getTime() - windowMs) / 1000);
+          items = (await client.listSettlements({ from, count: SETTLEMENT_COUNT })).items;
+          if (items.length >= OWNER_SETTLEMENTS_SHOWN) break;
+        }
+        return [...items]
           .sort((a, b) => b.created_at - a.created_at || (a.id < b.id ? 1 : -1))
           .slice(0, OWNER_SETTLEMENTS_SHOWN)
           .map((s): OwnerSettlement => ({

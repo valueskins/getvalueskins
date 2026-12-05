@@ -26,8 +26,8 @@ export interface RazorpayClientOptions {
 }
 
 export interface ListSettlementsQuery {
-  /** Unix seconds: settlements made from this moment on. */
-  from: number;
+  /** Unix seconds: settlements made from this moment on. Left out, Razorpay applies no start. */
+  from?: number;
   /** At most 100 (Razorpay's limit). */
   count: number;
 }
@@ -133,7 +133,7 @@ export function createRazorpayClient(
     listSettlements: (query: ListSettlementsQuery) =>
       request(
         'GET',
-        `/v1/settlements?from=${query.from}&count=${query.count}`,
+        `/v1/settlements?${query.from === undefined ? '' : `from=${query.from}&`}count=${query.count}`,
         razorpaySettlementListSchema,
       ),
   };

@@ -1,4 +1,5 @@
 import { computeBreakdown } from '@valueskins/shared';
+import { eq } from 'drizzle-orm';
 import type { Express } from 'express';
 import { delay, http as mswHttp, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -71,7 +72,8 @@ function handlers() {
       });
     }),
     mswHttp.get(`${RAZORPAY}/v1/settlements`, ({ request }) => {
-      fake.settlementCalls.push(new URL(request.url));
+      const url = new URL(request.url);
+      fake.settlementCalls.push(url);
       if (fake.settlementStatus !== 200) {
         return HttpResponse.json(
           { error: { code: 'SERVER_ERROR' } },
@@ -81,7 +83,12 @@ function handlers() {
       return HttpResponse.json({
         entity: 'collection',
         count: fake.settlements.length,
-        items: fake.settlements,
+        // Like Razorpay, only the settlements made from `from` on, when it is sent.
+        items: fake.settlements.filter(
+          (s) =>
+            !url.searchParams.has('from') ||
+            (s as { created_at: number }).created_at >= Number(url.searchParams.get('from')),
+        ),
       });
     }),
     // Anything else sent to Razorpay is a mistake: the owner page only reads.
@@ -171,6 +178,7 @@ async function feePayment(
 
 let ids: Record<'saved' | 'september' | 'hidden' | 'missing' | 'unpaid', string>;
 let missingPaymentId: string;
+let savedPaymentId: string;
 
 /**
  * Every paid deal has a ₹750 fee before GST. Razorpay's `fee` includes its GST, so `tax` is never
@@ -189,7 +197,7 @@ async function seed() {
     ...money(10_000),
     commissionPaidAt: ist('2026-10-05T12:00:00'),
   });
-  await feePayment(saved.id, 'CAPTURED', 2_089, 319);
+  savedPaymentId = await feePayment(saved.id, 'CAPTURED', 2_089, 319);
   await feePayment(saved.id, 'FAILED', 9_999, 1_525);
   const september = await insertDeal(id, 'CANCELLED', {
     ...money(20_000),
@@ -300,11 +308,51 @@ describe('Razorpay fees and net in the owner summary', () => {
     expect(res.body.cards.netPaise).toBeNull();
   });
 
-  it('gives null when Razorpay has no fee for the payment', async () => {
+  it('gives null when Razorpay has no fee for the payment, and asks again next time', async () => {
     await seed();
     fake.fees.set(missingPaymentId, null);
     const res = await summary();
     expect(res.body.cards.razorpayFeesPaise).toBeNull();
+    fake.fees.set(missingPaymentId, 2_050);
+    expect((await summary()).body.cards.razorpayFeesPaise).toBe(6_239);
+    expect(fake.paymentCalls).toHaveLength(2);
+  });
+
+  it('gives null, not an error, when Razorpay sends a negative fee', async () => {
+    await seed();
+    fake.fees.set(missingPaymentId, -5);
+    const res = await summary();
+    expect(res.status).toBe(200);
+    expect(res.body.cards.razorpayFeesPaise).toBeNull();
+    const deals = await dealList();
+    expect(deals.status).toBe(200);
+  });
+
+  it('asks Razorpay again for a saved fee that is negative', async () => {
+    await seed();
+    await db
+      .update(payments)
+      .set({ razorpayFeePaise: -1 })
+      .where(eq(payments.razorpayPaymentId, savedPaymentId));
+    fake.fees.set(savedPaymentId, 2_089);
+    const res = await summary();
+    expect(res.body.cards.razorpayFeesPaise).toBe(6_239);
+    expect(fake.paymentCalls.sort()).toEqual([missingPaymentId, savedPaymentId].sort());
+  });
+
+  it('gives null rather than asking Razorpay for more than 50 missing fees', async () => {
+    const brand = await brandWithBilling();
+    for (let i = 0; i < 51; i++) {
+      const deal = await insertDeal(brand.user.id, 'COMMISSION_PAID', {
+        ...money(2_000),
+        commissionPaidAt: ist('2026-10-03T10:00:00'),
+      });
+      fake.fees.set(await feePayment(deal.id, 'CAPTURED', null, null), 2_000);
+    }
+    const res = await summary();
+    expect(res.body.cards.paidDeals).toBe(51);
+    expect(res.body.cards.razorpayFeesPaise).toBeNull();
+    expect(fake.paymentCalls).toEqual([]);
   });
 
   it('keeps an answer for 10 minutes, then asks again', async () => {
@@ -439,6 +487,31 @@ describe('GET /api/owner/settlements', () => {
     expect(Number(sent.searchParams.get('from'))).toBe(
       Math.floor((NOW.getTime() - 60 * 24 * 60 * MINUTE) / 1000),
     );
+  });
+
+  it('looks further back when the last 60 days have fewer than 10', async () => {
+    const at = (daysAgo: number, n: number) => ({
+      id: `setl_TESTOLD${daysAgo}x${n}`,
+      entity: 'settlement',
+      amount: 100_000,
+      status: 'processed',
+      fees: 0,
+      tax: 0,
+      utr: `UTROLD${daysAgo}x${n}`,
+      created_at: Math.floor((NOW.getTime() - daysAgo * 24 * 60 * MINUTE) / 1000),
+    });
+    fake.settlements = [
+      ...[1, 2, 3].map((n) => at(10, n)),
+      ...[1, 2, 3, 4, 5].map((n) => at(200, n)),
+      ...[1, 2, 3, 4].map((n) => at(800, n)),
+    ];
+    const res = await settlements();
+    const list = res.body.settlements as { id: string }[];
+    expect(list).toHaveLength(10);
+    expect(list.slice(0, 3).every((s) => s.id.startsWith('setl_TESTOLD10x'))).toBe(true);
+    expect(list.slice(8).every((s) => s.id.startsWith('setl_TESTOLD800x'))).toBe(true);
+    expect(fake.settlementCalls).toHaveLength(3);
+    expect(fake.settlementCalls[2]!.searchParams.has('from')).toBe(false);
   });
 
   it('keeps the answer for 10 minutes', async () => {

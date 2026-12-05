@@ -5,12 +5,12 @@ import {
   type OwnerSummaryMonth,
   type OwnerSummaryResponse,
 } from '@valueskins/shared';
-import { and, eq, gte, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gte, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { deals, payments } from '../db/schema/index.js';
 import { notHiddenFromOwner } from './hidden.js';
 import { istMonthOf, monthsBetween, ownerRangeInstants } from './range.js';
-import { UNAVAILABLE, type OwnerRazorpay } from './razorpayData.js';
+import { MAX_LIVE_FEES, UNAVAILABLE, type OwnerRazorpay } from './razorpayData.js';
 
 /** A Postgres sum or count, sent as text so no float is ever involved, as a safe integer. */
 function toSafeInteger(value: string | number | null): number {
@@ -129,8 +129,9 @@ function sumOf(values: Iterable<number>): number {
 /**
  * Razorpay's fees (SPEC 12a) on the same deals as the revenue, by India Standard Time month: each
  * deal's one captured ValueSkins fee payment, with the `fee` saved at capture (it includes Razorpay's
- * GST, so `tax` is never added). A payment without a saved fee is asked of Razorpay. Null when any
- * of those could not be loaded, so a total never leaves a fee out.
+ * GST, so `tax` is never added). A payment without a valid saved fee is asked of Razorpay, at most
+ * `MAX_LIVE_FEES` of them. Null when any of those could not be loaded, or there are more, so a
+ * total never leaves a fee out.
  */
 async function razorpayFeesByMonth(
   where: SQL | undefined,
@@ -148,16 +149,19 @@ async function razorpayFeesByMonth(
     })
     .from(deals)
     .innerJoin(payments, capturedFee)
-    .where(and(where, isNotNull(payments.razorpayFeePaise)))
+    .where(and(where, isNotNull(payments.razorpayFeePaise), sql`${payments.razorpayFeePaise} >= 0`))
     .groupBy(MONTH_IST);
   const missing = await db
     .select({ month: MONTH_IST, paymentId: payments.razorpayPaymentId })
     .from(deals)
     .innerJoin(payments, capturedFee)
-    .where(and(where, isNull(payments.razorpayFeePaise)));
+    .where(
+      and(where, or(isNull(payments.razorpayFeePaise), sql`${payments.razorpayFeePaise} < 0`)),
+    );
 
   const byMonth = new Map(saved.map((row) => [row.month, toSafeInteger(row.feesPaise)]));
   if (missing.length === 0) return byMonth;
+  if (missing.length > MAX_LIVE_FEES) return null;
   // A captured payment always has its Razorpay id; one without cannot be asked about.
   if (missing.some((row) => !row.paymentId)) return null;
   const live = await razorpay.paymentFees(missing.map((row) => row.paymentId!));
