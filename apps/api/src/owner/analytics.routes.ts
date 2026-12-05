@@ -1,5 +1,5 @@
 import {
-  cursorPageQuerySchema,
+  ownerDealListQuerySchema,
   ownerSummaryQuerySchema,
   type OwnerOkResponse,
 } from '@valueskins/shared';
@@ -7,12 +7,14 @@ import { Router } from 'express';
 import type { ApiContext } from '../context.js';
 import { ownerDealVisibilityLimiter } from '../rateLimit/limiters.js';
 import { requireOwner } from './guard.js';
-import { hideDeal, listHiddenDeals, unhideDeal } from './hidden.js';
+import { getOwnerDeal, listOwnerDeals } from './deals.js';
+import { hideDeal, unhideDeal } from './hidden.js';
 import { ownerSummary } from './summary.js';
 
 /**
- * The owner page's numbers and its hidden deals (SPEC 12a). Every route is behind `requireOwner`;
- * the limiter on the two writes comes after it, because it counts per owner session.
+ * The owner page's numbers, its deal table and deal pages, and hiding deals (SPEC 12a). Every route
+ * is behind `requireOwner`; the limiter on the two writes comes after it, because it counts per
+ * owner session.
  */
 export function ownerAnalyticsRoutes(ctx: ApiContext): Router {
   const router = Router();
@@ -29,11 +31,20 @@ export function ownerAnalyticsRoutes(ctx: ApiContext): Router {
     }
   });
 
-  router.get('/api/owner/hidden-deals', guard, async (req, res, next) => {
+  router.get('/api/owner/deals', guard, async (req, res, next) => {
     try {
-      const query = cursorPageQuerySchema.parse(req.query);
+      const query = ownerDealListQuerySchema.parse(req.query);
       res.set('Cache-Control', 'no-store');
-      res.json(await listHiddenDeals(query.cursor, query.limit));
+      res.json(await listOwnerDeals(query));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/deals/:id', guard, async (req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      res.json(await getOwnerDeal(req.params.id));
     } catch (error) {
       next(error);
     }

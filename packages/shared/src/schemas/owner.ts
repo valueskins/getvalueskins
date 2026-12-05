@@ -1,5 +1,11 @@
 import { z } from 'zod';
+import { DEAL_STATUSES } from '../dealStateMachine.js';
+import { INVOICE_KINDS } from '../enums.js';
 import { isOwnerCalendarDate } from '../ownerRange.js';
+import { adminEmailSchema, adminPaymentSchema } from './admin.js';
+import { directPaymentViewSchema } from './directPayment.js';
+import { disputeViewSchema } from './dispute.js';
+import { dealEventSchema } from './documents.js';
 
 /** The address typed on /owner/login. Surrounding spaces are dropped; case is ignored on comparison. */
 const ownerEmail = z.string().trim().max(320).email();
@@ -34,24 +40,26 @@ const ownerDate = z
   .string()
   .refine(isOwnerCalendarDate, { message: 'Enter a real date as YYYY-MM-DD' });
 
-/**
- * GET /api/owner/summary?from=&to= (SPEC 12a). Both dates, both included, or neither for all time.
- * `from` may not be after `to`.
- */
-export const ownerSummaryQuerySchema = z
-  .object({
-    from: ownerDate.optional(),
-    to: ownerDate.optional(),
-  })
-  .strict()
-  .refine((q) => (q.from === undefined) === (q.to === undefined), {
-    message: 'Give both dates, or neither for all time',
-    path: ['to'],
-  })
-  .refine((q) => q.from === undefined || q.to === undefined || q.from <= q.to, {
-    message: 'The start date must be on or before the end date',
-    path: ['to'],
-  });
+/** Both dates, both included, or neither for all time; `from` may not be after `to`. */
+function withOwnerDateRange<T extends z.ZodType<{ from?: string; to?: string }>>(schema: T) {
+  return schema
+    .refine((q) => (q.from === undefined) === (q.to === undefined), {
+      message: 'Give both dates, or neither for all time',
+      path: ['to'],
+    })
+    .refine((q) => q.from === undefined || q.to === undefined || q.from <= q.to, {
+      message: 'The start date must be on or before the end date',
+      path: ['to'],
+    });
+}
+
+const ownerDateRangeShape = {
+  from: ownerDate.optional(),
+  to: ownerDate.optional(),
+};
+
+/** GET /api/owner/summary?from=&to= (SPEC 12a). */
+export const ownerSummaryQuerySchema = withOwnerDateRange(z.object(ownerDateRangeShape).strict());
 
 export type OwnerSummaryQuery = z.infer<typeof ownerSummaryQuerySchema>;
 
@@ -89,20 +97,102 @@ export const ownerSummaryResponseSchema = z.object({
 
 export type OwnerSummaryResponse = z.infer<typeof ownerSummaryResponseSchema>;
 
-/** One deal hidden from the owner page (SPEC 12a). */
-export const ownerHiddenDealSchema = z.object({
+/** The owner deal table shows 25 deals a page (SPEC 12a). */
+export const OWNER_DEALS_PAGE = 25;
+
+/** Usernames are at most 30 characters on Instagram, and short ids are 8. */
+const OWNER_DEAL_SEARCH_MAX = 30;
+
+/**
+ * GET /api/owner/deals (SPEC 12a): the range is on the deal's creation date. `q` is a short id
+ * prefix or part of the brand's or creator's username; a leading `@` is ignored. `showHidden` is
+ * the literal `true` or `false`.
+ */
+export const ownerDealListQuerySchema = withOwnerDateRange(
+  z
+    .object({
+      ...ownerDateRangeShape,
+      status: z.enum(DEAL_STATUSES).optional(),
+      q: z
+        .string()
+        .trim()
+        .transform((v) => v.replace(/^@/, '').trim())
+        .pipe(z.string().min(1).max(OWNER_DEAL_SEARCH_MAX))
+        .optional(),
+      cursor: z.string().min(1).max(500).optional(),
+      showHidden: z.enum(['true', 'false']).optional(),
+    })
+    .strict(),
+);
+
+export type OwnerDealListQuery = z.infer<typeof ownerDealListQuerySchema>;
+
+const nullablePaise = paise.nullable();
+
+/** One row of the owner deal table, and the top of the owner deal page (SPEC 12a). */
+export const ownerDealRowSchema = z.object({
   id: z.string(),
   shortId: z.string(),
-  title: z.string(),
-  brandUsername: z.string(),
-  hiddenAt: z.string(),
+  /** Null for a draft saved without a title. */
+  title: z.string().nullable(),
+  status: z.enum(DEAL_STATUSES),
+  hidden: z.boolean(),
+  hiddenAt: z.string().nullable(),
+  brand: z.object({
+    /** The Instagram username, or "Deleted user". */
+    username: z.string(),
+    name: z.string().nullable(),
+    billingName: z.string().nullable(),
+    gstin: z.string().nullable(),
+  }),
+  creator: z
+    .object({
+      username: z.string(),
+      name: z.string().nullable(),
+    })
+    .nullable(),
+  applicationCount: z.number().int().nonnegative(),
+  /** A draft's budget may be empty, and its breakdown is empty until it is published. */
+  budgetPaise: nullablePaise,
+  creatorAmountPaise: nullablePaise,
+  advancePaise: nullablePaise,
+  finalPaise: nullablePaise,
+  commissionBasePaise: nullablePaise,
+  commissionGstPaise: nullablePaise,
+  commissionTotalPaise: nullablePaise,
+  createdAt: z.string(),
+  publishedAt: z.string().nullable(),
+  confirmedAt: z.string().nullable(),
+  commissionPaidAt: z.string().nullable(),
+  advancePaidAt: z.string().nullable(),
+  completedAt: z.string().nullable(),
+  invoices: z.array(z.object({ kind: z.enum(INVOICE_KINDS), number: z.string() })),
 });
 
-export type OwnerHiddenDeal = z.infer<typeof ownerHiddenDealSchema>;
+export type OwnerDealRow = z.infer<typeof ownerDealRowSchema>;
 
-export const ownerHiddenDealsResponseSchema = z.object({
-  items: z.array(ownerHiddenDealSchema),
+export const ownerDealListResponseSchema = z.object({
+  items: z.array(ownerDealRowSchema),
   nextCursor: z.string().nullable(),
+  /** Every deal that matches the filters, on every page. */
+  total: z.number().int().nonnegative(),
 });
 
-export type OwnerHiddenDealsResponse = z.infer<typeof ownerHiddenDealsResponseSchema>;
+export type OwnerDealListResponse = z.infer<typeof ownerDealListResponseSchema>;
+
+/**
+ * GET /api/owner/deals/:id (SPEC 12a): read only. UPI IDs appear only masked, inside
+ * `directPayments`; no PAN or bank detail is stored anywhere.
+ */
+export const ownerDealDetailResponseSchema = z.object({
+  deal: ownerDealRowSchema,
+  contentLink: z.string().nullable(),
+  contentUploads: z.array(z.object({ link: z.string(), uploadedAt: z.string() })),
+  payments: z.array(adminPaymentSchema),
+  directPayments: z.array(directPaymentViewSchema),
+  disputes: z.array(disputeViewSchema),
+  emails: z.array(adminEmailSchema),
+  events: z.array(dealEventSchema),
+});
+
+export type OwnerDealDetailResponse = z.infer<typeof ownerDealDetailResponseSchema>;

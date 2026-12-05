@@ -164,28 +164,65 @@
 .owner-table tbody tr:last-child td {
   border-bottom: 0;
 }
-.owner-hidden-list {
+
+.owner-filters {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  align-items: end;
+}
+@media (min-width: 768px) {
+  .owner-filters {
+    grid-template-columns: minmax(0, 240px) minmax(0, 320px) auto;
+  }
+}
+.owner-deals {
   display: flex;
   flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.owner-hidden-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--hm-line);
+  min-width: 0;
 }
-.owner-hidden-row:last-child {
-  border-bottom: 0;
+.owner-deals-wrap {
+  border: 1px solid var(--hm-line);
+  border-radius: var(--hm-r);
+  background: var(--hm-surface);
 }
-.owner-hidden-title {
-  font-weight: 600;
+@media (min-width: 768px) {
+  .owner-deals-wrap td,
+  .owner-deals-wrap th {
+    white-space: nowrap;
+    vertical-align: top;
+  }
+}
+.owner-cell-title {
+  max-width: 28ch;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
-.owner-mono {
-  font-family: var(--font-mono);
+.owner-cell-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* A deal hidden from the totals: greyed out, still readable (Show again stays a normal pill). */
+.owner-row-hidden > td {
+  background: var(--hm-bg-2);
+  color: var(--hm-ink-3);
+}
+.owner-deal {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.owner-email summary {
+  cursor: pointer;
+}
+.owner-email-body {
+  margin: 12px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--hm-ink-2);
 }

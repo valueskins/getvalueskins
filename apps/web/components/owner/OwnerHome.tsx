@@ -1,120 +1,43 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { api, ApiError } from '@/lib/api/client';
-import { errorText } from '@/lib/api/errors';
-import { useOwnerSummary } from './ownerApi';
-import { Button } from '@/components/ui/Button';
-import { Callout } from '@/components/ui/Callout';
+import { useSearchParams } from 'next/navigation';
 import { LoadError } from '@/components/ui/LoadError';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { OwnerHeader } from './OwnerHeader';
-import { OwnerHiddenDeals } from './OwnerHiddenDeals';
+import { OwnerDealsSection } from './OwnerDealsSection';
+import { OwnerFrame, useOwnerSessionExpiry } from './OwnerFrame';
 import { OwnerCards, OwnerMonthTable, OwnerRevenueChart } from './OwnerMoney';
 import { OwnerRangePicker, rangeText } from './OwnerRangePicker';
+import { useOwnerSummary } from './ownerApi';
 import { readOwnerRange, type OwnerRangeChoice } from './ownerRange';
-import { ownerSessionKey, useOwnerSession } from './useOwnerSession';
 
 /**
- * /owner (SPEC 12a). Only the owner session opens it: without one, or once it has run out, the
- * page goes to /owner/login. The date range lives in the page URL; it must render inside a
- * Suspense boundary (app/owner/page.tsx) because it reads the search params.
+ * /owner (SPEC 12a): the date range, then the money numbers and every deal. The range and the deal
+ * filters live in the page URL; the page renders inside a Suspense boundary (app/owner/page.tsx)
+ * because it reads the search params.
  */
 export function OwnerHome() {
-  const session = useOwnerSession();
-  const router = useRouter();
-  const client = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const loggedOut = session.data === false;
-  useEffect(() => {
-    if (loggedOut) router.replace('/owner/login');
-  }, [loggedOut, router]);
-
-  async function logOut() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api('POST', '/owner/logout');
-      client.setQueryData(ownerSessionKey, false);
-      router.replace('/owner/login');
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
-  }
-
-  if (session.isError) {
-    return (
-      <>
-        <OwnerHeader />
-        <main id="main" className="mx-auto max-w-[720px] px-4 pb-[88px] pt-10 md:pt-16">
-          <LoadError
-            title="We could not load the owner page"
-            error={session.error}
-            onRetry={() => void session.refetch()}
-          />
-        </main>
-      </>
-    );
-  }
-
-  if (session.data !== true) {
-    return (
-      <>
-        <OwnerHeader />
-        <main
-          id="main"
-          className="mx-auto flex max-w-[720px] flex-col gap-3 px-4 pb-[88px] pt-10 md:pt-16"
-          aria-busy="true"
-          aria-label="Loading"
-        >
-          <Skeleton className="h-10 w-64 max-w-full" />
-          <Skeleton className="h-4 w-80 max-w-full" />
-        </main>
-      </>
-    );
-  }
-
+  const params = useSearchParams();
+  const choice: OwnerRangeChoice = readOwnerRange(params, new Date());
   return (
-    <>
-      <OwnerHeader
-        action={
-          <Button size="sm" loading={busy} onClick={() => void logOut()}>
-            Log out
-          </Button>
-        }
-      />
-      <main id="main" className="owner-main">
-        <h1 className="hm-h2">ValueSkins owner</h1>
-        {error ? (
-          <Callout tone="error" title="We could not log you out" role="alert">
-            <p>{error}</p>
-          </Callout>
-        ) : null}
-        <OwnerMoneySection />
-        <OwnerHiddenDeals />
-      </main>
-    </>
+    <OwnerFrame>
+      <h1 className="hm-h2">ValueSkins owner</h1>
+      <div className="owner-section">
+        <OwnerRangePicker
+          key={`${choice.preset}:${choice.range?.from ?? ''}:${choice.range?.to ?? ''}`}
+          choice={choice}
+        />
+        <p className="owner-range-text">{rangeText(choice.range)}</p>
+      </div>
+      <OwnerMoneySection choice={choice} />
+      <OwnerDealsSection range={choice.range} />
+    </OwnerFrame>
   );
 }
 
-/** The date range, the money cards and the months (SPEC 12a). */
-function OwnerMoneySection() {
-  const params = useSearchParams();
-  const choice: OwnerRangeChoice = readOwnerRange(params, new Date());
+/** The money cards and the months (SPEC 12a). */
+function OwnerMoneySection({ choice }: { choice: OwnerRangeChoice }) {
   const summary = useOwnerSummary(choice.range);
-  const client = useQueryClient();
-
-  // The owner session ran out while the page was open: the session check sends the owner to log in.
-  const expired = summary.error instanceof ApiError && summary.error.status === 401;
-  useEffect(() => {
-    if (expired) client.setQueryData(ownerSessionKey, false);
-  }, [expired, client]);
-
+  useOwnerSessionExpiry(summary.error);
   const data = summary.data;
   return (
     <section className="owner-section" aria-labelledby="owner-money-heading">
@@ -126,11 +49,6 @@ function OwnerMoneySection() {
           By the date the ValueSkins fee was paid. Dates in India Standard Time.
         </p>
       </div>
-      <OwnerRangePicker
-        key={`${choice.preset}:${choice.range?.from ?? ''}:${choice.range?.to ?? ''}`}
-        choice={choice}
-      />
-      <p className="owner-range-text">{rangeText(choice.range)}</p>
       {summary.isError ? (
         <LoadError
           title="We could not load the money numbers"

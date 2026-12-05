@@ -1,0 +1,463 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OwnerDealDetailResponse, OwnerDealRow } from '@valueskins/shared';
+import OwnerPage from '@/app/owner/page';
+import { OwnerDealPage } from '@/components/owner/OwnerDealPage';
+import { apiError, json, mockApi } from './helpers/api';
+import { record } from './helpers/deals';
+import { nav, setSearch } from './helpers/nav';
+import { renderWithProviders } from './helpers/render';
+
+/** 9 October 2026, 10:00 India Standard Time. */
+const NOW = new Date('2026-10-09T04:30:00Z');
+const DEAL_ID = '0190a1b2-0000-7000-8000-000000000001';
+const HIDDEN_ID = '0190a1b2-0000-7000-8000-000000000002';
+
+const EMPTY_SUMMARY = {
+  range: { from: null, to: null },
+  cards: {
+    paidDeals: 0,
+    totalDealValuePaise: 0,
+    creatorsEarnedPaise: 0,
+    revenuePaise: 0,
+    gstPaise: 0,
+    brandsPaidPaise: 0,
+    averageBudgetPaise: 0,
+    averageFeePaise: 0,
+    cancelledAfterFeeCount: 0,
+  },
+  months: [],
+};
+
+function row(over: Partial<OwnerDealRow> = {}): OwnerDealRow {
+  return {
+    id: DEAL_ID,
+    shortId: 'VS7K2M9P',
+    title: 'Test kurta reel',
+    status: 'COMPLETED',
+    hidden: false,
+    hiddenAt: null,
+    brand: {
+      username: 'testbrand',
+      name: 'Test Brand',
+      billingName: 'Test Brand Private Limited',
+      gstin: '29ABCDE1234F1Z5',
+    },
+    creator: { username: 'testcreator', name: 'Test Creator' },
+    applicationCount: 3,
+    budgetPaise: 1_000_000,
+    creatorAmountPaise: 925_000,
+    advancePaise: 277_500,
+    finalPaise: 647_500,
+    commissionBasePaise: 75_000,
+    commissionGstPaise: 13_500,
+    commissionTotalPaise: 88_500,
+    createdAt: '2026-09-28T05:00:00.000Z',
+    publishedAt: '2026-09-29T05:00:00.000Z',
+    confirmedAt: '2026-10-01T05:00:00.000Z',
+    commissionPaidAt: '2026-10-02T06:04:00.000Z',
+    advancePaidAt: '2026-10-03T08:45:00.000Z',
+    completedAt: '2026-10-07T09:00:00.000Z',
+    invoices: [
+      { kind: 'COMMISSION_TAX_INVOICE', number: 'VS/2026-27/000123' },
+      { kind: 'ADVANCE_PAYMENT_RECORD', number: 'VS-PR/2026-27/000045' },
+    ],
+    ...over,
+  };
+}
+
+const DRAFT = row({
+  id: HIDDEN_ID,
+  shortId: 'VS3H8D2Q',
+  title: null,
+  status: 'DRAFT',
+  creator: null,
+  applicationCount: 0,
+  budgetPaise: null,
+  creatorAmountPaise: null,
+  advancePaise: null,
+  finalPaise: null,
+  commissionBasePaise: null,
+  commissionGstPaise: null,
+  commissionTotalPaise: null,
+  publishedAt: null,
+  confirmedAt: null,
+  commissionPaidAt: null,
+  advancePaidAt: null,
+  completedAt: null,
+  invoices: [],
+});
+
+function list(items: OwnerDealRow[], over: { nextCursor?: string | null; total?: number } = {}) {
+  return { items, nextCursor: over.nextCursor ?? null, total: over.total ?? items.length };
+}
+
+/** The query of every deal list request, in order. */
+function dealQueries(fetchMock: ReturnType<typeof mockApi>['fetchMock']): URLSearchParams[] {
+  return fetchMock.mock.calls
+    .map(([input]) => new URL(String(input), 'http://localhost'))
+    .filter((url) => url.pathname.endsWith('/owner/deals'))
+    .map((url) => url.searchParams);
+}
+
+function summaryCount(fetchMock: ReturnType<typeof mockApi>['fetchMock']): number {
+  return fetchMock.mock.calls.filter(([input]) => String(input).includes('/owner/summary')).length;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('/owner every deal', () => {
+  it('lists every column, with creator money in lime and a link to the deal page', async () => {
+    const api = mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/summary': EMPTY_SUMMARY,
+      'GET /owner/deals': list([row(), DRAFT]),
+    });
+    renderWithProviders(<OwnerPage />);
+
+    const table = await screen.findByRole('region', { name: 'Deals table' });
+    expect(
+      screen.getByText(
+        'By the date the deal was created. Dates in India Standard Time. Drafts included, newest first.',
+      ),
+    ).toBeInTheDocument();
+    expect(table.querySelectorAll('thead th')).toHaveLength(20);
+    const [first, second] = within(table).getAllByRole('row').slice(1);
+    const cell = (r: HTMLElement, label: string) => r.querySelector(`td[data-label="${label}"]`)!;
+
+    expect(within(first!).getByRole('link', { name: /VS7K2M9P/ })).toHaveAttribute(
+      'href',
+      `/owner/deals/${DEAL_ID}`,
+    );
+    expect(cell(first!, 'Deal')).toHaveTextContent('Test kurta reel');
+    expect(cell(first!, 'Status')).toHaveTextContent('Completed');
+    expect(cell(first!, 'Brand')).toHaveTextContent('@testbrand');
+    expect(cell(first!, 'Brand')).toHaveTextContent('Test Brand Private Limited');
+    expect(cell(first!, 'Brand')).toHaveTextContent('29ABCDE1234F1Z5');
+    expect(cell(first!, 'Creator')).toHaveTextContent('@testcreator');
+    expect(cell(first!, 'Applications')).toHaveTextContent('3');
+    expect(cell(first!, 'Budget')).toHaveTextContent('₹10,000.00');
+    expect(cell(first!, 'Creator amount')).toHaveTextContent('₹9,250.00');
+    expect(cell(first!, 'Advance')).toHaveTextContent('₹2,775.00');
+    expect(cell(first!, 'Final')).toHaveTextContent('₹6,475.00');
+    expect(cell(first!, 'ValueSkins fee')).toHaveTextContent('₹750.00');
+    expect(cell(first!, 'GST')).toHaveTextContent('₹135.00');
+    expect(cell(first!, 'Brand paid')).toHaveTextContent('₹885.00');
+    expect(cell(first!, 'Created')).toHaveTextContent('28 Sep 2026');
+    expect(cell(first!, 'Fee paid')).toHaveTextContent('2 Oct 2026');
+    expect(cell(first!, 'Completed')).toHaveTextContent('7 Oct 2026');
+    expect(cell(first!, 'Invoices')).toHaveTextContent('VS/2026-27/000123');
+    expect(cell(first!, 'Invoices')).toHaveTextContent('VS-PR/2026-27/000045');
+    // Lime only on the creator amount, the advance and the final.
+    expect(first!.querySelectorAll('.money-creator')).toHaveLength(3);
+    expect(cell(first!, 'ValueSkins fee').querySelector('.money-creator')).toBeNull();
+
+    expect(cell(second!, 'Deal')).toHaveTextContent('VS3H8D2Q');
+    expect(cell(second!, 'Status')).toHaveTextContent('Draft');
+    expect(screen.getByText('2 deals')).toBeInTheDocument();
+    expect(dealQueries(api.fetchMock).map((q) => q.toString())).toEqual(['']);
+  });
+
+  it('sends the range, status, search and hidden toggle from the page URL', async () => {
+    setSearch('range=last-month&status=OPEN&q=testbrand&hidden=true');
+    const api = mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/summary': EMPTY_SUMMARY,
+      'GET /owner/deals': list([]),
+    });
+    renderWithProviders(<OwnerPage />);
+    expect(await screen.findByText('No deals match these filters')).toBeInTheDocument();
+    const query = dealQueries(api.fetchMock)[0]!;
+    expect(Object.fromEntries(query)).toEqual({
+      from: '2026-09-01',
+      to: '2026-09-30',
+      status: 'OPEN',
+      q: 'testbrand',
+      showHidden: 'true',
+    });
+    expect(screen.getByLabelText('Status')).toHaveValue('OPEN');
+    expect(screen.getByLabelText('Search')).toHaveValue('testbrand');
+    expect(screen.getByLabelText('Show hidden deals')).toBeChecked();
+  });
+
+  it('puts the status, the search and the hidden toggle in the page URL', async () => {
+    setSearch('range=last-month');
+    mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/summary': EMPTY_SUMMARY,
+      'GET /owner/deals': list([row()]),
+    });
+    renderWithProviders(<OwnerPage />);
+    await screen.findByRole('region', { name: 'Deals table' });
+
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'COMPLETED' } });
+    expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=last-month&status=COMPLETED');
+
+    fireEvent.click(screen.getByLabelText('Show hidden deals'));
+    expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=last-month&hidden=true');
+
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value: ' @TestBrand ' } });
+    await waitFor(() =>
+      expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=last-month&q=TestBrand'),
+    );
+  });
+
+  it('says when there are no deals at all', async () => {
+    mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/summary': EMPTY_SUMMARY,
+      'GET /owner/deals': list([]),
+    });
+    renderWithProviders(<OwnerPage />);
+    expect(await screen.findByText('No deals yet')).toBeInTheDocument();
+  });
+
+  it('pages with Next and Previous over the cursor', async () => {
+    const api = mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/summary': EMPTY_SUMMARY,
+      'GET /owner/deals': (_body: unknown, init: RequestInit) => {
+        void init;
+        const last = dealQueries(api.fetchMock).at(-1)!;
+        return json(
+          200,
+          last.get('cursor') === 'CURSOR2'
+            ? list([DRAFT], { total: 26 })
+            : list([row()], { nextCursor: 'CURSOR2', total: 26 }),
+        );
+      },
+    });
+    renderWithProviders(<OwnerPage />);
+    expect(await screen.findByText('Test kurta reel')).toBeInTheDocument();
+    expect(screen.getByText('26 deals')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('VS3H8D2Q')).toBeInTheDocument();
+    expect(dealQueries(api.fetchMock).at(-1)!.get('cursor')).toBe('CURSOR2');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+    expect(await screen.findByText('Test kurta reel')).toBeInTheDocument();
+  });
+
+  it('hides a deal from the totals and reloads the deals and the money', async () => {
+    let items = [row()];
+    const api = mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/summary': EMPTY_SUMMARY,
+      'GET /owner/deals': () => json(200, list(items)),
+      [`POST /owner/deals/${DEAL_ID}/hide`]: () => {
+        items = [];
+        return json(200, { ok: true });
+      },
+    });
+    renderWithProviders(<OwnerPage />);
+    const before = summaryCount(api.fetchMock);
+    fireEvent.click(await screen.findByRole('button', { name: 'Hide from totals: VS7K2M9P' }));
+    expect(await screen.findByText('No deals yet')).toBeInTheDocument();
+    expect(api.called(`POST /owner/deals/${DEAL_ID}/hide`)).toHaveLength(1);
+    await waitFor(() => expect(summaryCount(api.fetchMock)).toBeGreaterThan(before));
+  });
+
+  it('greys out a hidden deal and Show again brings it back', async () => {
+    setSearch('hidden=true');
+    let hidden = true;
+    const api = mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/summary': EMPTY_SUMMARY,
+      'GET /owner/deals': () =>
+        json(200, list([row({ hidden, hiddenAt: hidden ? '2026-10-08T05:00:00.000Z' : null })])),
+      [`POST /owner/deals/${DEAL_ID}/unhide`]: () => {
+        hidden = false;
+        return json(200, { ok: true });
+      },
+    });
+    renderWithProviders(<OwnerPage />);
+    const button = await screen.findByRole('button', { name: 'Show again: VS7K2M9P' });
+    expect(button.closest('tr')).toHaveClass('owner-row-hidden');
+
+    fireEvent.click(button);
+    const hide = await screen.findByRole('button', { name: 'Hide from totals: VS7K2M9P' });
+    expect(hide.closest('tr')).not.toHaveClass('owner-row-hidden');
+    expect(api.called(`POST /owner/deals/${DEAL_ID}/unhide`)).toHaveLength(1);
+  });
+
+  it('says when hiding fails and keeps the row', async () => {
+    mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/summary': EMPTY_SUMMARY,
+      'GET /owner/deals': list([row()]),
+      [`POST /owner/deals/${DEAL_ID}/hide`]: apiError(500, 'INTERNAL', 'Something went wrong'),
+    });
+    renderWithProviders(<OwnerPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Hide from totals: VS7K2M9P' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('Test kurta reel')).toBeInTheDocument();
+  });
+
+  it('shows a load error for the deals with Try again', async () => {
+    mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/summary': EMPTY_SUMMARY,
+      'GET /owner/deals': apiError(500, 'INTERNAL', 'Something went wrong'),
+    });
+    renderWithProviders(<OwnerPage />);
+    expect(await screen.findByText('We could not load the deals')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Try again' }).length).toBeGreaterThan(0);
+  });
+});
+
+function detail(over: Partial<OwnerDealDetailResponse> = {}): OwnerDealDetailResponse {
+  return {
+    deal: row(),
+    contentLink: 'https://www.instagram.com/reel/TESTREEL02/',
+    contentUploads: [
+      {
+        link: 'https://www.instagram.com/reel/TESTREEL01/',
+        uploadedAt: '2026-10-04T10:00:00.000Z',
+      },
+      {
+        link: 'https://www.instagram.com/reel/TESTREEL02/',
+        uploadedAt: '2026-10-05T10:00:00.000Z',
+      },
+    ],
+    payments: [
+      {
+        id: '0190a0e8-52b5-75d3-999f-4570bcd49500',
+        type: 'COMMISSION',
+        status: 'CAPTURED',
+        amountPaise: 88_500,
+        razorpayOrderId: 'order_TESTORDER01',
+        razorpayPaymentId: 'pay_TESTPAY01',
+        failureReason: null,
+        capturedAt: '2026-10-02T06:04:00.000Z',
+        razorpayFeePaise: 1770,
+        razorpayTaxPaise: 319,
+        invoiceNumber: 'VS/2026-27/000123',
+        createdAt: '2026-10-02T06:00:00.000Z',
+      },
+    ],
+    directPayments: [
+      record({ status: 'CONFIRMED', confirmedAt: '2026-10-03T08:45:00.000Z' }),
+      record({
+        id: '0190a0e8-52b5-75d3-999f-4570bcd49201',
+        stage: 'FINAL',
+        amountPaise: 647_500,
+        reference: '412345678902',
+        status: 'DISPUTED',
+        disputedAt: '2026-10-06T08:00:00.000Z',
+        disputeReason: 'Nothing arrived in my account.',
+      }),
+    ],
+    disputes: [
+      {
+        id: '0190a0e8-52b5-75d3-999f-4570bcd49300',
+        dealId: DEAL_ID,
+        dealShortId: 'VS7K2M9P',
+        dealTitle: 'Test kurta reel',
+        subject: 'Cannot shoot before the deadline',
+        description: 'A family matter. I have not started the shoot.',
+        status: 'RESOLVED',
+        raisedBy: { id: 'creator-id', username: 'testcreator', role: 'CREATOR' },
+        resolution: 'The deadline was moved by a week.',
+        refundReference: null,
+        resolvedBy: { id: null, username: 'admin' },
+        resolvedAt: '2026-10-06T10:00:00.000Z',
+        createdAt: '2026-10-05T13:00:00.000Z',
+      },
+    ],
+    emails: [
+      {
+        id: '0190a0e8-52b5-75d3-999f-4570bcd49400',
+        template: 'commissionPaidBrand',
+        subject: 'ValueSkins fee paid: Test kurta reel',
+        bodyText: 'Your fee is paid. The tax invoice is attached.',
+        toEmail: 'brand@example.test',
+        cc: [],
+        status: 'SENT',
+        provider: 'resend',
+        error: null,
+        attachmentNames: ['VS-2026-27-000123.pdf'],
+        createdAt: '2026-10-02T06:04:00.000Z',
+        sentAt: '2026-10-02T06:04:05.000Z',
+      },
+    ],
+    events: [],
+    ...over,
+  };
+}
+
+describe('/owner/deals/<id>', () => {
+  it('shows every section, read only, with masked UPI IDs', async () => {
+    mockApi({
+      'GET /owner/me': { ok: true },
+      [`GET /owner/deals/${DEAL_ID}`]: detail(),
+    });
+    renderWithProviders(<OwnerDealPage id={DEAL_ID} />);
+
+    expect(await screen.findByRole('heading', { name: 'Test kurta reel' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to every deal' })).toHaveAttribute(
+      'href',
+      '/owner',
+    );
+    expect(screen.getByText('Test Brand Private Limited')).toBeInTheDocument();
+    expect(screen.getByText('29ABCDE1234F1Z5')).toBeInTheDocument();
+    expect(screen.getByText(/VS-PR\/2026-27\/000045/)).toBeInTheDocument();
+    expect(screen.getAllByText('VS/2026-27/000123').length).toBeGreaterThan(0);
+    expect(screen.getByText('order_TESTORDER01')).toBeInTheDocument();
+    // The UPI records: masked UPI IDs, the references and the reason a payment was not received.
+    expect(screen.getAllByText('te•••@okfakebank').length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(/test@okfakebank/);
+    expect(screen.getByText(/412345678901/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing arrived in my account\./)).toBeInTheDocument();
+    expect(screen.getByText('Not received')).toBeInTheDocument();
+    // Content links, disputes and emails.
+    expect(
+      screen.getByRole('link', { name: 'https://www.instagram.com/reel/TESTREEL01/' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Latest')).toBeInTheDocument();
+    expect(screen.getByText('Cannot shoot before the deadline')).toBeInTheDocument();
+    expect(screen.getByText('The deadline was moved by a week.')).toBeInTheDocument();
+    expect(screen.getByText('ValueSkins fee paid: Test kurta reel')).toBeInTheDocument();
+    expect(screen.getByText('Your fee is paid. The tax invoice is attached.')).toBeInTheDocument();
+
+    // No actions: nothing to cancel, resolve, resend or hide here, and no link into admin.
+    for (const name of [/Cancel/, /Resolve/, /Resend/, /Hide from totals/, /Confirm/]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    expect(document.querySelector('a[href^="/admin"]')).toBeNull();
+  });
+
+  it('says when the deal is hidden from the totals', async () => {
+    mockApi({
+      'GET /owner/me': { ok: true },
+      [`GET /owner/deals/${DEAL_ID}`]: detail({
+        deal: row({ hidden: true, hiddenAt: '2026-10-08T05:00:00.000Z' }),
+      }),
+    });
+    renderWithProviders(<OwnerDealPage id={DEAL_ID} />);
+    expect(await screen.findByText('Hidden from totals')).toBeInTheDocument();
+  });
+
+  it('shows a load error for an unknown deal', async () => {
+    mockApi({
+      'GET /owner/me': { ok: true },
+      [`GET /owner/deals/${DEAL_ID}`]: apiError(404, 'NOT_FOUND', 'Not found'),
+    });
+    renderWithProviders(<OwnerDealPage id={DEAL_ID} />);
+    expect(await screen.findByText('We could not load this deal')).toBeInTheDocument();
+  });
+
+  it('goes to /owner/login without an owner session', async () => {
+    mockApi({
+      'GET /owner/me': apiError(401, 'UNAUTHENTICATED', 'Owner login required'),
+    });
+    renderWithProviders(<OwnerDealPage id={DEAL_ID} />);
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/owner/login'));
+  });
+});

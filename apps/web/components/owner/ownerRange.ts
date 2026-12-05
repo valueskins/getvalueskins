@@ -41,13 +41,46 @@ export function readOwnerRange(params: URLSearchParams | null, now: Date): Owner
   return { preset: 'all', range: null };
 }
 
-/** The /owner URL for a choice. All time is the bare /owner. */
-export function ownerRangeHref(preset: OwnerRangePreset, custom?: OwnerDateRange): string {
-  if (preset === 'all') return '/owner';
-  const search = new URLSearchParams({ range: preset });
+/** The deal table filters kept in the page URL next to the range (SPEC 12a). */
+const FILTER_KEYS = ['status', 'q', 'hidden'] as const;
+type FilterKey = (typeof FILTER_KEYS)[number];
+
+function href(search: URLSearchParams): string {
+  const qs = search.toString();
+  return qs ? `/owner?${qs}` : '/owner';
+}
+
+/**
+ * The /owner URL for a range choice, keeping the deal table filters of `current`. All time with
+ * no filter is the bare /owner.
+ */
+export function ownerRangeHref(
+  preset: OwnerRangePreset,
+  custom?: OwnerDateRange,
+  current?: URLSearchParams | null,
+): string {
+  const search = new URLSearchParams();
+  if (preset !== 'all') search.set('range', preset);
   if (preset === 'custom' && custom) {
     search.set('from', custom.from);
     search.set('to', custom.to);
   }
-  return `/owner?${search.toString()}`;
+  for (const key of FILTER_KEYS) {
+    const value = current?.get(key);
+    if (value) search.set(key, value);
+  }
+  return href(search);
+}
+
+/** The /owner URL with some deal table filters changed (an empty value removes one), range kept. */
+export function ownerFilterHref(
+  current: URLSearchParams | null,
+  changes: Partial<Record<FilterKey, string>>,
+): string {
+  const search = new URLSearchParams(current?.toString() ?? '');
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) search.set(key, value);
+    else search.delete(key);
+  }
+  return href(search);
 }

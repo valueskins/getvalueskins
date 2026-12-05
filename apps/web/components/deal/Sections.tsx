@@ -293,7 +293,10 @@ const FEE_ACTIVITY_KINDS: readonly DealEventKind[] = [
   'FEE_AMOUNT_MISMATCH',
 ];
 
-function eventText(e: DealEvent, deal: DealDetail): string {
+/** What the activity list needs of the deal: who was confirmed. */
+type ActivityDeal = { creator: { username: string } | null };
+
+function eventText(e: DealEvent, deal: ActivityDeal): string {
   if (e.kind === 'FEE_CAPTURED_DEAL_CHANGED') {
     return 'Fee received after the deal changed. ValueSkins will refund it.';
   }
@@ -333,7 +336,7 @@ export function ActivitySection({
   events,
   failed,
 }: {
-  deal: DealDetail;
+  deal: ActivityDeal;
   events: DealEvent[] | undefined;
   failed?: Failed;
 }) {

@@ -1,9 +1,11 @@
 'use client';
 
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type {
+  DealStatus,
   OwnerDateRange,
-  OwnerHiddenDealsResponse,
+  OwnerDealDetailResponse,
+  OwnerDealListResponse,
   OwnerSummaryResponse,
 } from '@valueskins/shared';
 import { api } from '@/lib/api/client';
@@ -13,7 +15,19 @@ export const ownerKeys = {
   summaries: ['owner', 'summary'] as const,
   summary: (range: OwnerDateRange | null) =>
     ['owner', 'summary', range?.from ?? null, range?.to ?? null] as const,
-  hidden: ['owner', 'hidden-deals'] as const,
+  deals: ['owner', 'deals'] as const,
+  dealList: (filter: OwnerDealFilter, cursor: string | null) =>
+    [
+      'owner',
+      'deals',
+      filter.range?.from ?? null,
+      filter.range?.to ?? null,
+      filter.status,
+      filter.q,
+      filter.showHidden,
+      cursor,
+    ] as const,
+  deal: (id: string) => ['owner', 'deal', id] as const,
 };
 
 /** GET /api/owner/summary for a range, or for all time. */
@@ -29,16 +43,39 @@ export function useOwnerSummary(range: OwnerDateRange | null) {
   });
 }
 
-/** GET /api/owner/hidden-deals, 50 a page. */
-export function useOwnerHiddenDeals() {
-  return useInfiniteQuery({
-    queryKey: ownerKeys.hidden,
-    queryFn: ({ pageParam }) => {
-      const search = new URLSearchParams({ limit: '50' });
-      if (pageParam) search.set('cursor', pageParam);
-      return api<OwnerHiddenDealsResponse>('GET', `/owner/hidden-deals?${search.toString()}`);
+/** The deal table filters, as the page URL holds them (SPEC 12a). */
+export interface OwnerDealFilter {
+  range: OwnerDateRange | null;
+  status: DealStatus | '';
+  q: string;
+  showHidden: boolean;
+}
+
+/** GET /api/owner/deals, 25 a page; the previous page stays on screen while the next loads. */
+export function useOwnerDeals(filter: OwnerDealFilter, cursor: string | null) {
+  return useQuery({
+    queryKey: ownerKeys.dealList(filter, cursor),
+    queryFn: () => {
+      const search = new URLSearchParams();
+      if (filter.range) {
+        search.set('from', filter.range.from);
+        search.set('to', filter.range.to);
+      }
+      if (filter.status) search.set('status', filter.status);
+      if (filter.q) search.set('q', filter.q);
+      if (filter.showHidden) search.set('showHidden', 'true');
+      if (cursor) search.set('cursor', cursor);
+      const qs = search.toString();
+      return api<OwnerDealListResponse>('GET', `/owner/deals${qs ? `?${qs}` : ''}`);
     },
-    initialPageParam: null as string | null,
-    getNextPageParam: (last) => last.nextCursor,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** GET /api/owner/deals/:id. */
+export function useOwnerDeal(id: string) {
+  return useQuery({
+    queryKey: ownerKeys.deal(id),
+    queryFn: () => api<OwnerDealDetailResponse>('GET', `/owner/deals/${encodeURIComponent(id)}`),
   });
 }
