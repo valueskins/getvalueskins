@@ -122,16 +122,16 @@ describe('/owner', () => {
     expect(screen.queryByRole('heading', { name: 'Money' })).not.toBeInTheDocument();
   });
 
-  it('shows the header, Log out, the money section and the hidden deals', async () => {
+  it('shows the header, Log out, the money section and every deal', async () => {
     mockApi({
       'GET /owner/me': { ok: true },
       'GET /owner/summary': EMPTY_SUMMARY,
-      'GET /owner/hidden-deals': { items: [], nextCursor: null },
+      'GET /owner/deals': { items: [], nextCursor: null, total: 0 },
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByRole('heading', { name: 'ValueSkins owner' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Money' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Hidden deals' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Every deal' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Instagram/ })).not.toBeInTheDocument();
   });

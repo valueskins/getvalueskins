@@ -47,7 +47,7 @@ const EMPTY = {
   months: [],
 };
 
-const NO_HIDDEN = { items: [], nextCursor: null };
+const NO_DEALS = { items: [], nextCursor: null, total: 0 };
 
 /** The query string of every summary request, in order. */
 function summaryQueries(fetchMock: ReturnType<typeof mockApi>['fetchMock']): string[] {
@@ -70,7 +70,7 @@ describe('/owner money', () => {
     const api = mockApi({
       'GET /owner/me': { ok: true },
       'GET /owner/summary': SUMMARY,
-      'GET /owner/hidden-deals': NO_HIDDEN,
+      'GET /owner/deals': NO_DEALS,
     });
     renderWithProviders(<OwnerPage />);
 
@@ -126,7 +126,7 @@ describe('/owner money', () => {
     const api = mockApi({
       'GET /owner/me': { ok: true },
       'GET /owner/summary': SUMMARY,
-      'GET /owner/hidden-deals': NO_HIDDEN,
+      'GET /owner/deals': NO_DEALS,
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByText('1 Sep 2026 to 30 Sep 2026')).toBeInTheDocument();
@@ -144,7 +144,7 @@ describe('/owner money', () => {
     const api = mockApi({
       'GET /owner/me': { ok: true },
       'GET /owner/summary': SUMMARY,
-      'GET /owner/hidden-deals': NO_HIDDEN,
+      'GET /owner/deals': NO_DEALS,
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByText('1 Jan 2026 to 31 Mar 2026')).toBeInTheDocument();
@@ -160,7 +160,7 @@ describe('/owner money', () => {
     const api = mockApi({
       'GET /owner/me': { ok: true },
       'GET /owner/summary': SUMMARY,
-      'GET /owner/hidden-deals': NO_HIDDEN,
+      'GET /owner/deals': NO_DEALS,
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByText('Paid deals', { selector: 'dt' })).toBeInTheDocument();
@@ -175,7 +175,7 @@ describe('/owner money', () => {
     mockApi({
       'GET /owner/me': { ok: true },
       'GET /owner/summary': SUMMARY,
-      'GET /owner/hidden-deals': NO_HIDDEN,
+      'GET /owner/deals': NO_DEALS,
     });
     renderWithProviders(<OwnerPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'This month' }));
@@ -190,7 +190,7 @@ describe('/owner money', () => {
     mockApi({
       'GET /owner/me': { ok: true },
       'GET /owner/summary': SUMMARY,
-      'GET /owner/hidden-deals': NO_HIDDEN,
+      'GET /owner/deals': NO_DEALS,
     });
     renderWithProviders(<OwnerPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Custom' }));
@@ -214,7 +214,7 @@ describe('/owner money', () => {
     mockApi({
       'GET /owner/me': { ok: true },
       'GET /owner/summary': EMPTY,
-      'GET /owner/hidden-deals': NO_HIDDEN,
+      'GET /owner/deals': NO_DEALS,
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByText('No paid deals in this range yet')).toBeInTheDocument();
@@ -226,7 +226,7 @@ describe('/owner money', () => {
     mockApi({
       'GET /owner/me': { ok: true },
       'GET /owner/summary': () => new Promise<Response>(() => {}),
-      'GET /owner/hidden-deals': NO_HIDDEN,
+      'GET /owner/deals': NO_DEALS,
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByLabelText('Loading the money numbers')).toHaveAttribute(
@@ -241,7 +241,7 @@ describe('/owner money', () => {
       'GET /owner/me': { ok: true },
       'GET /owner/summary': () =>
         fail ? apiError(500, 'INTERNAL', 'Something went wrong') : json(200, SUMMARY),
-      'GET /owner/hidden-deals': NO_HIDDEN,
+      'GET /owner/deals': NO_DEALS,
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByText('We could not load the money numbers')).toBeInTheDocument();
@@ -259,75 +259,9 @@ describe('/owner money', () => {
         live = false;
         return apiError(401, 'UNAUTHENTICATED', 'Owner login required');
       },
-      'GET /owner/hidden-deals': NO_HIDDEN,
+      'GET /owner/deals': NO_DEALS,
     });
     renderWithProviders(<OwnerPage />);
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/owner/login'));
-  });
-});
-
-describe('/owner hidden deals', () => {
-  const HIDDEN = {
-    items: [
-      {
-        id: '0190a1b2-0000-7000-8000-000000000001',
-        shortId: 'VS7K2M9P',
-        title: 'Test deal',
-        brandUsername: 'testbrand',
-        hiddenAt: '2026-10-08T05:00:00.000Z',
-      },
-    ],
-    nextCursor: null,
-  };
-
-  it('lists hidden deals, and Show again brings one back into the numbers', async () => {
-    let hidden = HIDDEN;
-    const api = mockApi({
-      'GET /owner/me': { ok: true },
-      'GET /owner/summary': SUMMARY,
-      'GET /owner/hidden-deals': () => json(200, hidden),
-      [`POST /owner/deals/${HIDDEN.items[0]!.id}/unhide`]: () => {
-        hidden = { items: [], nextCursor: null };
-        return json(200, { ok: true });
-      },
-    });
-    renderWithProviders(<OwnerPage />);
-
-    expect(await screen.findByText('Test deal')).toBeInTheDocument();
-    expect(screen.getByText('VS7K2M9P')).toBeInTheDocument();
-    expect(screen.getByText(/@testbrand/)).toBeInTheDocument();
-    const before = summaryQueries(api.fetchMock).length;
-
-    fireEvent.click(screen.getByRole('button', { name: 'Show VS7K2M9P again' }));
-    expect(await screen.findByText('No hidden deals.')).toBeInTheDocument();
-    expect(api.called(`POST /owner/deals/${HIDDEN.items[0]!.id}/unhide`)).toHaveLength(1);
-    await waitFor(() => expect(summaryQueries(api.fetchMock).length).toBeGreaterThan(before));
-  });
-
-  it('says when Show again fails', async () => {
-    mockApi({
-      'GET /owner/me': { ok: true },
-      'GET /owner/summary': SUMMARY,
-      'GET /owner/hidden-deals': HIDDEN,
-      [`POST /owner/deals/${HIDDEN.items[0]!.id}/unhide`]: apiError(
-        500,
-        'INTERNAL',
-        'Something went wrong',
-      ),
-    });
-    renderWithProviders(<OwnerPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Show VS7K2M9P again' }));
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.getByText('Test deal')).toBeInTheDocument();
-  });
-
-  it('shows a load error for the hidden deals with Try again', async () => {
-    mockApi({
-      'GET /owner/me': { ok: true },
-      'GET /owner/summary': SUMMARY,
-      'GET /owner/hidden-deals': apiError(500, 'INTERNAL', 'Something went wrong'),
-    });
-    renderWithProviders(<OwnerPage />);
-    expect(await screen.findByText('We could not load the hidden deals')).toBeInTheDocument();
   });
 });

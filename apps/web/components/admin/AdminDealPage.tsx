@@ -187,7 +187,8 @@ const PAYMENT_BADGE: Record<AdminPayment['status'], ['ok' | 'wait' | 'error', st
   FAILED: ['error', 'Failed'],
 };
 
-function FeeSection({ payments }: { payments: AdminPayment[] }) {
+/** The Razorpay fee payments, read only; the owner deal page shows it too (SPEC 12a). */
+export function FeeSection({ payments }: { payments: AdminPayment[] }) {
   return (
     <Section title="Fee payment" aside="Razorpay">
       {payments.length ? (
