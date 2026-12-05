@@ -20,6 +20,8 @@ const SUMMARY = {
     averageBudgetPaise: 958_325,
     averageFeePaise: 85_125,
     cancelledAfterFeeCount: 1,
+    razorpayFeesPaise: 8_339,
+    netPaise: 291_661,
   },
   months: [
     {
@@ -29,6 +31,8 @@ const SUMMARY = {
       creatorsEarnedPaise: 1_911_500,
       revenuePaise: 75_000,
       gstPaise: 13_500,
+      razorpayFeesPaise: 2_100,
+      netPaise: 72_900,
     },
     {
       month: '2026-10',
@@ -37,6 +41,8 @@ const SUMMARY = {
       creatorsEarnedPaise: 1_581_300,
       revenuePaise: 225_000,
       gstPaise: 27_000,
+      razorpayFeesPaise: 6_239,
+      netPaise: 218_761,
     },
   ],
 };
@@ -48,6 +54,7 @@ const EMPTY = {
 };
 
 const NO_DEALS = { items: [], nextCursor: null, total: 0 };
+const NO_SETTLEMENTS = { settlements: [] };
 
 /** The query string of every summary request, in order. */
 function summaryQueries(fetchMock: ReturnType<typeof mockApi>['fetchMock']): string[] {
@@ -66,11 +73,36 @@ afterEach(() => {
 });
 
 describe('/owner money', () => {
+  it('says Razorpay data could not be loaded, never ₹0.00, when the fees are missing', async () => {
+    const unavailable = {
+      ...SUMMARY,
+      cards: { ...SUMMARY.cards, razorpayFeesPaise: null, netPaise: null },
+      months: SUMMARY.months.map((m) => ({ ...m, razorpayFeesPaise: null, netPaise: null })),
+    };
+    mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/summary': unavailable,
+      'GET /owner/deals': NO_DEALS,
+      'GET /owner/settlements': NO_SETTLEMENTS,
+    });
+    renderWithProviders(<OwnerPage />);
+    const cards = (await screen.findByText('Paid deals', { selector: 'dt' })).closest('dl')!;
+    const card = (label: string) => within(cards).getByText(label).closest('.owner-card')!;
+    expect(card('Razorpay fees')).toHaveTextContent('Razorpay data could not be loaded');
+    expect(card('Net to ValueSkins')).toHaveTextContent('Razorpay data could not be loaded');
+    expect(card('Razorpay fees')).not.toHaveTextContent('₹');
+    // The other cards still show their numbers.
+    expect(card('ValueSkins revenue')).toHaveTextContent('₹3,000.00');
+    const table = within(screen.getByRole('region', { name: 'Month by month' })).getByRole('table');
+    expect(within(table).getAllByText('Razorpay data could not be loaded')).toHaveLength(4);
+  });
+
   it('shows all time by default, with every card, the cancelled note, the months and the chart text', async () => {
     const api = mockApi({
       'GET /owner/me': { ok: true },
       'GET /owner/summary': SUMMARY,
       'GET /owner/deals': NO_DEALS,
+      'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage />);
 
@@ -94,6 +126,8 @@ describe('/owner money', () => {
     expect(card('Brands paid ValueSkins')).toHaveTextContent('₹3,405.00');
     expect(card('Average deal budget')).toHaveTextContent('₹9,583.25');
     expect(card('Average ValueSkins fee')).toHaveTextContent('₹851.25');
+    expect(card('Razorpay fees')).toHaveTextContent('₹83.39');
+    expect(card('Net to ValueSkins')).toHaveTextContent('₹2,916.61');
     // Lime only on what the creators earned.
     expect(card('Creators earned').querySelector('.money-creator')).not.toBeNull();
     expect(card('ValueSkins revenue').querySelector('.money-creator')).toBeNull();
@@ -111,7 +145,10 @@ describe('/owner money', () => {
     expect(rows[1]).toHaveTextContent('Oct 2026');
     expect(rows[1]).toHaveTextContent('₹18,333.00');
     expect(rows[1]).toHaveTextContent('₹2,250.00');
+    expect(rows[1]).toHaveTextContent('₹62.39');
+    expect(rows[1]).toHaveTextContent('₹2,187.61');
     expect(rows[2]).toHaveTextContent('Sep 2026');
+    expect(rows[2]).toHaveTextContent('₹729.00');
     expect(rows[1]!.querySelectorAll('.money-creator')).toHaveLength(1);
 
     const chart = screen.getByRole('img', { name: /ValueSkins revenue by month/ });
@@ -127,6 +164,7 @@ describe('/owner money', () => {
       'GET /owner/me': { ok: true },
       'GET /owner/summary': SUMMARY,
       'GET /owner/deals': NO_DEALS,
+      'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByText('1 Sep 2026 to 30 Sep 2026')).toBeInTheDocument();
@@ -145,6 +183,7 @@ describe('/owner money', () => {
       'GET /owner/me': { ok: true },
       'GET /owner/summary': SUMMARY,
       'GET /owner/deals': NO_DEALS,
+      'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByText('1 Jan 2026 to 31 Mar 2026')).toBeInTheDocument();
@@ -161,6 +200,7 @@ describe('/owner money', () => {
       'GET /owner/me': { ok: true },
       'GET /owner/summary': SUMMARY,
       'GET /owner/deals': NO_DEALS,
+      'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByText('Paid deals', { selector: 'dt' })).toBeInTheDocument();
@@ -176,6 +216,7 @@ describe('/owner money', () => {
       'GET /owner/me': { ok: true },
       'GET /owner/summary': SUMMARY,
       'GET /owner/deals': NO_DEALS,
+      'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'This month' }));
@@ -191,6 +232,7 @@ describe('/owner money', () => {
       'GET /owner/me': { ok: true },
       'GET /owner/summary': SUMMARY,
       'GET /owner/deals': NO_DEALS,
+      'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Custom' }));
@@ -215,6 +257,7 @@ describe('/owner money', () => {
       'GET /owner/me': { ok: true },
       'GET /owner/summary': EMPTY,
       'GET /owner/deals': NO_DEALS,
+      'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByText('No paid deals in this range yet')).toBeInTheDocument();
@@ -227,6 +270,7 @@ describe('/owner money', () => {
       'GET /owner/me': { ok: true },
       'GET /owner/summary': () => new Promise<Response>(() => {}),
       'GET /owner/deals': NO_DEALS,
+      'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByLabelText('Loading the money numbers')).toHaveAttribute(
@@ -242,6 +286,7 @@ describe('/owner money', () => {
       'GET /owner/summary': () =>
         fail ? apiError(500, 'INTERNAL', 'Something went wrong') : json(200, SUMMARY),
       'GET /owner/deals': NO_DEALS,
+      'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByText('We could not load the money numbers')).toBeInTheDocument();
@@ -260,6 +305,7 @@ describe('/owner money', () => {
         return apiError(401, 'UNAUTHENTICATED', 'Owner login required');
       },
       'GET /owner/deals': NO_DEALS,
+      'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage />);
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/owner/login'));

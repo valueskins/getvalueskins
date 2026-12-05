@@ -10,6 +10,33 @@ export function monthLabel(month: string): string {
   return formatMonthYear(`${month}-15T12:00:00+05:30`);
 }
 
+/** Shown in place of a Razorpay figure that could not be loaded, never ₹0.00 (SPEC 12a). */
+export const RAZORPAY_UNAVAILABLE = 'Razorpay data could not be loaded';
+
+/** A Razorpay fee or net amount; null means Razorpay data could not be loaded. */
+export function RazorpayAmount({ paise }: { paise: number | null }) {
+  return paise === null ? (
+    <span className="owner-unavailable">{RAZORPAY_UNAVAILABLE}</span>
+  ) : (
+    <Money paise={paise} />
+  );
+}
+
+/**
+ * A deal's Razorpay fee or net (SPEC 12a): "None" while no fee was paid, and the unavailable line
+ * when its Razorpay fee could not be loaded.
+ */
+export function DealRazorpayAmount({
+  paise,
+  unavailable,
+}: {
+  paise: number | null;
+  unavailable: boolean;
+}) {
+  if (unavailable) return <span className="owner-unavailable">{RAZORPAY_UNAVAILABLE}</span>;
+  return paise === null ? <span className="c-ink-3">None</span> : <Money paise={paise} />;
+}
+
 function Card({
   label,
   hint,
@@ -45,6 +72,12 @@ export function OwnerCards({ cards }: { cards: OwnerSummaryResponse['cards'] }) 
         </Card>
         <Card label="ValueSkins revenue" hint="The fee before GST">
           <Money paise={cards.revenuePaise} />
+        </Card>
+        <Card label="Razorpay fees" hint="Razorpay's fees on the fee payments, its GST included">
+          <RazorpayAmount paise={cards.razorpayFeesPaise} />
+        </Card>
+        <Card label="Net to ValueSkins" hint="ValueSkins revenue minus Razorpay fees">
+          <RazorpayAmount paise={cards.netPaise} />
         </Card>
         <Card label="GST collected" hint="The GST on the fee">
           <Money paise={cards.gstPaise} />
@@ -83,6 +116,8 @@ export function OwnerMonthTable({ months }: { months: OwnerSummaryMonth[] }) {
             <th scope="col">Creators earned</th>
             <th scope="col">Revenue</th>
             <th scope="col">GST</th>
+            <th scope="col">Razorpay fees</th>
+            <th scope="col">Net</th>
           </tr>
         </thead>
         <tbody>
@@ -101,6 +136,12 @@ export function OwnerMonthTable({ months }: { months: OwnerSummaryMonth[] }) {
               </td>
               <td>
                 <Money paise={m.gstPaise} />
+              </td>
+              <td>
+                <RazorpayAmount paise={m.razorpayFeesPaise} />
+              </td>
+              <td>
+                <RazorpayAmount paise={m.netPaise} />
               </td>
             </tr>
           ))}

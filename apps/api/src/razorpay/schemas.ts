@@ -42,6 +42,25 @@ export const razorpayPaymentSchema = z.object({
 
 export type RazorpayPayment = z.infer<typeof razorpayPaymentSchema>;
 
+// ---- Settlements (SPEC 12a, read only): Razorpay's transfers to the bank account. Only these
+// fields are kept; amounts are in paise and `created_at` is Unix seconds.
+
+const settlementSchema = z.object({
+  id: z.string(),
+  amount: z.number().int().nonnegative(),
+  status: z.string(),
+  fees: z.number().int().nonnegative().nullable().optional(),
+  tax: z.number().int().nonnegative().nullable().optional(),
+  utr: z.string().nullable().optional(),
+  created_at: z.number().int(),
+});
+
+export const razorpaySettlementListSchema = z.object({
+  items: z.array(settlementSchema),
+});
+
+export type RazorpaySettlement = z.infer<typeof settlementSchema>;
+
 const paymentEntitySchema = z.object({
   id: z.string(),
   order_id: z.string().nullable().optional(),

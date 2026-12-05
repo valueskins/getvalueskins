@@ -24,6 +24,7 @@ import { STATUS_LABEL } from '@/lib/dealStatus';
 import { at } from '@/lib/dealView';
 import { formatCount, formatDate } from '@/lib/format';
 import { useOwnerSessionExpiry } from './OwnerFrame';
+import { DealRazorpayAmount } from './OwnerMoney';
 import { ownerKeys, useOwnerDeals, type OwnerDealFilter } from './ownerApi';
 import { ownerFilterHref } from './ownerRange';
 
@@ -162,6 +163,15 @@ function Row({ deal }: { deal: OwnerDealRow }) {
       <td data-label="Brand paid" className="num">
         {amount(deal.commissionTotalPaise)}
       </td>
+      <td data-label="Razorpay fee" className="num">
+        <DealRazorpayAmount
+          paise={deal.razorpayFeePaise}
+          unavailable={deal.razorpayFeeUnavailable}
+        />
+      </td>
+      <td data-label="Net" className="num">
+        <DealRazorpayAmount paise={deal.netPaise} unavailable={deal.razorpayFeeUnavailable} />
+      </td>
       <td data-label="Created">{formatDate(deal.createdAt)}</td>
       <td data-label="Published">{day(deal.publishedAt)}</td>
       <td data-label="Confirmed">{day(deal.confirmedAt)}</td>
@@ -202,6 +212,8 @@ const HEADINGS = [
   'ValueSkins fee',
   'GST',
   'Brand paid',
+  'Razorpay fee',
+  'Net',
   'Created',
   'Published',
   'Confirmed',

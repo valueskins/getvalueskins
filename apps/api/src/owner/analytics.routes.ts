@@ -2,6 +2,7 @@ import {
   ownerDealListQuerySchema,
   ownerSummaryQuerySchema,
   type OwnerOkResponse,
+  type OwnerSettlementsResponse,
 } from '@valueskins/shared';
 import { Router } from 'express';
 import type { ApiContext } from '../context.js';
@@ -9,6 +10,7 @@ import { ownerDealVisibilityLimiter } from '../rateLimit/limiters.js';
 import { requireOwner } from './guard.js';
 import { getOwnerDeal, listOwnerDeals } from './deals.js';
 import { hideDeal, unhideDeal } from './hidden.js';
+import { UNAVAILABLE, type OwnerRazorpay } from './razorpayData.js';
 import { ownerSummary } from './summary.js';
 
 /**
@@ -16,7 +18,7 @@ import { ownerSummary } from './summary.js';
  * is behind `requireOwner`; the limiter on the two writes comes after it, because it counts per
  * owner session.
  */
-export function ownerAnalyticsRoutes(ctx: ApiContext): Router {
+export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): Router {
   const router = Router();
   const guard = requireOwner(ctx);
 
@@ -25,7 +27,20 @@ export function ownerAnalyticsRoutes(ctx: ApiContext): Router {
       const query = ownerSummaryQuerySchema.parse(req.query);
       const range = query.from && query.to ? { from: query.from, to: query.to } : null;
       res.set('Cache-Control', 'no-store');
-      res.json(await ownerSummary(range, ctx.now()));
+      res.json(await ownerSummary(range, ctx.now(), razorpay));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/settlements', guard, async (_req, res, next) => {
+    try {
+      const settlements = await razorpay.latestSettlements();
+      const body: OwnerSettlementsResponse = {
+        settlements: settlements === UNAVAILABLE ? null : settlements,
+      };
+      res.set('Cache-Control', 'no-store');
+      res.json(body);
     } catch (error) {
       next(error);
     }
@@ -35,7 +50,7 @@ export function ownerAnalyticsRoutes(ctx: ApiContext): Router {
     try {
       const query = ownerDealListQuerySchema.parse(req.query);
       res.set('Cache-Control', 'no-store');
-      res.json(await listOwnerDeals(query));
+      res.json(await listOwnerDeals(query, razorpay));
     } catch (error) {
       next(error);
     }
@@ -44,7 +59,7 @@ export function ownerAnalyticsRoutes(ctx: ApiContext): Router {
   router.get('/api/owner/deals/:id', guard, async (req, res, next) => {
     try {
       res.set('Cache-Control', 'no-store');
-      res.json(await getOwnerDeal(req.params.id));
+      res.json(await getOwnerDeal(req.params.id, razorpay));
     } catch (error) {
       next(error);
     }

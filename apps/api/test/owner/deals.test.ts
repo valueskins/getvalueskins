@@ -142,6 +142,10 @@ describe('GET /api/owner/deals', () => {
       advancePaidAt: ist('2026-10-05T10:00:00').toISOString(),
       completedAt: null,
       invoices: [],
+      // No captured fee payment row here: Razorpay fees are covered in razorpay.test.ts.
+      razorpayFeePaise: null,
+      netPaise: null,
+      razorpayFeeUnavailable: false,
     });
   });
 

@@ -6,6 +6,7 @@ import type {
   OwnerDateRange,
   OwnerDealDetailResponse,
   OwnerDealListResponse,
+  OwnerSettlementsResponse,
   OwnerSummaryResponse,
 } from '@valueskins/shared';
 import { api } from '@/lib/api/client';
@@ -28,7 +29,16 @@ export const ownerKeys = {
       cursor,
     ] as const,
   deal: (id: string) => ['owner', 'deal', id] as const,
+  settlements: ['owner', 'settlements'] as const,
 };
+
+/** GET /api/owner/settlements: the latest Razorpay settlements, or null when not loaded. */
+export function useOwnerSettlements() {
+  return useQuery({
+    queryKey: ownerKeys.settlements,
+    queryFn: () => api<OwnerSettlementsResponse>('GET', '/owner/settlements'),
+  });
+}
 
 /** GET /api/owner/summary for a range, or for all time. */
 export function useOwnerSummary(range: OwnerDateRange | null) {

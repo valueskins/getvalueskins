@@ -1031,4 +1031,6 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 
 **Money numbers and hidden deals.** The Money section needs migration 0015 (`owner_hidden_deals` and an index on `deals.commission_paid_at`): run `pnpm db:migrate` against the database before deploying that version (section 21.4), on staging and on production. No environment variable changes.
 
+**Razorpay fees, net and settlements.** No migration and no environment variable changes. The owner page reads Razorpay with the API's existing `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`, read only. Without them, the Razorpay numbers show "Razorpay data could not be loaded" and the rest of the page works. Staging uses test keys, and test mode may have no settlements, so staging may show "No settlements yet". Razorpay answers are kept for 10 minutes, so a new settlement can take that long to appear.
+
 **Every deal and the deal page.** The Every deal table on `/owner` and the read-only page `/owner/deals/<id>` need migration 0016 (an index on `deals.created_at`): run `pnpm db:migrate` against the database before deploying this version (section 21.4), on staging and on production. No environment variable changes. A deal is hidden from the owner numbers with **Hide from totals** on its row, and shown again by ticking **Show hidden deals** and clicking **Show again**.

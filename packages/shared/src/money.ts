@@ -62,6 +62,26 @@ export function averagePaise(totalPaise: number, count: number): number {
 }
 
 /**
+ * What ValueSkins keeps of its fee after Razorpay's fees: `revenuePaise` (the fee before GST)
+ * minus `feesPaise` (Razorpay's fees, which include Razorpay's own GST). Used by the owner page
+ * (SPEC 12a): an analytics figure, never a deal amount. It may be negative.
+ */
+export function netAfterFeesPaise(revenuePaise: number, feesPaise: number): number {
+  for (const [name, value] of [
+    ['revenuePaise', revenuePaise],
+    ['feesPaise', feesPaise],
+  ] as const) {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new MoneyError(
+        'NOT_SAFE_INTEGER',
+        `netAfterFeesPaise: ${name} must be a non-negative safe integer, got ${value}`,
+      );
+    }
+  }
+  return revenuePaise - feesPaise;
+}
+
+/**
  * `gstRateBps` defaults to the standard config rate. The API passes its `GST_RATE_BPS` env
  * value, so a deal's fee is the flat commission plus GST at the rate live when it is published.
  */
