@@ -53,6 +53,15 @@ export function roundHalfUp(numerator: number, denominator: number): number {
 }
 
 /**
+ * The average of `count` amounts that add up to `totalPaise`, rounded half up to a whole paisa, or 0
+ * when there are none. Used by the owner page (SPEC 12a): an analytics figure, never a deal amount.
+ */
+export function averagePaise(totalPaise: number, count: number): number {
+  if (count === 0) return 0;
+  return roundHalfUp(totalPaise, count);
+}
+
+/**
  * `gstRateBps` defaults to the standard config rate. The API passes its `GST_RATE_BPS` env
  * value, so a deal's fee is the flat commission plus GST at the rate live when it is published.
  */

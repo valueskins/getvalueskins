@@ -7,6 +7,7 @@ import {
   formatInr,
   paiseToDecimalString,
   roundHalfUp,
+  averagePaise,
   rupeesToPaise,
   splitGst,
 } from './money.js';
@@ -321,5 +322,17 @@ describe('paiseToDecimalString', () => {
     const b = computeBreakdown(10_000_00, 1800);
     expect(paiseToDecimalString(b.advancePaise)).toBe((b.advancePaise / 100).toFixed(2));
     expect(paiseToDecimalString(b.finalPaise)).toBe((b.finalPaise / 100).toFixed(2));
+  });
+});
+
+describe('averagePaise', () => {
+  it('is 0 when there is nothing to average', () => {
+    expect(averagePaise(0, 0)).toBe(0);
+  });
+
+  it('rounds half up to a whole paisa', () => {
+    expect(averagePaise(88_500 + 88_500 + 88_501, 3)).toBe(88_500);
+    expect(averagePaise(5, 2)).toBe(3);
+    expect(averagePaise(4, 3)).toBe(1);
   });
 });
