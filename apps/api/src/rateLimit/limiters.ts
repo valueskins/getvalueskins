@@ -31,6 +31,19 @@ export const loginIpLimiter = createRateLimiter({
   keyFn: (req: Request) => req.ip ?? 'unknown',
 });
 
+/**
+ * SPEC 13 and 12a: owner login (asking for a code and entering it), 10 per hour per IP, then a
+ * 15-minute block. Its own bucket, so staging's user email sign-in never shares it. Never keyed on
+ * the address typed, which would store it.
+ */
+export const ownerLoginIpLimiter = createRateLimiter({
+  points: 10,
+  duration: 60 * 60,
+  blockDuration: 15 * 60,
+  keyPrefix: 'owner-login',
+  keyFn: (req: Request) => req.ip ?? 'unknown',
+});
+
 /** SPEC 13: email verification resend, 5 per hour per user. */
 export const emailVerificationLimiter = createRateLimiter({
   points: 5,

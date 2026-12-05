@@ -91,6 +91,21 @@ describe('parseEnv', () => {
     expect(() => parseEnv(buildRawTestEnv({ WEB_ORIGIN: '' }))).toThrow(EnvValidationError);
   });
 
+  it('treats a blank or omitted OWNER_EMAIL as unset (owner login closed)', () => {
+    expect(parseEnv(buildRawTestEnv({ OWNER_EMAIL: '' })).OWNER_EMAIL).toBeUndefined();
+    expect(parseEnv(buildRawTestEnv({ OWNER_EMAIL: '   ' })).OWNER_EMAIL).toBeUndefined();
+    const raw = buildRawTestEnv();
+    delete raw.OWNER_EMAIL;
+    expect(parseEnv(raw).OWNER_EMAIL).toBeUndefined();
+  });
+
+  it('accepts an OWNER_EMAIL with surrounding spaces and rejects one that is not an address', () => {
+    expect(parseEnv(buildRawTestEnv({ OWNER_EMAIL: ' Owner@Example.test ' })).OWNER_EMAIL).toBe(
+      'Owner@Example.test',
+    );
+    expect(() => parseEnv(buildRawTestEnv({ OWNER_EMAIL: 'none' }))).toThrow(EnvValidationError);
+  });
+
   it('splits ADMIN_INSTAGRAM_USER_IDS into a trimmed array', () => {
     const env = parseEnv(buildRawTestEnv({ ADMIN_INSTAGRAM_USER_IDS: ' a, b ,c' }));
     expect(env.ADMIN_INSTAGRAM_USER_IDS).toEqual(['a', 'b', 'c']);

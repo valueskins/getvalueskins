@@ -60,6 +60,12 @@ export const envSchema = z.object({
         .map((v) => v.trim())
         .filter(Boolean),
     ),
+  // The only address that may log in to the owner page (SPEC 12a). Blank or omitted closes owner login
+  // to everyone; the API still starts. Compared after trimming and lowercasing.
+  OWNER_EMAIL: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().trim().email().optional(),
+  ),
   // The one address users write to (email footer, reply-to, error copy). REPLACEMENT_PLAN 2.7.
   SUPPORT_EMAIL: z.string().email(),
   // Disputes and admin alerts go here. Defaults to SUPPORT_EMAIL (see parseEnv).

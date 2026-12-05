@@ -33,6 +33,10 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'POST /api/auth/email/verify': 'staging and tests only (AUTH_EMAIL_ENABLED); IP rate limited',
   'POST /api/me/email/verify':
     'the emailed token proves the address; it never signs anyone in; IP rate limited',
+  'POST /api/owner/login/code':
+    'owner login (SPEC 12a): the same answer for every address; IP rate limited',
+  'POST /api/owner/login/verify':
+    'owner login (SPEC 12a): a code emailed to OWNER_EMAIL proves the owner; IP rate limited',
 };
 
 /** Every route, with its guards and its dedicated rate limiter ("-" for none beyond the global one). */
@@ -61,6 +65,7 @@ const EXPECTED_ROUTES: string[] = [
   'GET /api/me/billing | role:BRAND | -',
   'GET /api/me/payout-upi | role:CREATOR | -',
   'GET /api/meta/deletion-status/:code | public | -',
+  'GET /api/owner/me | requireOwner | -',
   'GET /api/users/:id/resume | requireUser | -',
   'PATCH /api/deals/:id | role:BRAND,requireOnboarded | -',
   'POST /api/admin/deals/:id/cancel | requireAdmin | -',
@@ -88,6 +93,9 @@ const EXPECTED_ROUTES: string[] = [
   'POST /api/me/email/verify | public | rateLimit:email-verify',
   'POST /api/meta/data-deletion | public | -',
   'POST /api/meta/deauthorize | public | -',
+  'POST /api/owner/login/code | public | rateLimit:owner-login',
+  'POST /api/owner/login/verify | public | rateLimit:owner-login',
+  'POST /api/owner/logout | requireOwner | -',
   'POST /api/payments/verify | role:BRAND,requireOnboarded | -',
   'POST /api/webhooks/razorpay | public | -',
   'PUT /api/me/billing | role:BRAND | -',
@@ -95,7 +103,7 @@ const EXPECTED_ROUTES: string[] = [
   'PUT /api/me/profile | requireUser | rateLimit:profile',
 ];
 
-const AUTH_TAG = /^(requireUser|requireOnboarded|requireAdmin|role:(BRAND|CREATOR))$/;
+const AUTH_TAG = /^(requireUser|requireOnboarded|requireAdmin|requireOwner|role:(BRAND|CREATOR))$/;
 
 interface RouteInfo {
   method: string;
@@ -264,6 +272,18 @@ describe('the guards do what their tags say', () => {
       expect(res.body).toEqual({ error: { code: 'NOT_FOUND', message: 'Not found' } });
     }
     expect((await send(route, admin.cookie)).status).not.toBe(401);
+  });
+
+  it.each(
+    protectedRoutes
+      .filter((r) => r.guards.includes('requireOwner'))
+      .map((r) => [key(r), r] as const),
+  )('%s: is a 401 for every user session, admins included (SPEC 12a)', async (_name, route) => {
+    for (const who of [brand, creator, newBrand, admin]) {
+      const res = await send(route, who.cookie);
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHENTICATED');
+    }
   });
 
   it.each(

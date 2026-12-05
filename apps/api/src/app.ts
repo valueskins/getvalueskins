@@ -1,5 +1,6 @@
 import express, { type Express } from 'express';
 import './auth/types.js'; // Express.Request augmentation (req.user)
+import './owner/types.js'; // Express.Request augmentation (req.owner)
 import type { ApiContext } from './context.js';
 import { adminRoutes } from './admin/admin.routes.js';
 import { applicationRoutes } from './applications/applications.routes.js';
@@ -21,6 +22,7 @@ import { instagramAuthRoutes } from './instagram/oauth.routes.js';
 import { httpLogger } from './logging/httpLogger.js';
 import { metaRoutes } from './meta/meta.routes.js';
 import { onboardingRoutes } from './onboarding/onboarding.routes.js';
+import { ownerRoutes } from './owner/owner.routes.js';
 import type { PaymentsDeps } from './payments/types.js';
 import { paymentRoutes } from './payments/payments.routes.js';
 import { profileRoutes } from './profile/profile.routes.js';
@@ -102,6 +104,8 @@ export function createApp(env: Env, options: AppOptions = {}): Express {
     app.use(emailAuthRoutes(env));
   }
   app.use(logoutRoutes(env));
+  // The owner page (SPEC 12a): its own login and session, apart from users and admins.
+  app.use(ownerRoutes(ctx));
 
   app.use(notFoundHandler);
   app.use(errorMiddleware);

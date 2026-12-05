@@ -7,6 +7,11 @@ export const HOMEPAGE_CREATOR_PITCH = 'Creators: Browse deals. Apply. Deliver. G
 export const CONTINUE_WITH_INSTAGRAM = 'Continue with Instagram';
 export const SIGN_IN_WITH_EMAIL = 'Sign in with email';
 
+// Owner page (SPEC 12a)
+export const OWNER_LOGIN_CODE_SENT = 'If this email is allowed, a code has been sent.';
+export const OWNER_LOGIN_REQUIRED = 'Owner login required';
+export const OWNER_LOGIN_CODE_INVALID = 'That code is incorrect or has expired';
+
 // Disabled-button reasons (SPEC 18)
 export const APPLICATIONS_CLOSED = 'Applications closed';
 export const ADD_UPI_TO_APPLY = 'Add your UPI ID to apply';

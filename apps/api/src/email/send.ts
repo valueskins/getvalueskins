@@ -21,6 +21,20 @@ export interface SendOptions {
   userId?: string;
   /** The clock of the caller. It becomes `email_log.created_at`, so a job's "already sent today" check agrees with the job's own clock. */
   now?: Date;
+  /**
+   * Values the stored copy must never hold, such as a one-time code (SPEC 12a). Each is replaced
+   * with `******` in `email_log.subject` and `email_log.body_text`; the email itself is sent as written.
+   */
+  redactInLog?: string[];
+}
+
+/** The stored copy of a text with every value in `secrets` replaced (SendOptions.redactInLog). */
+export function redactForLog(text: string, secrets: string[] | undefined): string {
+  let out = text;
+  for (const secret of secrets ?? []) {
+    if (secret) out = out.split(secret).join('******');
+  }
+  return out;
 }
 
 export interface SendResult {
@@ -102,8 +116,8 @@ async function deliver(
       toEmail: to,
       cc: options.cc ?? null,
       template,
-      subject: content.subject,
-      bodyText: content.text,
+      subject: redactForLog(content.subject, options.redactInLog),
+      bodyText: redactForLog(content.text, options.redactInLog),
       attachmentNames: options.attachments?.map((a) => a.filename) ?? null,
       status: 'QUEUED',
       ...(options.now ? { createdAt: options.now } : {}),

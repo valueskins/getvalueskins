@@ -3,6 +3,8 @@ import { db } from '../../src/db/client.js';
 import {
   emailLoginCodes,
   emailVerificationTokens,
+  ownerLoginCodes,
+  ownerSessions,
   sessions,
   users,
 } from '../../src/db/schema/index.js';
@@ -53,7 +55,13 @@ describe('cleanup', () => {
 
     const counts = await cleanupJob.run(jobCtx());
 
-    expect(counts).toEqual({ sessions: 2, verifyLinks: 1, emailLogins: 2 });
+    expect(counts).toEqual({
+      sessions: 2,
+      verifyLinks: 1,
+      emailLogins: 2,
+      ownerLogins: 0,
+      ownerSessions: 0,
+    });
     // createUserWithSession made one live session of its own.
     expect((await db.select().from(sessions)).map((s) => s.tokenHash)).toContain('live');
     expect((await db.select().from(sessions)).every((s) => s.expiresAt > RUN_AT)).toBe(true);
@@ -66,6 +74,41 @@ describe('cleanup', () => {
 
   it('does nothing when nothing has expired', async () => {
     await createUserWithSession();
-    expect(await cleanupJob.run(jobCtx())).toEqual({ sessions: 0, verifyLinks: 0, emailLogins: 0 });
+    expect(await cleanupJob.run(jobCtx())).toEqual({
+      sessions: 0,
+      verifyLinks: 0,
+      emailLogins: 0,
+      ownerLogins: 0,
+      ownerSessions: 0,
+    });
+  });
+
+  it('deletes owner codes made over an hour ago and expired owner sessions, and keeps the rest', async () => {
+    const code = (hash: string, createdAt: Date) => ({
+      emailHash: 'owner-hash',
+      codeHash: hash,
+      createdAt,
+      expiresAt: new Date(createdAt.getTime() + 10 * 60 * 1000),
+    });
+    await db.insert(ownerLoginCodes).values([
+      code('o-old', after(-61 * 60 * 1000)),
+      code('o-old-2', after(-DAY)),
+      // Expired, but still within the hour: it counts toward the 5 an hour, so it stays.
+      code('o-expired-in-hour', after(-30 * 60 * 1000)),
+      code('o-live', after(-60 * 1000)),
+    ]);
+    await db.insert(ownerSessions).values([
+      { emailHash: 'owner-hash', tokenHash: 'os-expired', expiresAt: after(-1000) },
+      { emailHash: 'owner-hash', tokenHash: 'os-live', expiresAt: after(1000) },
+    ]);
+
+    const counts = await cleanupJob.run(jobCtx());
+
+    expect(counts).toMatchObject({ ownerLogins: 2, ownerSessions: 1 });
+    expect((await db.select().from(ownerLoginCodes)).map((c) => c.codeHash).sort()).toEqual([
+      'o-expired-in-hour',
+      'o-live',
+    ]);
+    expect((await db.select().from(ownerSessions)).map((s) => s.tokenHash)).toEqual(['os-live']);
   });
 });
