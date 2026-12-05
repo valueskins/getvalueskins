@@ -22,6 +22,7 @@ import { instagramAuthRoutes } from './instagram/oauth.routes.js';
 import { httpLogger } from './logging/httpLogger.js';
 import { metaRoutes } from './meta/meta.routes.js';
 import { onboardingRoutes } from './onboarding/onboarding.routes.js';
+import { ownerAnalyticsRoutes } from './owner/analytics.routes.js';
 import { ownerRoutes } from './owner/owner.routes.js';
 import type { PaymentsDeps } from './payments/types.js';
 import { paymentRoutes } from './payments/payments.routes.js';
@@ -106,6 +107,7 @@ export function createApp(env: Env, options: AppOptions = {}): Express {
   app.use(logoutRoutes(env));
   // The owner page (SPEC 12a): its own login and session, apart from users and admins.
   app.use(ownerRoutes(ctx));
+  app.use(ownerAnalyticsRoutes(ctx));
 
   app.use(notFoundHandler);
   app.use(errorMiddleware);

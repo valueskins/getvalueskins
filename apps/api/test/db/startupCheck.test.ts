@@ -151,7 +151,7 @@ describe('readKnownMigrations', () => {
     const migrations = readKnownMigrations();
     expect(migrations.length).toBeGreaterThanOrEqual(12);
     expect(migrations[0]!.tag).toBe('0000_chubby_lifeguard');
-    expect(migrations.map((m) => m.tag)).toContain('0014_owner_login');
+    expect(migrations.map((m) => m.tag)).toContain('0015_owner_hidden_deals');
     expect(new Set(migrations.map((m) => m.hash)).size).toBe(migrations.length);
     for (const m of migrations) expect(m.hash).toMatch(/^[0-9a-f]{64}$/);
   });
@@ -185,7 +185,9 @@ describe('against a real database', () => {
     ]);
     expect(warnings).toEqual([]);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain('1 migration(s) the database has not applied: 0014_owner_login');
+    expect(problems[0]).toContain(
+      '1 migration(s) the database has not applied: 0015_owner_hidden_deals',
+    );
   });
 
   it('only warns about a migration the code does not know: the database is ahead', async () => {
@@ -215,7 +217,7 @@ describe('against a real database', () => {
       `update drizzle.__drizzle_migrations set hash = '${'e'.repeat(64)}' where id = (select max(id) from drizzle.__drizzle_migrations)`,
     ]);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain('0014_owner_login');
+    expect(problems[0]).toContain('0015_owner_hidden_deals');
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('eeeeeeeeee');
   });
@@ -309,7 +311,9 @@ describe('the startup exit (a child process, like the real start)', () => {
       const result = start(testDatabaseUrl);
       expect(result.status).toBe(1);
       const output = result.stdout + result.stderr;
-      expect(output).toContain('1 migration(s) the database has not applied: 0014_owner_login');
+      expect(output).toContain(
+        '1 migration(s) the database has not applied: 0015_owner_hidden_deals',
+      );
       expect(output).toContain('Startup check failed');
       expect(output).not.toContain('database ok');
     } finally {
