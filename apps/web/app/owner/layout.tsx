@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import '../home.css';
+import './owner.css';
 
 /**
  * The owner page (SPEC 12a): private, so never indexed, never in a sitemap and never linked from

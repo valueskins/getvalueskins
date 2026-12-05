@@ -12,6 +12,22 @@ import { renderWithProviders } from './helpers/render';
 
 const NOT_LOGGED_IN = apiError(401, 'UNAUTHENTICATED', 'Owner login required');
 
+const EMPTY_SUMMARY = {
+  range: { from: null, to: null },
+  cards: {
+    paidDeals: 0,
+    totalDealValuePaise: 0,
+    creatorsEarnedPaise: 0,
+    revenuePaise: 0,
+    gstPaise: 0,
+    brandsPaidPaise: 0,
+    averageBudgetPaise: 0,
+    averageFeePaise: 0,
+    cancelledAfterFeeCount: 0,
+  },
+  months: [],
+};
+
 describe('/owner/login', () => {
   it('sends a code, then logs in with it and goes to /owner', async () => {
     const api = mockApi({
@@ -103,14 +119,19 @@ describe('/owner', () => {
     mockApi({ 'GET /owner/me': NOT_LOGGED_IN });
     renderWithProviders(<OwnerPage />);
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/owner/login'));
-    expect(screen.queryByText('Analytics coming in the next steps.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Money' })).not.toBeInTheDocument();
   });
 
-  it('shows only the header, Log out and the placeholder text', async () => {
-    mockApi({ 'GET /owner/me': { ok: true } });
+  it('shows the header, Log out, the money section and the hidden deals', async () => {
+    mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/summary': EMPTY_SUMMARY,
+      'GET /owner/hidden-deals': { items: [], nextCursor: null },
+    });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByRole('heading', { name: 'ValueSkins owner' })).toBeInTheDocument();
-    expect(screen.getByText('Analytics coming in the next steps.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Money' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hidden deals' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Instagram/ })).not.toBeInTheDocument();
   });
