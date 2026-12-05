@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ownerLoginCodeSchema, ownerLoginVerifySchema, ownerSummaryQuerySchema } from './owner.js';
+import {
+  ownerDealListQuerySchema,
+  ownerLoginCodeSchema,
+  ownerLoginVerifySchema,
+  ownerSummaryQuerySchema,
+} from './owner.js';
 
 describe('ownerLoginCodeSchema', () => {
   it('accepts an address and trims surrounding spaces', () => {
@@ -55,6 +60,51 @@ describe('ownerSummaryQuerySchema', () => {
       { from: '2026-11-01', to: '2026-11-30', range: 'all' },
     ]) {
       expect(ownerSummaryQuerySchema.safeParse(query).success).toBe(false);
+    }
+  });
+});
+
+describe('ownerDealListQuerySchema', () => {
+  it('takes no filter at all, or every filter together', () => {
+    expect(ownerDealListQuerySchema.parse({})).toEqual({});
+    expect(
+      ownerDealListQuerySchema.parse({
+        from: '2026-10-01',
+        to: '2026-10-31',
+        status: 'OPEN',
+        q: 'testbrand',
+        cursor: 'abc',
+        showHidden: 'true',
+      }),
+    ).toEqual({
+      from: '2026-10-01',
+      to: '2026-10-31',
+      status: 'OPEN',
+      q: 'testbrand',
+      cursor: 'abc',
+      showHidden: 'true',
+    });
+  });
+
+  it('trims the search and drops a leading @', () => {
+    expect(ownerDealListQuerySchema.parse({ q: '  @testbrand ' }).q).toBe('testbrand');
+  });
+
+  it('refuses a bad filter', () => {
+    for (const query of [
+      { status: 'NOT_A_STATUS' },
+      { q: '' },
+      { q: '@' },
+      { q: 'x'.repeat(31) },
+      { showHidden: '1' },
+      { showHidden: 'yes' },
+      { from: '2026-10-01' },
+      { from: '2026-10-31', to: '2026-10-01' },
+      { from: '2026-02-31', to: '2026-03-01' },
+      { page: '2' },
+      { limit: '50' },
+    ]) {
+      expect(ownerDealListQuerySchema.safeParse(query).success, JSON.stringify(query)).toBe(false);
     }
   });
 });
