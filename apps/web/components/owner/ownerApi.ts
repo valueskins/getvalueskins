@@ -76,6 +76,6 @@ export function useOwnerDeals(filter: OwnerDealFilter, cursor: string | null) {
 export function useOwnerDeal(id: string) {
   return useQuery({
     queryKey: ownerKeys.deal(id),
-    queryFn: () => api<OwnerDealDetailResponse>('GET', `/owner/deals/${id}`),
+    queryFn: () => api<OwnerDealDetailResponse>('GET', `/owner/deals/${encodeURIComponent(id)}`),
   });
 }

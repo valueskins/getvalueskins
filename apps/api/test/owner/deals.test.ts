@@ -376,10 +376,14 @@ describe('privacy', () => {
     const fullVpa = saved!.vpa!;
     expect(fullVpa).toContain('@');
 
+    const page = (await detail(deal.id)).body;
+    // The deal page carries the payment records and the email bodies, so both are checked too.
+    expect(page.directPayments.length).toBeGreaterThan(0);
+    expect(page.emails.length).toBeGreaterThan(0);
     const bodies = [
       JSON.stringify((await list()).body),
       JSON.stringify((await list('?showHidden=true')).body),
-      JSON.stringify((await detail(deal.id)).body),
+      JSON.stringify(page),
     ];
     for (const text of bodies) {
       expect(text).not.toContain(fullVpa);

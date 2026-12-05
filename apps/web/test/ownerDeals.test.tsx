@@ -415,6 +415,7 @@ describe('/owner/deals/<id>', () => {
     expect(document.body.textContent).not.toMatch(/test@okfakebank/);
     expect(screen.getByText(/412345678901/)).toBeInTheDocument();
     expect(screen.getByText(/Nothing arrived in my account\./)).toBeInTheDocument();
+    expect(screen.getByText('Not received')).toBeInTheDocument();
     // Content links, disputes and emails.
     expect(
       screen.getByRole('link', { name: 'https://www.instagram.com/reel/TESTREEL01/' }),
