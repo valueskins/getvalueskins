@@ -1,0 +1,191 @@
+/*
+ * The owner page (SPEC 12a, docs/DESIGN.md section 5.12). Only the --hm-* tokens. Lime comes only
+ * from the Money component's creator fill, so no rule here names it.
+ */
+.owner-main {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: 40px 16px 88px;
+}
+@media (min-width: 768px) {
+  .owner-main {
+    padding-top: 64px;
+  }
+}
+.owner-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.owner-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.owner-range {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.owner-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.owner-pill {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--hm-line-field);
+  border-radius: var(--hm-pill);
+  background: transparent;
+  color: var(--hm-ink);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.owner-pill:hover {
+  background: var(--hm-bg-2);
+}
+.owner-pill[aria-pressed='true'] {
+  border-color: var(--hm-ink);
+  background: var(--hm-ink);
+  color: var(--hm-bg);
+}
+.owner-custom {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  align-items: end;
+}
+@media (min-width: 600px) {
+  .owner-custom {
+    grid-template-columns: minmax(0, 220px) minmax(0, 220px) auto;
+  }
+}
+.owner-apply {
+  justify-self: start;
+}
+.owner-range-text {
+  font-weight: 600;
+}
+.owner-cards {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+@media (min-width: 560px) {
+  .owner-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) {
+  .owner-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.owner-card,
+.owner-panel {
+  min-width: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--hm-line);
+  border-radius: var(--hm-r);
+  background: var(--hm-surface);
+}
+.owner-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.owner-card-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hm-ink-2);
+}
+.owner-card-value {
+  font-size: 22px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.owner-empty {
+  font-size: 17px;
+  color: var(--hm-ink-2);
+}
+.owner-chart {
+  margin: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--hm-line);
+  border-radius: var(--hm-r);
+  background: var(--hm-surface);
+}
+.owner-chart-svg {
+  display: block;
+  width: 100%;
+  height: 160px;
+}
+.owner-chart-bar {
+  fill: var(--hm-ink);
+}
+.owner-chart-axis {
+  margin-top: 8px;
+}
+.owner-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--hm-line);
+  border-radius: var(--hm-r);
+  background: var(--hm-surface);
+}
+.owner-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.owner-table th,
+.owner-table td {
+  height: 40px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--hm-line);
+  text-align: right;
+}
+.owner-table th:first-child {
+  text-align: left;
+}
+.owner-table thead th {
+  color: var(--hm-ink-2);
+  font-weight: 600;
+}
+.owner-table tbody tr:last-child th,
+.owner-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.owner-hidden-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.owner-hidden-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hm-line);
+}
+.owner-hidden-row:last-child {
+  border-bottom: 0;
+}
+.owner-hidden-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.owner-mono {
+  font-family: var(--font-mono);
+}

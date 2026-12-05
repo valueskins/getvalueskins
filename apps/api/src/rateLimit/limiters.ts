@@ -44,6 +44,17 @@ export const ownerLoginIpLimiter = createRateLimiter({
   keyFn: (req: Request) => req.ip ?? 'unknown',
 });
 
+/**
+ * SPEC 13 and 12a: hiding a deal from the owner page and showing it again, 60 an hour per owner
+ * session (both together). It runs after `requireOwner`, so `req.owner` is set.
+ */
+export const ownerDealVisibilityLimiter = createRateLimiter({
+  points: 60,
+  duration: 60 * 60,
+  keyPrefix: 'owner-deal-visibility',
+  keyFn: (req: Request) => (req.owner ? `owner:${req.owner.sessionId}` : `ip:${req.ip}`),
+});
+
 /** SPEC 13: email verification resend, 5 per hour per user. */
 export const emailVerificationLimiter = createRateLimiter({
   points: 5,

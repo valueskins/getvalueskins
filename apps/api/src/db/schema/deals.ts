@@ -88,6 +88,10 @@ export const deals = pgTable(
     index('deals_application_deadline_idx').on(t.applicationDeadline),
     index('deals_content_upload_deadline_idx').on(t.contentUploadDeadline),
     index('deals_deal_deadline_idx').on(t.dealDeadline),
+    // The owner page (SPEC 12a) filters and groups every number by the date the fee was paid.
+    index('deals_commission_paid_at_idx')
+      .on(t.commissionPaidAt)
+      .where(sql`${t.commissionPaidAt} is not null`),
     check(
       'deals_published_fields_check',
       sql`${t.status} = 'DRAFT' or (

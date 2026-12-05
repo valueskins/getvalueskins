@@ -505,7 +505,7 @@ Unknown, deleted and role-less users (an email-only account that has not connect
 
 ## 12a. Owner page
 
-A private page for the company owner at `https://valueskins.com/owner`, where later steps add analytics. It is separate from `/admin`: `/admin` and `ADMIN_INSTAGRAM_USER_IDS` are unchanged, an admin cannot open the owner page, and the owner session cannot open anything else.
+A private page for the company owner at `https://valueskins.com/owner`, with the money numbers below; later steps add more analytics. It is separate from `/admin`: `/admin` and `ADMIN_INSTAGRAM_USER_IDS` are unchanged, an admin cannot open the owner page, and the owner session cannot open anything else.
 
 **The owner address.** `OWNER_EMAIL` (an API environment variable) is the only address that may log in. It is compared after trimming spaces and lowercasing. Blank or unset closes owner login to everyone, and the API still starts; a value that is not an email address stops the API at startup, like any invalid variable. The real address is set on Render only and never written in the repository, which is public. Owner login does not depend on `AUTH_EMAIL_ENABLED` and works in production.
 
@@ -528,7 +528,44 @@ A private page for the company owner at `https://valueskins.com/owner`, where la
 - No code, token or owner address is logged; a test reads every log line of a full login to check it.
 - An admin resend (section 12) of an owner code email sends the stored text, so it arrives with `******` in place of the code. That code has expired by then anyway; the owner asks for a new one.
 
-**Web.** `/owner/login` (an email field and Send code, then a code field and Log in) and `/owner` (the header "ValueSkins owner", Log out, and "Analytics coming in the next steps."), in the home page's look (`.hm`, `docs/DESIGN.md` sections 2, 4 and 5), with loading and error states and a label on every field. Both are `noindex`, there is no sitemap, and nothing in the app links to them. An owner session that has run out sends the page back to `/owner/login`.
+**Date range.** Every owner number is for a range of India Standard Time calendar days, both ends included, or for all time (the default).
+
+- The choices are This month (the 1st of the current month to today), Last month (the whole previous calendar month), Last 90 days (today and the 89 days before it), All time, and Custom (a from date and a to date). "Today" is the India Standard Time day.
+- The web turns a choice into dates with `ownerPresetDates` (`packages/shared/src/ownerRange.ts`) and keeps it in the page URL: `/owner` for all time, `/owner?range=this-month`, `last-month` or `last-90-days`, and `/owner?range=custom&from=YYYY-MM-DD&to=YYYY-MM-DD`. A refresh keeps the range; a URL that is missing or wrong shows all time.
+- The API gets the dates as `?from=&to=`, validated by `ownerSummaryQuerySchema` (shared): both or neither, each a real calendar date (`2026-02-31` is refused), `from` on or before `to`, no other field. A bad query is `400 VALIDATION_ERROR`.
+- One API helper, `ownerRangeInstants` (`apps/api/src/owner/range.ts`), turns the dates into instants for every owner query, now and in later steps: from 00:00 India Standard Time on `from` (included) to 00:00 India Standard Time on the day after `to` (not included). India Standard Time has no daylight saving, so every day is exactly 24 hours.
+- Money is dated by `deals.commission_paid_at`, the moment the ValueSkins fee was captured. The page says so in small text under the section heading.
+
+**Hidden deals.** The owner can hide a deal from the owner page, for example a test deal.
+
+- A hidden deal has a row in `owner_hidden_deals` (the deal and the time it was hidden). It is a separate table, not a column on `deals`: only the owner page reads it, and it changes nothing else in the app (the deal, its status, its emails and documents, and the admin pages are untouched).
+- `POST /owner/deals/:id/hide` and `POST /owner/deals/:id/unhide` (behind `requireOwner`, then the `owner-deal-visibility` limiter, section 13) answer `200 { ok: true }`. Both work on any deal in any status, and both are idempotent: hiding a hidden deal keeps the first time, and showing a deal that is not hidden does nothing. An unknown or malformed id is `404 NOT_FOUND`.
+- Every owner number, now and in later steps, leaves hidden deals out through one shared condition, `notHiddenFromOwner` (`apps/api/src/owner/hidden.ts`).
+- `GET /owner/hidden-deals?cursor=&limit=` (at most 50, default 20) lists them, the most recently hidden first: `{ items: [{ id, shortId, title, brandUsername, hiddenAt }], nextCursor }`. A draft without a title shows "Untitled draft" and a deleted brand shows "Deleted user". The Hide button comes in a later step, with the deals table.
+
+**The money numbers.** `GET /owner/summary?from=&to=` (behind `requireOwner`) counts the deals whose ValueSkins fee was paid (`commission_paid_at` is set) inside the range, and that are not hidden. Every status counts: a deal cancelled after the fee was paid keeps its fee (section 5.2), so it stays in every number. Money is integer paise; sums are added up in Postgres and returned as text, then checked to be safe integers, never floats.
+
+| Card                   | Field                    | Definition                                                                                                                      |
+| ---------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Paid deals             | `paidDeals`              | The number of those deals                                                                                                       |
+| Total deal value       | `totalDealValuePaise`    | Sum of `budget_paise`                                                                                                           |
+| Creators earned        | `creatorsEarnedPaise`    | Sum of `creator_amount_paise` (the creators' share, paid by the brands to the creators directly)                                |
+| ValueSkins revenue     | `revenuePaise`           | Sum of `commission_base_paise` (the fee before GST)                                                                             |
+| GST collected          | `gstPaise`               | Sum of `commission_gst_paise`                                                                                                   |
+| Brands paid ValueSkins | `brandsPaidPaise`        | Sum of `commission_total_paise` (the fee with GST)                                                                              |
+| Average deal budget    | `averageBudgetPaise`     | `totalDealValuePaise` divided by `paidDeals`, rounded half up to the paisa (`averagePaise` in `money.ts`); 0 for no deals       |
+| Average ValueSkins fee | `averageFeePaise`        | `brandsPaidPaise` divided by `paidDeals`, the fee with GST (₹885.00 on a ₹750 fee at 18%), rounded the same way; 0 for no deals |
+| (note under the cards) | `cancelledAfterFeeCount` | How many of those deals are now `CANCELLED`                                                                                     |
+
+- `months` lists every India Standard Time month (`YYYY-MM`, grouped on `commission_paid_at` at time zone `Asia/Kolkata`) from the range's first month (for all time, the month of the first paid fee) to its last month, never past the current month. A month with no paid fee is all zeros. Each month has `paidDeals`, `totalDealValuePaise`, `creatorsEarnedPaise`, `revenuePaise` and `gstPaise`, defined as above. A range wholly after the current month, or all time with no paid fee, has no months.
+- The response also echoes `range: { from, to }` (both null for all time).
+- A fee an admin refunds by hand after cancelling (section 12) still counts: the database records no refund amount, so the numbers cannot tell. Refunds from Razorpay data come in a later step.
+
+**Web.** `/owner/login` (an email field and Send code, then a code field and Log in) and `/owner` (the header "ValueSkins owner" and Log out, then the Money section and the Hidden deals list), in the home page's look (`.hm`, `docs/DESIGN.md` sections 2, 4 and 5), with loading and error states and a label on every field. Both are `noindex`, there is no sitemap, and nothing in the app links to them. An owner session that has run out sends the page back to `/owner/login`.
+
+- The Money section: the range pills and, for Custom, two labelled date fields and Apply; the range in words ("1 Sep 2026 to 30 Sep 2026"); the eight cards, with Creators earned in lime and every other amount in ink (`docs/DESIGN.md` section 3); a note under the cards when some deals were cancelled after the fee was paid; then Month by month, a revenue bar chart in plain SVG (ink bars, `role="img"` with every month's revenue as its text alternative) and a table (newest month first, Creators earned in lime) that scrolls inside its own box on a phone.
+- States: placeholders while loading, "No paid deals in this range yet" when there are none, and a load error with Try again. The page works at 390 pixels wide with no sideways scrolling.
+- The Hidden deals list shows each deal's short id, title, brand username and Show again, which shows the deal again and reloads both the list and the numbers.
 
 ---
 
@@ -550,6 +587,7 @@ A private page for the company owner at `https://valueskins.com/owner`, where la
 | Record a direct payment                            | 10 per hour                                                                                  | User (brand)   |
 | Confirm a direct payment, or say it did not arrive | 20 per hour (both together)                                                                  | User (creator) |
 | Owner login (asking for a code and entering it)    | 10 per hour, then 15-minute lockout; at most 5 codes made per hour (section 12a)             | IP             |
+| Hide a deal from the owner page, or show it again  | 60 per hour (both together; `owner-deal-visibility`)                                         | Owner session  |
 
 Publish and apply are counted only once the request has passed validation (and, for apply, the UPI details and deadline checks), so a form full of errors does not use up the day's allowance.
 
@@ -595,7 +633,7 @@ All run in the API process via `node-cron` (`apps/api/src/jobs/`), in `Asia/Kolk
 
 Conventions: UUID v7 primary keys, `created_at`/`updated_at` `timestamptz` default now, money columns `_paise BIGINT`, enums as Postgres enums. Foreign keys everywhere, with indexes on every foreign key and every column used in a filter (a test, `test/db/indexes.test.ts`, checks that every foreign key has one).
 
-**Indexes on `deals`** (migration 0011, found with EXPLAIN on a 50,000-deal database, `apps/api/scripts/explain-seed.ts` and `explain-queries.ts`): `(brand_id, id desc)` and `(creator_id, id desc)` for my deals, the resume and applicants; `(status, id desc)` for the admin list and the job scans; a partial `(published_at desc, id desc) where status = 'OPEN'` for the creators feed; `varchar_pattern_ops` on `short_id` for the admin prefix search (`LIKE 'AB1%'` cannot use the unique index; it scanned the whole table before: 9 ms became 0.2 ms at 50,000 deals). They replace the single-column `brand_id`, `creator_id` and `status` indexes, whose first column they keep. The unfiltered admin `total` is a count over the smallest index (about 7 ms at 50,000 deals) and grows with the table; if it matters later, use an estimate.
+**Indexes on `deals`** (migration 0011, found with EXPLAIN on a 50,000-deal database, `apps/api/scripts/explain-seed.ts` and `explain-queries.ts`): `(brand_id, id desc)` and `(creator_id, id desc)` for my deals, the resume and applicants; `(status, id desc)` for the admin list and the job scans; a partial `(published_at desc, id desc) where status = 'OPEN'` for the creators feed; `varchar_pattern_ops` on `short_id` for the admin prefix search (`LIKE 'AB1%'` cannot use the unique index; it scanned the whole table before: 9 ms became 0.2 ms at 50,000 deals). They replace the single-column `brand_id`, `creator_id` and `status` indexes, whose first column they keep. The unfiltered admin `total` is a count over the smallest index (about 7 ms at 50,000 deals) and grows with the table; if it matters later, use an estimate. Migration 0015 adds a partial index on `commission_paid_at` where it is set, because every owner number filters on it (section 12a).
 
 **users**
 `id, instagram_user_id (unique, nullable — an email-only account has none until it connects Instagram), username (unique only among rows with instagram_user_id set), name (the Instagram name until the profile is locked, then the name the user gave), ig_account_type (nullable — null for an email-only account), role (CREATOR | BRAND, from the Instagram account type, null for an email-only account until it connects Instagram), role_locked_at (when the role was first set), followers_count, follows_count, media_count, engagement_rate numeric(5,2), bio, profile_picture_url, ig_token_encrypted (nullable), ig_token_expires_at (nullable), instagram_synced_at, email (unique, nullable until set), email_verified_at, is_admin, onboarding_completed_at, payout_vpa (nullable, CHECK on the UPI format), payout_name (nullable), payout_vpa_consent_at (nullable), city (varchar 100, nullable), age (smallint, nullable) with age_recorded_at (set together: CHECK, and CHECK age between 18 and 99), gender (user_gender enum MALE | FEMALE | OTHER | PREFER_NOT_TO_SAY, nullable), website (nullable), pitch (nullable, CHECK at most 1000 characters), profile_locked_at (set once, when the profile is saved), adult_confirmed_at, last_active_at (stamped by the session middleware at most once an hour, section 14), created_at, updated_at, deleted_at`
@@ -617,6 +655,9 @@ Conventions: UUID v7 primary keys, `created_at`/`updated_at` `timestamptz` defau
 
 **owner_sessions** (section 12a, migration 0014)
 `id, email_hash, token_hash (unique), expires_at, created_at`, index on `expires_at`
+
+**owner_hidden_deals** (section 12a, migration 0015; read only by the owner page)
+`deal_id (primary key, foreign key to deals, on delete cascade), hidden_at`, index on `(hidden_at desc, deal_id desc)` for the list
 
 **deals**
 `id, short_id (unique, 8 chars, for documents and UPI payment notes), brand_id, creator_id (nullable), title, description, budget_paise, commission_base_paise, commission_gst_paise, commission_total_paise, creator_amount_paise, advance_paise, final_paise, application_deadline date, content_upload_deadline date, deal_deadline date, status, content_link, content_uploaded_at, upload_count, feedback, revision_count, published_at, confirmed_at, commission_paid_at, advance_paid_at, approved_at, completed_at, cancelled_at, cancelled_by_id, cancelled_by_role (BRAND | ADMIN), cancellation_reason, created_at, updated_at`
@@ -692,6 +733,7 @@ Owner page (section 12a; its own session, never a user's)
 
 - `POST /owner/login/code` (public; always `{ ok: true, message }`), `POST /owner/login/verify` (public; `{ ok: true }` and the owner cookie, or `400 INVALID_CODE`)
 - `GET /owner/me` (`{ ok: true }`, or 401), `POST /owner/logout` (both behind `requireOwner`)
+- `GET /owner/summary?from=&to=` (the money cards and months), `GET /owner/hidden-deals?cursor=&limit=`, `POST /owner/deals/:id/hide`, `POST /owner/deals/:id/unhide` (all behind `requireOwner`; the last two then the `owner-deal-visibility` limiter; section 12a)
 
 Users
 

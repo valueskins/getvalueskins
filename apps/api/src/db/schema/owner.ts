@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
+import { deals } from './deals.js';
 
 /**
  * Owner page login (SPEC 12a). Kept apart from `email_login_codes` and `sessions` on purpose: the
@@ -41,4 +42,20 @@ export const ownerSessions = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   },
   (t) => [index('owner_sessions_expires_at_idx').on(t.expiresAt)],
+);
+
+/**
+ * Deals the owner hid from the owner page, such as test deals (SPEC 12a). A side table, not a column
+ * on `deals`: a published deal is immutable, only the owner page reads this, and it changes nothing
+ * else in the app. One row per hidden deal; showing it again deletes the row.
+ */
+export const ownerHiddenDeals = pgTable(
+  'owner_hidden_deals',
+  {
+    dealId: uuid('deal_id')
+      .primaryKey()
+      .references(() => deals.id, { onDelete: 'cascade' }),
+    hiddenAt: timestamp('hidden_at', { withTimezone: true, mode: 'date' }).notNull(),
+  },
+  (t) => [index('owner_hidden_deals_hidden_at_idx').on(t.hiddenAt.desc(), t.dealId.desc())],
 );

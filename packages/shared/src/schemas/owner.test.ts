@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ownerLoginCodeSchema, ownerLoginVerifySchema } from './owner.js';
+import { ownerLoginCodeSchema, ownerLoginVerifySchema, ownerSummaryQuerySchema } from './owner.js';
 
 describe('ownerLoginCodeSchema', () => {
   it('accepts an address and trims surrounding spaces', () => {
@@ -29,6 +29,32 @@ describe('ownerLoginVerifySchema', () => {
       expect(ownerLoginVerifySchema.safeParse({ email: 'owner@example.test', code }).success).toBe(
         false,
       );
+    }
+  });
+});
+
+describe('ownerSummaryQuerySchema', () => {
+  it('accepts both dates, or neither', () => {
+    expect(ownerSummaryQuerySchema.safeParse({}).success).toBe(true);
+    expect(
+      ownerSummaryQuerySchema.safeParse({ from: '2026-11-01', to: '2026-11-30' }).success,
+    ).toBe(true);
+    expect(
+      ownerSummaryQuerySchema.safeParse({ from: '2026-11-01', to: '2026-11-01' }).success,
+    ).toBe(true);
+  });
+
+  it('refuses one date alone, a start after the end, impossible dates and unknown fields', () => {
+    for (const query of [
+      { from: '2026-11-01' },
+      { to: '2026-11-30' },
+      { from: '2026-12-01', to: '2026-11-30' },
+      { from: '2026-02-01', to: '2026-02-31' },
+      { from: '2026-13-01', to: '2026-13-02' },
+      { from: '1 Nov 2026', to: '2026-11-30' },
+      { from: '2026-11-01', to: '2026-11-30', range: 'all' },
+    ]) {
+      expect(ownerSummaryQuerySchema.safeParse(query).success).toBe(false);
     }
   });
 });

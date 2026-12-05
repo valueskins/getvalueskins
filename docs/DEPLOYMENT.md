@@ -1028,3 +1028,5 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 **What ends every owner session.** Changing `OWNER_EMAIL`, deleting it, or changing `SESSION_SECRET`. The owner tables store a keyed hash of the address, never the address itself, and the key is `SESSION_SECRET`.
 
 **Staging.** The same works on `https://staging.valueskins.com/owner` once `OWNER_EMAIL` is set on `valueskins-api-staging` (section 18). Staging's owner cookie has its own name (`vs_session_staging_owner`), so it never mixes with production's (`vs_session_owner`).
+
+**Money numbers and hidden deals.** The Money section and the Hidden deals list need migration 0015 (`owner_hidden_deals` and an index on `deals.commission_paid_at`): run `pnpm db:migrate` against the database before deploying this version (section 21.4), on staging and on production. No environment variable changes. The Hide button comes with the owner deals table in a later step; until then a deal is hidden only with `POST /api/owner/deals/:id/hide` sent with the owner session cookie, and **Show again** on `/owner` brings it back.
