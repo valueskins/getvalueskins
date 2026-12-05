@@ -8,6 +8,7 @@ import {
   paiseToDecimalString,
   roundHalfUp,
   averagePaise,
+  netAfterFeesPaise,
   rupeesToPaise,
   splitGst,
 } from './money.js';
@@ -334,5 +335,21 @@ describe('averagePaise', () => {
     expect(averagePaise(88_500 + 88_500 + 88_501, 3)).toBe(88_500);
     expect(averagePaise(5, 2)).toBe(3);
     expect(averagePaise(4, 3)).toBe(1);
+  });
+});
+
+describe('netAfterFeesPaise', () => {
+  it('takes Razorpay fees off the revenue', () => {
+    expect(netAfterFeesPaise(75_000, 2_089)).toBe(72_911);
+    expect(netAfterFeesPaise(0, 0)).toBe(0);
+  });
+
+  it('may go below zero', () => {
+    expect(netAfterFeesPaise(100, 250)).toBe(-150);
+  });
+
+  it('refuses amounts that are not non-negative safe integers', () => {
+    expect(() => netAfterFeesPaise(1.5, 0)).toThrow(MoneyError);
+    expect(() => netAfterFeesPaise(100, -1)).toThrow(MoneyError);
   });
 });

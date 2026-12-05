@@ -65,6 +65,15 @@ export type OwnerSummaryQuery = z.infer<typeof ownerSummaryQuerySchema>;
 
 const paise = z.number().int().nonnegative();
 
+/**
+ * A Razorpay figure on the owner page (SPEC 12a): null when Razorpay data could not be loaded,
+ * never shown as zero.
+ */
+const razorpayPaise = paise.nullable();
+
+/** Net to ValueSkins: the fee before GST minus Razorpay's fees. It may be negative. Null as above. */
+const netPaise = z.number().int().nullable();
+
 /** One India Standard Time month of the owner summary (SPEC 12a). */
 export const ownerSummaryMonthSchema = z.object({
   /** `YYYY-MM` in India Standard Time. */
@@ -74,6 +83,8 @@ export const ownerSummaryMonthSchema = z.object({
   creatorsEarnedPaise: paise,
   revenuePaise: paise,
   gstPaise: paise,
+  razorpayFeesPaise: razorpayPaise,
+  netPaise,
 });
 
 export type OwnerSummaryMonth = z.infer<typeof ownerSummaryMonthSchema>;
@@ -91,6 +102,10 @@ export const ownerSummaryResponseSchema = z.object({
     averageBudgetPaise: paise,
     averageFeePaise: paise,
     cancelledAfterFeeCount: z.number().int().nonnegative(),
+    /** Razorpay's fees on the captured fee payments, including Razorpay's own GST. */
+    razorpayFeesPaise: razorpayPaise,
+    /** `revenuePaise` minus `razorpayFeesPaise`. */
+    netPaise,
   }),
   months: z.array(ownerSummaryMonthSchema),
 });
@@ -167,6 +182,14 @@ export const ownerDealRowSchema = z.object({
   advancePaidAt: z.string().nullable(),
   completedAt: z.string().nullable(),
   invoices: z.array(z.object({ kind: z.enum(INVOICE_KINDS), number: z.string() })),
+  /**
+   * Razorpay's fee on the deal's captured ValueSkins fee payment, including Razorpay's GST, and the
+   * fee before GST minus it. Both null when no fee was paid, or when it could not be loaded; then
+   * `razorpayFeeUnavailable` is true.
+   */
+  razorpayFeePaise: nullablePaise,
+  netPaise,
+  razorpayFeeUnavailable: z.boolean(),
 });
 
 export type OwnerDealRow = z.infer<typeof ownerDealRowSchema>;
@@ -196,3 +219,28 @@ export const ownerDealDetailResponseSchema = z.object({
 });
 
 export type OwnerDealDetailResponse = z.infer<typeof ownerDealDetailResponseSchema>;
+
+/** How many settlements the owner page shows (SPEC 12a). */
+export const OWNER_SETTLEMENTS_SHOWN = 10;
+
+/** One Razorpay settlement: a transfer from Razorpay to the bank account (SPEC 12a). */
+export const ownerSettlementSchema = z.object({
+  id: z.string(),
+  amountPaise: paise,
+  feesPaise: paise,
+  taxPaise: paise,
+  /** As Razorpay reports it: `created`, `processed` or `failed`. */
+  status: z.string(),
+  /** The bank reference (UTR), when Razorpay has one. */
+  utr: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+export type OwnerSettlement = z.infer<typeof ownerSettlementSchema>;
+
+/** GET /api/owner/settlements: the latest settlements, newest first, or null when not loaded. */
+export const ownerSettlementsResponseSchema = z.object({
+  settlements: z.array(ownerSettlementSchema).nullable(),
+});
+
+export type OwnerSettlementsResponse = z.infer<typeof ownerSettlementsResponseSchema>;
