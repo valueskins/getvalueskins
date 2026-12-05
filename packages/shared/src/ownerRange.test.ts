@@ -13,12 +13,12 @@ describe('ownerPresetDates', () => {
   });
 
   it('uses the India Standard Time day, not the UTC one, either side of midnight', () => {
-    // 1 December 00:10 IST is still 30 November in UTC.
+    // 1 December 00:10 India Standard Time is still 30 November in UTC.
     expect(ownerPresetDates('this-month', ist('2026-12-01T00:10:00'))).toEqual({
       from: '2026-12-01',
       to: '2026-12-01',
     });
-    // 30 November 23:50 IST.
+    // 30 November 23:50 India Standard Time.
     expect(ownerPresetDates('this-month', ist('2026-11-30T23:50:00'))).toEqual({
       from: '2026-11-01',
       to: '2026-11-30',

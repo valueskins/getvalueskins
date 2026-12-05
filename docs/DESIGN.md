@@ -381,7 +381,7 @@ All of this uses the home page's tokens. Where the home page has no example it i
 - The date range is a row of outline pills with a `--hm-line-field` edge, ink with `--hm-bg` text when selected (`aria-pressed`), as in section 5.4. Custom adds two labelled date fields and an Apply pill.
 - Number cards are flat surface cards, 16px radius, a 1px `--hm-line` edge and no shadow, as in the dense admin variant: a 14px label, a 22px tabular amount and a 14px line saying what it counts. One column on a phone, two from 560 pixels, four from 1000.
 - Creators earned is the only lime, through `Money creator="total"`, on its card and in its table column. The ValueSkins fee, GST and budgets are ink (section 3). `owner.css` names no lime colour.
-- The revenue chart is plain SVG: ink bars on a surface card, the first and last month under it, and every month's revenue as the text alternative. No chart library.
+- The revenue chart is plain SVG: ink bars on a surface card, at least 12 bar slots wide so a short range shows narrow bars rather than a block, the month span under it ("Oct 2026 to Dec 2026, oldest on the left"), and every month's revenue as the text alternative. No chart library.
 - The month table follows section 5.2: 14px text, 40px rows, `--hm-line` rules, tabular figures, scrolling inside its own box so the page never scrolls sideways at 390 pixels.
 - Loading is skeleton cards, empty is one line in `--hm-ink-2` on a surface card, and a failed read is `LoadError` with Try again.
 
