@@ -9,42 +9,18 @@ import {
   type DealDetail,
   type DealStatus,
 } from '@valueskins/shared';
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  exists,
-  inArray,
-  like,
-  lt,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, count, desc, eq, exists, inArray, like, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { AuthenticatedUser } from '../auth/types.js';
 import type { ApiContext } from '../context.js';
 import { db } from '../db/client.js';
-import {
-  dealEvents,
-  deals,
-  directPayments,
-  disputes,
-  emailLog,
-  invoices,
-  payments,
-  users,
-} from '../db/schema/index.js';
+import { deals, directPayments, disputes, users } from '../db/schema/index.js';
 import { findDeal, notFound, parseId } from '../deals/access.js';
 import { buildDealDetail } from '../deals/dealDetail.js';
 import { loadParties, toSummary } from '../deals/dealView.js';
-import { eventColumns, toEventView } from '../deals/eventView.js';
 import { decodeCursor, encodeCursor } from '../deals/cursor.js';
+import { escapeLike, loadDealActivity } from './dealActivity.js';
 import { cancellationEmailTasks } from '../deals/lifecycle.service.js';
 import { transitionDeal, type Deal } from '../deals/stateMachine.js';
-import { listDealDisputeViews } from '../disputes/disputes.service.js';
-import { listDirectPaymentRows, toDirectPaymentView } from '../directPayments/view.js';
 import { AppError } from '../errors/AppError.js';
 
 /** SPEC 5.2: the only statuses an admin can cancel from. Earlier stages are the brand's to cancel. */
@@ -55,14 +31,6 @@ const ADMIN_CANCELLABLE: readonly DealStatus[] = [
   'REVISION_REQUESTED',
   'APPROVED',
 ];
-
-/** The emails shown on the detail view: the newest ones, the full history is GET /deals/:id/emails. */
-const DETAIL_EMAIL_LIMIT = 200;
-
-/** `%` and `_` are LIKE wildcards; a short id search is plain text. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
 
 /**
  * GET /admin/deals: newest first, optional status, short id search (prefix, case-insensitive).
@@ -158,30 +126,10 @@ export async function getAdminDealDetail(
   const deal = await findDeal(parseId(rawId));
   if (!deal) throw notFound();
 
-  const [detail, events, paymentRows, directPaymentRows, emailRows, disputeRows] =
-    await Promise.all([
-      buildDealDetail(deal, admin, ctx.now(), ctx.env),
-      db
-        .select(eventColumns)
-        .from(dealEvents)
-        .leftJoin(users, eq(users.id, dealEvents.actorId))
-        .where(eq(dealEvents.dealId, deal.id))
-        .orderBy(asc(dealEvents.id)),
-      db
-        .select({ payment: payments, invoiceNumber: invoices.number })
-        .from(payments)
-        .leftJoin(invoices, eq(invoices.paymentId, payments.id))
-        .where(eq(payments.dealId, deal.id))
-        .orderBy(asc(payments.id)),
-      listDirectPaymentRows(deal.id),
-      db
-        .select()
-        .from(emailLog)
-        .where(eq(emailLog.dealId, deal.id))
-        .orderBy(desc(emailLog.id))
-        .limit(DETAIL_EMAIL_LIMIT),
-      listDealDisputeViews(deal.id),
-    ]);
+  const [detail, activity] = await Promise.all([
+    buildDealDetail(deal, admin, ctx.now(), ctx.env),
+    loadDealActivity(deal),
+  ]);
 
   // Each party's address, for admins only (SPEC 12). A deleted account has none.
   const partyIds = deal.creatorId ? [deal.brandId, deal.creatorId] : [deal.brandId];
@@ -200,42 +148,15 @@ export async function getAdminDealDetail(
 
   return {
     deal: detail,
-    adminActions: computeAdminDealActions({ status: deal.status, emailCount: emailRows.length }),
+    adminActions: computeAdminDealActions({
+      status: deal.status,
+      emailCount: activity.emails.length,
+    }),
     parties: {
       brand: withEmail(detail.brand),
       creator: detail.creator ? withEmail(detail.creator) : null,
     },
-    events: events.map((r) => toEventView(r, deal)),
-    payments: paymentRows.map(({ payment: p, invoiceNumber }) => ({
-      id: p.id,
-      type: p.type,
-      status: p.status,
-      amountPaise: p.amountPaise,
-      razorpayOrderId: p.razorpayOrderId,
-      razorpayPaymentId: p.razorpayPaymentId,
-      failureReason: p.failureReason,
-      capturedAt: p.capturedAt?.toISOString() ?? null,
-      razorpayFeePaise: p.razorpayFeePaise,
-      razorpayTaxPaise: p.razorpayTaxPaise,
-      invoiceNumber,
-      createdAt: p.createdAt.toISOString(),
-    })),
-    directPayments: directPaymentRows.map(toDirectPaymentView),
-    emails: emailRows.map((e) => ({
-      id: e.id,
-      template: e.template,
-      subject: e.subject,
-      bodyText: e.bodyText,
-      toEmail: e.toEmail,
-      cc: e.cc ?? [],
-      status: e.status,
-      provider: e.provider,
-      error: e.error,
-      attachmentNames: e.attachmentNames ?? [],
-      createdAt: e.createdAt.toISOString(),
-      sentAt: e.sentAt?.toISOString() ?? null,
-    })),
-    disputes: disputeRows,
+    ...activity,
   };
 }
 
