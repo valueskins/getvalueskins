@@ -1,7 +1,12 @@
 import type { z } from 'zod';
 import type { Env } from '../env/index.js';
 import { RazorpayApiError } from './errors.js';
-import { razorpayErrorBodySchema, razorpayOrderSchema, razorpayPaymentSchema } from './schemas.js';
+import {
+  razorpayErrorBodySchema,
+  razorpayOrderSchema,
+  razorpayPaymentSchema,
+  razorpaySettlementListSchema,
+} from './schemas.js';
 
 const BASE_URL = 'https://api.razorpay.com';
 
@@ -13,6 +18,18 @@ export interface RazorpayClientOptions {
   maxRetries?: number;
   baseDelayMs?: number;
   sleep?: (ms: number) => Promise<void>;
+  /**
+   * Gives up on an attempt after this many milliseconds, as a network error. Off by default: the
+   * payment calls wait for Razorpay. The owner page sets it (SPEC 12a).
+   */
+  timeoutMs?: number;
+}
+
+export interface ListSettlementsQuery {
+  /** Unix seconds: settlements made from this moment on. */
+  from: number;
+  /** At most 100 (Razorpay's limit). */
+  count: number;
 }
 
 export interface CreateOrderBody {
@@ -36,6 +53,7 @@ export function createRazorpayClient(
   const maxRetries = options.maxRetries ?? MAX_RETRIES;
   const baseDelayMs = options.baseDelayMs ?? BASE_DELAY_MS;
   const sleep = options.sleep ?? defaultSleep;
+  const timeoutMs = options.timeoutMs;
   const authorization = `Basic ${Buffer.from(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`).toString('base64')}`;
 
   async function request<S extends z.ZodTypeAny>(
@@ -55,6 +73,7 @@ export function createRazorpayClient(
             ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
           },
           body: body === undefined ? undefined : JSON.stringify(body),
+          ...(timeoutMs === undefined ? {} : { signal: AbortSignal.timeout(timeoutMs) }),
         });
       } catch {
         if (canRetry) {
@@ -109,6 +128,14 @@ export function createRazorpayClient(
 
     fetchPayment: (paymentId: string) =>
       request('GET', `/v1/payments/${paymentId}`, razorpayPaymentSchema),
+
+    /** Read only (SPEC 12a): Razorpay's transfers to the bank account. */
+    listSettlements: (query: ListSettlementsQuery) =>
+      request(
+        'GET',
+        `/v1/settlements?from=${query.from}&count=${query.count}`,
+        razorpaySettlementListSchema,
+      ),
   };
 }
 
