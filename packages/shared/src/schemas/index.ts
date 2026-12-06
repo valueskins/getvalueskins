@@ -20,4 +20,5 @@ export * from './payment.js';
 export * from './documents.js';
 export * from './admin.js';
 export * from './owner.js';
+export * from './ownerProgress.js';
 export * from './ownerUsers.js';
