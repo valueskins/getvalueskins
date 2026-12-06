@@ -6,13 +6,14 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { OwnerDealsSection } from './OwnerDealsSection';
 import { OwnerFrame, useOwnerSessionExpiry } from './OwnerFrame';
 import { OwnerCards, OwnerMonthTable, OwnerRevenueChart } from './OwnerMoney';
+import { OwnerPeopleSection } from './OwnerPeopleSection';
 import { OwnerRangePicker, rangeText } from './OwnerRangePicker';
 import { OwnerSettlements } from './OwnerSettlements';
 import { useOwnerSummary } from './ownerApi';
 import { readOwnerRange, type OwnerRangeChoice } from './ownerRange';
 
 /**
- * /owner (SPEC 12a): the date range, then the money numbers, the settlements and every deal. The
+ * /owner (SPEC 12a): the date range, then the money numbers, the settlements, every deal, and the creators and brands. The
  * range and the deal filters live in the page URL; the page renders inside a Suspense boundary
  * (app/owner/page.tsx) because it reads the search params.
  */
@@ -32,6 +33,7 @@ export function OwnerHome() {
       <OwnerMoneySection choice={choice} />
       <OwnerSettlements />
       <OwnerDealsSection range={choice.range} />
+      <OwnerPeopleSection range={choice.range} />
     </OwnerFrame>
   );
 }

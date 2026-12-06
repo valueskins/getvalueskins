@@ -6,6 +6,7 @@ import { OwnerDealPage } from '@/components/owner/OwnerDealPage';
 import { apiError, json, mockApi } from './helpers/api';
 import { record } from './helpers/deals';
 import { nav, setSearch } from './helpers/nav';
+import { OWNER_PEOPLE_EMPTY } from './helpers/ownerPeople';
 import { renderWithProviders } from './helpers/render';
 
 /** 9 October 2026, 10:00 India Standard Time. */
@@ -121,6 +122,7 @@ describe('/owner every deal', () => {
   it('lists every column, with creator money in lime and a link to the deal page', async () => {
     const api = mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': list([row(), DRAFT]),
     });
@@ -176,6 +178,7 @@ describe('/owner every deal', () => {
     setSearch('range=last-month&status=OPEN&q=testbrand&hidden=true');
     const api = mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': list([]),
     });
@@ -198,6 +201,7 @@ describe('/owner every deal', () => {
     setSearch('range=last-month');
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': list([row()]),
     });
@@ -219,6 +223,7 @@ describe('/owner every deal', () => {
   it("says when a deal's Razorpay fee could not be loaded", async () => {
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': list([
         row({ razorpayFeePaise: null, netPaise: null, razorpayFeeUnavailable: true }),
@@ -236,6 +241,7 @@ describe('/owner every deal', () => {
   it('says when there are no deals at all', async () => {
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': list([]),
     });
@@ -246,6 +252,7 @@ describe('/owner every deal', () => {
   it('pages with Next and Previous over the cursor', async () => {
     const api = mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': (_body: unknown, init: RequestInit) => {
         void init;
@@ -274,6 +281,7 @@ describe('/owner every deal', () => {
     let items = [row()];
     const api = mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': () => json(200, list(items)),
       [`POST /owner/deals/${DEAL_ID}/hide`]: () => {
@@ -294,6 +302,7 @@ describe('/owner every deal', () => {
     let hidden = true;
     const api = mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': () =>
         json(200, list([row({ hidden, hiddenAt: hidden ? '2026-10-08T05:00:00.000Z' : null })])),
@@ -315,6 +324,7 @@ describe('/owner every deal', () => {
   it('says when hiding fails and keeps the row', async () => {
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': list([row()]),
       [`POST /owner/deals/${DEAL_ID}/hide`]: apiError(500, 'INTERNAL', 'Something went wrong'),
@@ -328,6 +338,7 @@ describe('/owner every deal', () => {
   it('shows a load error for the deals with Try again', async () => {
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': apiError(500, 'INTERNAL', 'Something went wrong'),
     });
@@ -431,6 +442,7 @@ describe('/owner settlements', () => {
   function render(settlements: unknown) {
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': list([]),
       'GET /owner/settlements': settlements,
@@ -483,6 +495,7 @@ describe('/owner/deals/<id>', () => {
   it('shows every section, read only, with masked UPI IDs', async () => {
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       [`GET /owner/deals/${DEAL_ID}`]: detail(),
     });
     renderWithProviders(<OwnerDealPage id={DEAL_ID} />);
@@ -526,6 +539,7 @@ describe('/owner/deals/<id>', () => {
   it('says when the deal is hidden from the totals', async () => {
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       [`GET /owner/deals/${DEAL_ID}`]: detail({
         deal: row({ hidden: true, hiddenAt: '2026-10-08T05:00:00.000Z' }),
       }),
@@ -537,6 +551,7 @@ describe('/owner/deals/<id>', () => {
   it('shows a load error for an unknown deal', async () => {
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       [`GET /owner/deals/${DEAL_ID}`]: apiError(404, 'NOT_FOUND', 'Not found'),
     });
     renderWithProviders(<OwnerDealPage id={DEAL_ID} />);

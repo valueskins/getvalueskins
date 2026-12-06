@@ -73,6 +73,8 @@ function VisibilityButton({ deal }: { deal: OwnerDealRow }) {
       await Promise.all([
         client.invalidateQueries({ queryKey: ownerKeys.deals }),
         client.invalidateQueries({ queryKey: ownerKeys.summaries }),
+        // Hiding a deal changes the earned, owed, spend and fee figures of the people lists.
+        client.invalidateQueries({ queryKey: ownerKeys.people }),
         client.invalidateQueries({ queryKey: ownerKeys.deal(deal.id) }),
       ]);
     } catch (err) {

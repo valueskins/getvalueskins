@@ -233,3 +233,72 @@
   line-height: 20px;
   color: var(--hm-ink-2);
 }
+
+/* Creators and brands (SPEC 12a): number cards, breakdown tables, sign-up chart and lists. */
+.owner-people {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.owner-breakdowns {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+@media (min-width: 768px) {
+  .owner-breakdowns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) {
+  .owner-breakdowns {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.owner-breakdown {
+  padding: 0;
+  overflow-x: auto;
+}
+.owner-breakdown .owner-table {
+  white-space: normal;
+}
+.owner-breakdown-title {
+  padding: 12px 16px 4px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hm-ink-2);
+  /* The column heading repeats it for screen readers only. */
+}
+.owner-breakdown thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.owner-deleted {
+  margin: 0;
+}
+.owner-chart-bar-brand {
+  fill: var(--hm-ink-3);
+}
+.owner-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 12px;
+}
+.owner-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: var(--hm-ink);
+}
+.owner-swatch-brand {
+  background: var(--hm-ink-3);
+}
+.owner-cell-email {
+  overflow-wrap: anywhere;
+}
