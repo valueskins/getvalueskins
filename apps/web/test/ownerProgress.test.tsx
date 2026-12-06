@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OwnerHealthResponse, OwnerInProgressResponse } from '@valueskins/shared';
-import OwnerPage from '@/app/owner/page';
+import { OwnerPage } from './helpers/ownerPage';
 import { apiError, mockApi } from './helpers/api';
 import { setSearch } from './helpers/nav';
 import { OWNER_PEOPLE_EMPTY } from './helpers/ownerPeople';
@@ -154,7 +154,7 @@ afterEach(() => {
 describe('/owner money in progress', () => {
   it('says it is right now, shows the total and a table for each group with links to the deals', async () => {
     const api = mock({ 'GET /owner/in-progress': PROGRESS });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="money" />);
     const section = await screen.findByRole('region', { name: 'Money in progress' });
     await within(section).findByText('Still owed to creators');
     expect(
@@ -193,7 +193,7 @@ describe('/owner money in progress', () => {
         groups: [{ ...PROGRESS.groups[0]!, count: 52, deals: [DEAL] }, ...PROGRESS.groups.slice(1)],
       },
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="money" />);
     expect(
       await screen.findByText(/Showing the 1 that have waited longest, of 52/),
     ).toBeInTheDocument();
@@ -201,18 +201,18 @@ describe('/owner money in progress', () => {
 
   it('says when nothing is owed', async () => {
     mock();
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="money" />);
     expect(await screen.findByText('Nothing is owed right now')).toBeInTheDocument();
   });
 
   it('shows placeholders while loading and a load error with Try again', async () => {
     mock({ 'GET /owner/in-progress': () => new Promise<Response>(() => {}) });
-    const first = renderWithProviders(<OwnerPage />);
+    const first = renderWithProviders(<OwnerPage tab="money" />);
     expect(await screen.findByLabelText('Loading money in progress')).toBeInTheDocument();
     first.unmount();
 
     mock({ 'GET /owner/in-progress': apiError(500, 'INTERNAL', 'Failed') });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="money" />);
     expect(await screen.findByText('We could not load money in progress')).toBeInTheDocument();
   });
 });
@@ -220,7 +220,7 @@ describe('/owner money in progress', () => {
 describe('/owner platform health', () => {
   it('shows each count and each list, with links to the deals where there is one', async () => {
     mock({ 'GET /owner/health': HEALTH });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="health" />);
     const section = await screen.findByRole('region', { name: 'Platform health' });
     await within(section).findByText('Open disputes', { selector: 'dt' });
     const card = (label: string) =>
@@ -270,7 +270,7 @@ describe('/owner platform health', () => {
   it('says the dates and what is always now, and sends the range from the page URL', async () => {
     setSearch('range=custom&from=2026-09-01&to=2026-09-30');
     const api = mock();
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="health" />);
     const section = await screen.findByRole('region', { name: 'Platform health' });
     expect(within(section).getByText(/Open disputes are always right now/)).toBeInTheDocument();
     await waitFor(() =>
@@ -280,7 +280,7 @@ describe('/owner platform health', () => {
 
   it('shows no list when everything is zero', async () => {
     mock();
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="health" />);
     const section = await screen.findByRole('region', { name: 'Platform health' });
     await within(section).findByText('Open disputes', { selector: 'dt' });
     expect(within(section).queryByRole('table')).not.toBeInTheDocument();
@@ -288,12 +288,12 @@ describe('/owner platform health', () => {
 
   it('shows placeholders while loading and a load error with Try again', async () => {
     mock({ 'GET /owner/health': () => new Promise<Response>(() => {}) });
-    const first = renderWithProviders(<OwnerPage />);
+    const first = renderWithProviders(<OwnerPage tab="health" />);
     expect(await screen.findByLabelText('Loading platform health')).toBeInTheDocument();
     first.unmount();
 
     mock({ 'GET /owner/health': apiError(500, 'INTERNAL', 'Failed') });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="health" />);
     expect(await screen.findByText('We could not load platform health')).toBeInTheDocument();
   });
 });

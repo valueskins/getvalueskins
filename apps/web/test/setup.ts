@@ -30,6 +30,7 @@ vi.mock('next/navigation', async (importOriginal) => {
       prefetch: vi.fn(),
     }),
     usePathname: () => nav.pathname,
+    useParams: () => nav.params,
     useSearchParams: () => nav.search,
     notFound: () => {
       throw new Error('NEXT_NOT_FOUND');

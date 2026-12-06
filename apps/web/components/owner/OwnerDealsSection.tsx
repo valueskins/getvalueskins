@@ -8,8 +8,7 @@ import {
   type OwnerDateRange,
   type OwnerDealRow,
 } from '@valueskins/shared';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Pager, useCursorPages } from '@/components/admin/Pager';
 import { StatusBadge } from '@/components/deal/StatusBadge';
@@ -25,6 +24,7 @@ import { STATUS_LABEL } from '@/lib/dealStatus';
 import { at } from '@/lib/dealView';
 import { formatCount, formatDate } from '@/lib/format';
 import { OwnerDownloadButton } from './OwnerDownloadButton';
+import { OwnerDealLink } from './OwnerDealLink';
 import { useOwnerSessionExpiry } from './OwnerFrame';
 import { DealRazorpayAmount } from './OwnerMoney';
 import { ownerKeys, useOwnerDeals, type OwnerDealFilter } from './ownerApi';
@@ -106,9 +106,7 @@ function Row({ deal }: { deal: OwnerDealRow }) {
     <tr className={cx(deal.hidden && 'owner-row-hidden')}>
       <td data-label="Deal">
         <div className="min-w-0">
-          <Link href={`/owner/deals/${deal.id}`} className="idc t-mono">
-            {deal.shortId}
-          </Link>
+          <OwnerDealLink id={deal.id}>{deal.shortId}</OwnerDealLink>
           <p className="owner-cell-title">{deal.title ?? 'Untitled draft'}</p>
           {deal.hidden ? <p className="t-small">Hidden from totals</p> : null}
         </div>
@@ -295,6 +293,7 @@ function OwnerDealsTable({ filter }: { filter: OwnerDealFilter }) {
 export function OwnerDealsSection({ range }: { range: OwnerDateRange | null }) {
   const router = useRouter();
   const params = useSearchParams();
+  const pathname = (usePathname() ?? '/owner').replace(/^(\/owner\/deals)\/.*$/, '$1');
   const urlStatus = params?.get('status');
   const filter: OwnerDealFilter = {
     range,
@@ -305,7 +304,7 @@ export function OwnerDealsSection({ range }: { range: OwnerDateRange | null }) {
   const [text, setText] = useState(filter.q);
 
   const go = (changes: Parameters<typeof ownerFilterHref>[1]) =>
-    router.replace(ownerFilterHref(params, changes));
+    router.replace(ownerFilterHref(params, changes, pathname));
 
   // The search runs a moment after typing stops, as on /admin/deals.
   useEffect(() => {

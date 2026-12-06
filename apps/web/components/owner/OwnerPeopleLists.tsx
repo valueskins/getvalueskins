@@ -7,7 +7,7 @@ import {
   type OwnerCreatorRow,
   type OwnerDateRange,
 } from '@valueskins/shared';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Pager, useCursorPages } from '@/components/admin/Pager';
 import { Field, Input, Select } from '@/components/ui/Field';
@@ -350,6 +350,7 @@ function BrandsTable({ filter }: { filter: OwnerBrandFilter }) {
 export function OwnerCreatorsList({ range }: { range: OwnerDateRange | null }) {
   const router = useRouter();
   const params = useSearchParams();
+  const pathname = (usePathname() ?? '/owner').replace(/^(\/owner\/deals)\/.*$/, '$1');
   const urlOnboarded = params?.get('onboarded');
   const filter: OwnerCreatorFilter = {
     range,
@@ -362,7 +363,7 @@ export function OwnerCreatorsList({ range }: { range: OwnerDateRange | null }) {
   useSyncedBox(search, filter.q, cleanSearch, setSearch);
   useSyncedBox(city, filter.city, cleanCity, setCity);
   const go = (changes: Parameters<typeof ownerFilterHref>[1]) =>
-    router.replace(ownerFilterHref(params, changes));
+    router.replace(ownerFilterHref(params, changes, pathname));
 
   useDebouncedChange(cleanSearch(search), filter.q, (value) => go({ cq: value }));
   useDebouncedChange(cleanCity(city), filter.city, (value) => go({ city: value }));
@@ -438,12 +439,13 @@ export function OwnerCreatorsList({ range }: { range: OwnerDateRange | null }) {
 export function OwnerBrandsList({ range }: { range: OwnerDateRange | null }) {
   const router = useRouter();
   const params = useSearchParams();
+  const pathname = (usePathname() ?? '/owner').replace(/^(\/owner\/deals)\/.*$/, '$1');
   const filter: OwnerBrandFilter = { range, q: cleanSearch(params?.get('bq') ?? '') };
   const [search, setSearch] = useState(filter.q);
   useSyncedBox(search, filter.q, cleanSearch, setSearch);
 
   useDebouncedChange(cleanSearch(search), filter.q, (value) =>
-    router.replace(ownerFilterHref(params, { bq: value })),
+    router.replace(ownerFilterHref(params, { bq: value }, pathname)),
   );
 
   const filterKey = [range?.from, range?.to, filter.q].join('|');

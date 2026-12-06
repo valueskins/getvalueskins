@@ -5,11 +5,11 @@ import {
   type OwnerDateRange,
   type OwnerHealthResponse,
 } from '@valueskins/shared';
-import Link from 'next/link';
 import { LoadError } from '@/components/ui/LoadError';
 import { Money } from '@/components/ui/Money';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatCount, formatDate } from '@/lib/format';
+import { OwnerDealLink } from './OwnerDealLink';
 import { useOwnerSessionExpiry } from './OwnerFrame';
 import { useOwnerHealth } from './ownerApi';
 
@@ -40,11 +40,7 @@ function Card({ label, hint, value }: { label: string; hint: string; value: numb
 }
 
 function DealLink({ id, shortId }: { id: string; shortId: string }) {
-  return (
-    <Link href={`/owner/deals/${id}`} className="idc t-mono">
-      {shortId}
-    </Link>
-  );
+  return <OwnerDealLink id={id}>{shortId}</OwnerDealLink>;
 }
 
 /** A small table of the newest rows of one list, and a line when the list is longer than that. */

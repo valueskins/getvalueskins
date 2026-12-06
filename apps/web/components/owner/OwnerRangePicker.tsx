@@ -1,7 +1,7 @@
 'use client';
 
 import { OWNER_RANGE_PRESETS, isOwnerCalendarDate, type OwnerDateRange } from '@valueskins/shared';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
@@ -22,6 +22,7 @@ export function rangeText(range: OwnerDateRange | null): string {
 export function OwnerRangePicker({ choice }: { choice: OwnerRangeChoice }) {
   const router = useRouter();
   const params = useSearchParams();
+  const pathname = usePathname() ?? '/owner';
   const [customOpen, setCustomOpen] = useState(choice.preset === 'custom');
   const [from, setFrom] = useState(choice.preset === 'custom' ? (choice.range?.from ?? '') : '');
   const [to, setTo] = useState(choice.preset === 'custom' ? (choice.range?.to ?? '') : '');
@@ -39,7 +40,7 @@ export function OwnerRangePicker({ choice }: { choice: OwnerRangeChoice }) {
       return;
     }
     setError(null);
-    router.replace(ownerRangeHref('custom', { from, to }, params));
+    router.replace(ownerRangeHref('custom', { from, to }, params, pathname));
   }
 
   return (
@@ -58,7 +59,7 @@ export function OwnerRangePicker({ choice }: { choice: OwnerRangeChoice }) {
                 return;
               }
               setCustomOpen(false);
-              router.replace(ownerRangeHref(preset, undefined, params));
+              router.replace(ownerRangeHref(preset, undefined, params, pathname));
             }}
           >
             {OWNER_RANGE_LABELS[preset]}

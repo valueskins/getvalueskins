@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OwnerFunnelResponse, OwnerLeaderboardsResponse } from '@valueskins/shared';
-import OwnerPage from '@/app/owner/page';
+import type { OwnerFunnelResponse } from '@valueskins/shared';
+import { OwnerPage } from './helpers/ownerPage';
 import { apiError, mockApi } from './helpers/api';
 import { setSearch } from './helpers/nav';
 import { OWNER_PEOPLE_EMPTY } from './helpers/ownerPeople';
@@ -50,24 +50,6 @@ const FUNNEL: OwnerFunnelResponse = {
   },
 };
 
-const BOARDS: OwnerLeaderboardsResponse = {
-  range: { from: null, to: null },
-  brandsBySpend: [
-    { rank: 1, id: 'b1', username: 'bigbrand', amountPaise: 5_000_000 },
-    { rank: 2, id: 'b2', username: 'smallbrand', amountPaise: 1_000_000 },
-  ],
-  brandsByDeals: [
-    { rank: 1, id: 'b2', username: 'smallbrand', count: 3 },
-    { rank: 1, id: 'b1', username: 'bigbrand', count: 3 },
-  ],
-  creatorsByEarnings: [
-    { rank: 1, id: 'c1', username: 'topcreator', amountPaise: 4_925_000 },
-    { rank: 2, id: 'c2', username: null, amountPaise: 925_000 },
-  ],
-  creatorsByCompletedDeals: [{ rank: 1, id: 'c1', username: 'topcreator', count: 2 }],
-  citiesByCompletedDeals: [{ rank: 1, city: 'Pune', count: 3 }],
-};
-
 function mock(over: Record<string, unknown> = {}) {
   return mockApi({
     'GET /owner/me': { ok: true },
@@ -90,7 +72,7 @@ afterEach(() => {
 describe('/owner deal funnel', () => {
   it('shows each stage with its count and conversion, the cancelled split and the averages', async () => {
     mock({ 'GET /owner/funnel': FUNNEL });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
     const section = await screen.findByRole('region', { name: 'Deal funnel' });
     const table = await within(section).findByRole('region', { name: 'Deal funnel table' });
 
@@ -127,7 +109,7 @@ describe('/owner deal funnel', () => {
         stages: FUNNEL.stages.map((s) => ({ ...s, count: 0, conversionPercent: null })),
       },
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
     const section = await screen.findByRole('region', { name: 'Deal funnel' });
     expect(await within(section).findByText('No deals were created in this range')).toBeVisible();
     const calls = api.fetchMock.mock.calls
@@ -139,84 +121,9 @@ describe('/owner deal funnel', () => {
 
   it('shows an error with a retry', async () => {
     mock({ 'GET /owner/funnel': apiError(500, 'SERVER_ERROR', 'Something went wrong') });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
     const section = await screen.findByRole('region', { name: 'Deal funnel' });
     expect(await within(section).findByText('We could not load the deal funnel')).toBeVisible();
     expect(within(section).getByRole('button', { name: /try again/i })).toBeInTheDocument();
-  });
-});
-
-describe('/owner leaderboards', () => {
-  it('ranks each list, with money in the right places and links into the people lists', async () => {
-    setSearch('range=custom&from=2026-10-01&to=2026-10-05');
-    mock({ 'GET /owner/leaderboards': BOARDS });
-    renderWithProviders(<OwnerPage />);
-    const section = await screen.findByRole('region', { name: 'Leaderboards' });
-    const spend = await within(section).findByRole('region', { name: 'Top brands by spend table' });
-    const row = within(spend).getByRole('link', { name: '@bigbrand' }).closest('tr')!;
-    expect(row.querySelector('td[data-label="Rank"]')).toHaveTextContent('1');
-    expect(row.querySelector('td[data-label="Amount"]')).toHaveTextContent('₹50,000.00');
-    const href = within(spend).getByRole('link', { name: '@bigbrand' }).getAttribute('href')!;
-    expect(href).toContain('bq=bigbrand');
-    expect(href).toContain('from=2026-10-01');
-    expect(href.endsWith('#owner-brands-heading')).toBe(true);
-
-    const earnings = within(section).getByRole('region', {
-      name: 'Top creators by earnings table',
-    });
-    expect(
-      within(earnings).getByRole('link', { name: '@topcreator' }).getAttribute('href'),
-    ).toContain('cq=topcreator');
-    expect(
-      within(earnings)
-        .getByRole('link', { name: '@topcreator' })
-        .closest('tr')!
-        .querySelector('td[data-label="Amount"]'),
-    ).toHaveTextContent('₹49,250.00');
-
-    const cities = within(section).getByRole('region', {
-      name: 'Top creator cities by completed deals table',
-    });
-    expect(within(cities).getByRole('link', { name: 'Pune' }).getAttribute('href')).toContain(
-      'city=Pune',
-    );
-  });
-
-  it('shows a deleted person without a link, and equal ranks as they come', async () => {
-    mock({ 'GET /owner/leaderboards': BOARDS });
-    renderWithProviders(<OwnerPage />);
-    const section = await screen.findByRole('region', { name: 'Leaderboards' });
-    const earnings = await within(section).findByRole('region', {
-      name: 'Top creators by earnings table',
-    });
-    const deleted = within(earnings).getByText('Deleted user');
-    expect(deleted.closest('a')).toBeNull();
-    const deals = within(section).getByRole('region', { name: 'Top brands by deals table' });
-    const ranks = within(deals)
-      .getAllByRole('row')
-      .slice(1)
-      .map((r) => r.querySelector('td[data-label="Rank"]')?.textContent);
-    expect(ranks).toEqual(['1', '1']);
-  });
-
-  it('says so for an empty list and shows an error with a retry', async () => {
-    mock({
-      'GET /owner/leaderboards': {
-        ...BOARDS,
-        brandsBySpend: [],
-        brandsByDeals: [],
-      },
-    });
-    const { unmount } = renderWithProviders(<OwnerPage />);
-    const section = await screen.findByRole('region', { name: 'Leaderboards' });
-    expect((await within(section).findAllByText('No brand paid a fee in this range')).length).toBe(
-      2,
-    );
-    unmount();
-
-    mock({ 'GET /owner/leaderboards': apiError(500, 'SERVER_ERROR', 'Something went wrong') });
-    renderWithProviders(<OwnerPage />);
-    const failed = await screen.findByRole('region', { name: 'Leaderboards' });
-    expect(await within(failed).findByText('We could not load the leaderboards')).toBeVisible();
   });
 });

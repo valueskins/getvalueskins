@@ -1,7 +1,6 @@
 'use client';
 
 import type { AdminEmail, DisputeView, OwnerDealDetailResponse } from '@valueskins/shared';
-import Link from 'next/link';
 import { DisputeBadge, FeeSection, roleWord } from '@/components/admin/AdminDealPage';
 import { PaymentRecord } from '@/components/deal/PaymentRecord';
 import { Section } from '@/components/deal/Section';
@@ -14,7 +13,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { formatFullDayTime } from '@/lib/dealFormat';
 import { at } from '@/lib/dealView';
 import { formatCount } from '@/lib/format';
-import { OwnerFrame, useOwnerSessionExpiry } from './OwnerFrame';
+import { useOwnerSessionExpiry } from './OwnerFrame';
 import { DealRazorpayAmount } from './OwnerMoney';
 import { useOwnerDeal } from './ownerApi';
 
@@ -241,16 +240,12 @@ function OwnerDealView({ detail }: { detail: Detail }) {
   return (
     <>
       <div className="owner-section-head">
-        <Link href="/owner" className="hm-text-link">
-          Back to every deal
-        </Link>
         <p className="t-mono hm-small">{deal.shortId}</p>
-        <h1 className="hm-h3">{deal.title ?? 'Untitled draft'}</h1>
+        <h3 className="hm-h3">{deal.title ?? 'Untitled draft'}</h3>
         <div className="flex flex-wrap items-center gap-3">
           <StatusBadge status={deal.status} />
           {deal.hidden ? <span className="hm-small">Hidden from totals</span> : null}
         </div>
-        <p className="hm-small">Read only. Cancelling and resolving disputes stay in admin.</p>
       </div>
       <div className="owner-deal">
         <DealFacts deal={deal} />
@@ -265,16 +260,8 @@ function OwnerDealView({ detail }: { detail: Detail }) {
   );
 }
 
-/** /owner/deals/<id> (SPEC 12a): one deal, read only. */
-export function OwnerDealPage({ id }: { id: string }) {
-  return (
-    <OwnerFrame>
-      <OwnerDealBody id={id} />
-    </OwnerFrame>
-  );
-}
-
-function OwnerDealBody({ id }: { id: string }) {
+/** One deal, read only (SPEC 12a): the content of the drawer on the Deals tab. */
+export function OwnerDealDetails({ id }: { id: string }) {
   const query = useOwnerDeal(id);
   useOwnerSessionExpiry(query.error);
   if (query.isError) {

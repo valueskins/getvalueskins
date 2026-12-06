@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { OWNER_LOGIN_CODE_SENT } from '@valueskins/shared';
 import OwnerLoginPage from '@/app/owner/login/page';
-import OwnerPage from '@/app/owner/page';
+import { OwnerPage } from './helpers/ownerPage';
 import { apiError, json, mockApi } from './helpers/api';
 import { setSearch } from './helpers/nav';
 import { renderWithProviders } from './helpers/render';
@@ -64,17 +64,19 @@ describe('the owner pages and assistive technology (SPEC 12a)', () => {
       'GET /owner/creators': () => json(200, page()),
       'GET /owner/brands': () => json(200, page()),
     });
-    const view = renderWithProviders(<OwnerPage />);
+    const view = renderWithProviders(<OwnerPage tab="creators" />);
     expect(await screen.findByLabelText('Search creators')).toHaveValue('first');
-    expect(screen.getByLabelText('Search brands')).toHaveValue('brandone');
 
-    // A leaderboard link changes the URL; the lists read it again when their data reloads.
+    // A link changes the URL; the list reads it again when its data reloads.
     setSearch('cq=second&bq=brandtwo');
     await act(async () => {
       await view.client.invalidateQueries();
     });
     await waitFor(() => expect(screen.getByLabelText('Search creators')).toHaveValue('second'));
-    expect(screen.getByLabelText('Search brands')).toHaveValue('brandtwo');
+    view.unmount();
+
+    renderWithProviders(<OwnerPage tab="brands" />);
+    expect(await screen.findByLabelText('Search brands')).toHaveValue('brandtwo');
   });
 });
 

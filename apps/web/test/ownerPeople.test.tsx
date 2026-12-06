@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OwnerBrandRow, OwnerCreatorRow, OwnerUsersSummaryResponse } from '@valueskins/shared';
-import OwnerPage from '@/app/owner/page';
+import { OwnerPage } from './helpers/ownerPage';
 import { apiError, mockApi } from './helpers/api';
 import { nav, setSearch } from './helpers/nav';
 import { OWNER_PEOPLE_EMPTY } from './helpers/ownerPeople';
@@ -138,9 +138,9 @@ afterEach(() => {
 describe('/owner creators and brands summary', () => {
   it('says the range is the sign-up date, and shows every count', async () => {
     mock({ 'GET /owner/users/summary': SUMMARY });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     await screen.findAllByText('Finished onboarding', { selector: 'dt' });
-    const section = screen.getByRole('region', { name: 'Creators and brands' });
+    const section = screen.getByRole('region', { name: 'Creators' });
     expect(
       within(section).getByText(/By the date people signed up\. Dates in India Standard Time\./),
     ).toBeInTheDocument();
@@ -150,19 +150,28 @@ describe('/owner creators and brands summary', () => {
     expect(card('Total')).toHaveTextContent('12');
     expect(card('Finished onboarding')).toHaveTextContent('10');
     expect(card('Saved a UPI ID')).toHaveTextContent('9');
-    expect(card('Billing details added')).toHaveTextContent('3');
-    expect(card('GSTIN added')).toHaveTextContent('1');
     expect(within(section).getByText('2 deleted creator accounts, not listed')).toBeInTheDocument();
-    expect(within(section).getByText('1 deleted brand account, not listed')).toBeInTheDocument();
 
     const city = within(section).getByRole('table', { name: 'City' });
     expect(within(city).getByText('Other cities').closest('tr')).toHaveTextContent('3');
+  });
+
+  it('shows the brand counts on the Brands tab', async () => {
+    mock({ 'GET /owner/users/summary': SUMMARY });
+    renderWithProviders(<OwnerPage tab="brands" />);
+    await screen.findAllByText('Total', { selector: 'dt' });
+    const section = screen.getByRole('region', { name: 'Brands' });
+    const card = (label: string) =>
+      within(section).getAllByText(label, { selector: 'dt' })[0]!.closest('.owner-card')!;
+    expect(card('Billing details added')).toHaveTextContent('3');
+    expect(card('GSTIN added')).toHaveTextContent('1');
+    expect(within(section).getByText('1 deleted brand account, not listed')).toBeInTheDocument();
     expect(within(section).getByRole('table', { name: 'Billing state' })).toBeInTheDocument();
   });
 
   it('draws the sign-ups as a chart and a table, newest month first', async () => {
     mock({ 'GET /owner/users/summary': SUMMARY });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     const chart = await screen.findByRole('img', { name: /Sign-ups by month/ });
     expect(chart).toHaveTextContent('Sep 2026: 5 creators, 1 brands');
     const table = screen.getByRole('region', { name: 'Sign-ups by month' });
@@ -175,18 +184,17 @@ describe('/owner creators and brands summary', () => {
   it('sends the range from the page URL, and says when nobody signed up', async () => {
     setSearch('range=custom&from=2026-09-01&to=2026-09-30');
     const api = mock();
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     expect(await screen.findByText('No sign-ups in this range yet')).toBeInTheDocument();
     expect(queries(api.fetchMock, '/owner/users/summary')).toEqual([
       '?from=2026-09-01&to=2026-09-30',
     ]);
     expect(queries(api.fetchMock, '/owner/creators')).toEqual(['?from=2026-09-01&to=2026-09-30']);
-    expect(queries(api.fetchMock, '/owner/brands')).toEqual(['?from=2026-09-01&to=2026-09-30']);
   });
 
   it('shows a load error with Try again', async () => {
     mock({ 'GET /owner/users/summary': apiError(500, 'INTERNAL', 'Failed') });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     expect(
       await screen.findByText('We could not load the creator and brand numbers'),
     ).toBeInTheDocument();
@@ -194,7 +202,7 @@ describe('/owner creators and brands summary', () => {
 
   it('shows placeholders while loading', async () => {
     mock({ 'GET /owner/users/summary': () => new Promise<Response>(() => {}) });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     expect(
       await screen.findByLabelText('Loading the creator and brand numbers'),
     ).toBeInTheDocument();
@@ -210,7 +218,7 @@ describe('/owner creators list', () => {
 
   it('shows every column with a label for the stacked card, and no UPI ID', async () => {
     mock({ 'GET /owner/creators': list([CREATOR]) });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     const table = await screen.findByRole('region', { name: 'Creators table' });
     const cell = (label: string) => table.querySelector(`td[data-label="${label}"]`)!;
     expect(cell('Creator')).toHaveTextContent('@testcreator');
@@ -251,7 +259,7 @@ describe('/owner creators list', () => {
         },
       ]),
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     const table = await screen.findByRole('region', { name: 'Creators table' });
     const cell = (label: string) => table.querySelector(`td[data-label="${label}"]`)!;
     expect(cell('Creator')).toHaveTextContent('No email');
@@ -265,21 +273,25 @@ describe('/owner creators list', () => {
   it('puts the search, city and onboarding filter in the page URL and sends them', async () => {
     setSearch('range=last-month');
     const api = mock({ 'GET /owner/creators': list([CREATOR]) });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     await screen.findByRole('region', { name: 'Creators table' });
 
     fireEvent.change(screen.getByLabelText('Onboarding'), { target: { value: 'false' } });
-    expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=last-month&onboarded=false');
+    expect(nav.replace).toHaveBeenLastCalledWith(
+      '/owner/creators?range=last-month&onboarded=false',
+    );
 
     fireEvent.change(screen.getByLabelText('Search creators'), {
       target: { value: ' @TestCreator ' },
     });
     await waitFor(() =>
-      expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=last-month&cq=TestCreator'),
+      expect(nav.replace).toHaveBeenLastCalledWith(
+        '/owner/creators?range=last-month&cq=TestCreator',
+      ),
     );
     fireEvent.change(screen.getByLabelText('City'), { target: { value: ' Pune ' } });
     await waitFor(() =>
-      expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=last-month&city=Pune'),
+      expect(nav.replace).toHaveBeenLastCalledWith('/owner/creators?range=last-month&city=Pune'),
     );
     expect(api.fetchMock).toHaveBeenCalled();
   });
@@ -287,7 +299,7 @@ describe('/owner creators list', () => {
   it('reads the filters from the page URL', async () => {
     setSearch('cq=test&city=Pune&onboarded=true');
     const api = mock({ 'GET /owner/creators': list([CREATOR]) });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     await screen.findByRole('region', { name: 'Creators table' });
     expect(queries(api.fetchMock, '/owner/creators')).toEqual(['?q=test&city=Pune&onboarded=true']);
     expect(screen.getByLabelText('Search creators')).toHaveValue('test');
@@ -308,7 +320,7 @@ describe('/owner creators list', () => {
         });
       },
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     const table = await screen.findByRole('region', { name: 'Creators table' });
     expect(table).toHaveTextContent('@testcreator');
     fireEvent.click(screen.getAllByRole('button', { name: 'Next' })[0]!);
@@ -327,26 +339,26 @@ describe('/owner creators list', () => {
 
   it('says when there are none, and when the filters match none', async () => {
     mock();
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     expect(await screen.findByText('No creators in this range yet')).toBeInTheDocument();
   });
 
   it('says when the filters match none', async () => {
     setSearch('cq=nobody');
     mock();
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     expect(await screen.findByText('No creators match these filters')).toBeInTheDocument();
   });
 
   it('shows a load error with Try again', async () => {
     mock({ 'GET /owner/creators': apiError(500, 'INTERNAL', 'Failed') });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     expect(await screen.findByText('We could not load the creators')).toBeInTheDocument();
   });
 
   it('shows a placeholder while loading', async () => {
     mock({ 'GET /owner/creators': () => new Promise<Response>(() => {}) });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     expect(await screen.findByLabelText('Loading the creators')).toBeInTheDocument();
   });
 });
@@ -356,7 +368,7 @@ describe('/owner brands list', () => {
 
   it('shows every column with a label for the stacked card', async () => {
     mock({ 'GET /owner/brands': list([BRAND]) });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="brands" />);
     const table = await screen.findByRole('region', { name: 'Brands table' });
     const cell = (label: string) => table.querySelector(`td[data-label="${label}"]`)!;
     expect(cell('Brand')).toHaveTextContent('@testbrand');
@@ -378,22 +390,22 @@ describe('/owner brands list', () => {
   it('puts the search in the page URL and sends it', async () => {
     setSearch('bq=pvt');
     const api = mock({ 'GET /owner/brands': list([BRAND]) });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="brands" />);
     await screen.findByRole('region', { name: 'Brands table' });
     expect(queries(api.fetchMock, '/owner/brands')).toEqual(['?q=pvt']);
     fireEvent.change(screen.getByLabelText('Search brands'), { target: { value: '@spender' } });
-    await waitFor(() => expect(nav.replace).toHaveBeenLastCalledWith('/owner?bq=spender'));
+    await waitFor(() => expect(nav.replace).toHaveBeenLastCalledWith('/owner/brands?bq=spender'));
   });
 
   it('says when there are none, and shows a load error', async () => {
     mock();
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="brands" />);
     expect(await screen.findByText('No brands in this range yet')).toBeInTheDocument();
   });
 
   it('shows a load error with Try again', async () => {
     mock({ 'GET /owner/brands': apiError(500, 'INTERNAL', 'Failed') });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="brands" />);
     expect(await screen.findByText('We could not load the brands')).toBeInTheDocument();
   });
 });

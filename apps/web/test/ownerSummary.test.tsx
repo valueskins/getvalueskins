@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import OwnerPage from '@/app/owner/page';
+import { OwnerPage } from './helpers/ownerPage';
 import { apiError, json, mockApi } from './helpers/api';
 import { nav, setSearch } from './helpers/nav';
 import { OWNER_PEOPLE_EMPTY } from './helpers/ownerPeople';
@@ -87,7 +87,7 @@ describe('/owner money', () => {
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
     const cards = (await screen.findByText('Paid deals', { selector: 'dt' })).closest('dl')!;
     const card = (label: string) => within(cards).getByText(label).closest('.owner-card')!;
     expect(card('Razorpay fees')).toHaveTextContent('Razorpay data could not be loaded');
@@ -107,7 +107,7 @@ describe('/owner money', () => {
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
 
     expect(await screen.findByText('Paid deals', { selector: 'dt' })).toBeInTheDocument();
     expect(summaryQueries(api.fetchMock)).toEqual(['']);
@@ -170,8 +170,10 @@ describe('/owner money', () => {
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
-    renderWithProviders(<OwnerPage />);
-    expect(await screen.findByText('1 Sep 2026 to 30 Sep 2026')).toBeInTheDocument();
+    renderWithProviders(<OwnerPage tab="overview" />);
+    expect(
+      await screen.findByText('1 to 30 Sep 2026 compared with 1 to 31 Aug 2026'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Last month' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -190,8 +192,10 @@ describe('/owner money', () => {
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
-    renderWithProviders(<OwnerPage />);
-    expect(await screen.findByText('1 Jan 2026 to 31 Mar 2026')).toBeInTheDocument();
+    renderWithProviders(<OwnerPage tab="overview" />);
+    expect(
+      await screen.findByText('1 Jan to 31 Mar 2026 compared with 3 Oct to 31 Dec 2025'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Custom' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText('From')).toHaveValue('2026-01-01');
     await waitFor(() =>
@@ -208,7 +212,7 @@ describe('/owner money', () => {
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
     expect(await screen.findByText('Paid deals', { selector: 'dt' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'All time' })).toHaveAttribute(
       'aria-pressed',
@@ -225,7 +229,7 @@ describe('/owner money', () => {
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
     fireEvent.click(await screen.findByRole('button', { name: 'This month' }));
     expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=this-month');
     fireEvent.click(screen.getByRole('button', { name: 'Last 90 days' }));
@@ -242,7 +246,7 @@ describe('/owner money', () => {
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Custom' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(screen.getByText('Choose a start date and an end date.')).toBeInTheDocument();
@@ -268,7 +272,7 @@ describe('/owner money', () => {
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
     expect(await screen.findByText('No paid deals in this range yet')).toBeInTheDocument();
     const money = screen.getByRole('region', { name: 'Money' });
     expect(within(money).queryByRole('table')).not.toBeInTheDocument();
@@ -283,7 +287,7 @@ describe('/owner money', () => {
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
     expect(await screen.findByLabelText('Loading the money numbers')).toHaveAttribute(
       'aria-busy',
       'true',
@@ -300,7 +304,7 @@ describe('/owner money', () => {
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
     expect(await screen.findByText('We could not load the money numbers')).toBeInTheDocument();
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -319,7 +323,7 @@ describe('/owner money', () => {
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/owner/login'));
   });
 });
