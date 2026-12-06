@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
   DEAL_STATUSES,
+  OWNER_INVOICE_LABEL,
   type DealStatus,
   type OwnerDateRange,
   type OwnerDealRow,
@@ -23,6 +24,7 @@ import { errorText } from '@/lib/api/errors';
 import { STATUS_LABEL } from '@/lib/dealStatus';
 import { at } from '@/lib/dealView';
 import { formatCount, formatDate } from '@/lib/format';
+import { OwnerDownloadButton } from './OwnerDownloadButton';
 import { useOwnerSessionExpiry } from './OwnerFrame';
 import { DealRazorpayAmount } from './OwnerMoney';
 import { ownerKeys, useOwnerDeals, type OwnerDealFilter } from './ownerApi';
@@ -30,12 +32,6 @@ import { ownerFilterHref } from './ownerRange';
 
 const SEARCH_MAX = 30;
 const DEBOUNCE_MS = 300;
-
-const INVOICE_LABEL: Record<OwnerDealRow['invoices'][number]['kind'], string> = {
-  COMMISSION_TAX_INVOICE: 'Tax invoice',
-  ADVANCE_PAYMENT_RECORD: 'Advance record',
-  FINAL_PAYMENT_RECORD: 'Final record',
-};
 
 function isStatus(value: string | null | undefined): value is DealStatus {
   return Boolean(value) && (DEAL_STATUSES as readonly string[]).includes(value!);
@@ -186,7 +182,7 @@ function Row({ deal }: { deal: OwnerDealRow }) {
           <div className="owner-cell-lines">
             {deal.invoices.map((i) => (
               <span key={i.number}>
-                <span className="c-ink-2">{INVOICE_LABEL[i.kind]}</span>{' '}
+                <span className="c-ink-2">{OWNER_INVOICE_LABEL[i.kind] ?? i.kind}</span>{' '}
                 <span className="t-mono">{i.number}</span>
               </span>
             ))}
@@ -246,7 +242,7 @@ function OwnerDealsTable({ filter }: { filter: OwnerDealFilter }) {
   }
   if (!data) {
     return (
-      <div className="owner-panel" aria-busy="true" aria-label="Loading the deals">
+      <div className="owner-panel" role="status" aria-busy="true" aria-label="Loading the deals">
         <Skeleton className="h-5 w-2/3" />
         <Skeleton className="mt-3 h-5 w-1/2" />
         <Skeleton className="mt-3 h-5 w-3/4" />
@@ -337,6 +333,16 @@ export function OwnerDealsSection({ range }: { range: OwnerDateRange | null }) {
           By the date the deal was created. Dates in India Standard Time. Drafts included, newest
           first.
         </p>
+        <OwnerDownloadButton
+          section="deals"
+          label="every deal"
+          range={filter.range}
+          filters={{
+            status: filter.status,
+            q: filter.q,
+            showHidden: filter.showHidden ? 'true' : '',
+          }}
+        />
       </div>
       <form
         role="search"

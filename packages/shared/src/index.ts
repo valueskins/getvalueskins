@@ -51,5 +51,6 @@ export {
   EMAIL_TEMPLATES,
   type EmailTemplate,
 } from './enums.js';
+export * from './ownerLabels.js';
 export * from './ownerRange.js';
 export * from './ownerBands.js';

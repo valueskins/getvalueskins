@@ -92,3 +92,18 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
+
+/**
+ * Downloads a file from the API with the session cookie (the owner CSV files, SPEC 12a). Like
+ * `api`, a failure becomes an `ApiError`; success resolves to the file's bytes.
+ */
+export async function apiBlob(path: string): Promise<Blob> {
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(path), { method: 'GET', credentials: 'include' });
+  } catch {
+    throw new ApiError({ status: 0, code: 'NETWORK', message: '' });
+  }
+  if (!response.ok) throw await toApiError(response);
+  return response.blob();
+}

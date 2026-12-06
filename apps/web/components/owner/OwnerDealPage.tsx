@@ -113,6 +113,7 @@ function DealFacts({ deal }: { deal: Detail['deal'] }) {
 function UpiSection({ detail }: { detail: Detail }) {
   return (
     <Section
+      fold="never"
       title="UPI records"
       aside="Every record"
       footer="Paid directly by the brand to the creator by UPI. ValueSkins did not receive or hold this money."
@@ -129,7 +130,11 @@ function UpiSection({ detail }: { detail: Detail }) {
 function ContentSection({ detail }: { detail: Detail }) {
   const links = detail.contentUploads;
   return (
-    <Section title="Content links" aside={links.length ? `${links.length} shared` : undefined}>
+    <Section
+      title="Content links"
+      fold="never"
+      aside={links.length ? `${links.length} shared` : undefined}
+    >
       {links.length ? (
         links.map((l, i) => (
           <div key={`${l.link}-${i}`} className="rec">
@@ -139,7 +144,7 @@ function ContentSection({ detail }: { detail: Detail }) {
                 href={l.link}
                 target="_blank"
                 rel="noreferrer"
-                className="t-mono t-small block truncate"
+                className="owner-content-link t-mono t-small block truncate"
               >
                 {l.link}
               </a>
@@ -158,6 +163,7 @@ function ContentSection({ detail }: { detail: Detail }) {
 function DisputesSection({ disputes }: { disputes: DisputeView[] }) {
   return (
     <Section
+      fold="never"
       title="Disputes"
       aside={disputes.length ? `${disputes.length} on this deal` : undefined}
     >
@@ -198,7 +204,7 @@ const EMAIL_STATUS = {
 
 function EmailsSection({ emails }: { emails: AdminEmail[] }) {
   return (
-    <Section title="Emails" aside={emails.length ? 'Newest first' : undefined}>
+    <Section title="Emails" fold="never" aside={emails.length ? 'Newest first' : undefined}>
       {emails.length ? (
         emails.map((e) => {
           const [kind, text] = EMAIL_STATUS[e.status as keyof typeof EMAIL_STATUS] ?? [
@@ -248,12 +254,12 @@ function OwnerDealView({ detail }: { detail: Detail }) {
       </div>
       <div className="owner-deal">
         <DealFacts deal={deal} />
-        <FeeSection payments={detail.payments} />
+        <FeeSection payments={detail.payments} fold="never" />
         <UpiSection detail={detail} />
         <ContentSection detail={detail} />
         <DisputesSection disputes={detail.disputes} />
         <EmailsSection emails={detail.emails} />
-        <ActivitySection deal={deal} events={detail.events} />
+        <ActivitySection deal={deal} events={detail.events} fold="never" />
       </div>
     </>
   );
@@ -282,7 +288,7 @@ function OwnerDealBody({ id }: { id: string }) {
   }
   if (!query.data) {
     return (
-      <div className="owner-section" aria-busy="true" aria-label="Loading the deal">
+      <div className="owner-section" role="status" aria-busy="true" aria-label="Loading the deal">
         <Skeleton className="h-8 w-64 max-w-full" />
         <Skeleton className="h-40 w-full" />
       </div>

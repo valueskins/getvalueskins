@@ -1,6 +1,12 @@
 'use client';
 
-import type { OwnerBrandRow, OwnerCreatorRow, OwnerDateRange } from '@valueskins/shared';
+import {
+  OWNER_ACCOUNT_TYPE_LABEL,
+  OWNER_GENDER_LABEL,
+  type OwnerBrandRow,
+  type OwnerCreatorRow,
+  type OwnerDateRange,
+} from '@valueskins/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Pager, useCursorPages } from '@/components/admin/Pager';
@@ -10,6 +16,7 @@ import { Money } from '@/components/ui/Money';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { at } from '@/lib/dealView';
 import { formatCount, formatDate } from '@/lib/format';
+import { OwnerDownloadButton } from './OwnerDownloadButton';
 import { useOwnerSessionExpiry } from './OwnerFrame';
 import {
   useOwnerBrands,
@@ -22,18 +29,6 @@ import { ownerFilterHref } from './ownerRange';
 const SEARCH_MAX = 40;
 const CITY_MAX = 100;
 const DEBOUNCE_MS = 300;
-
-const GENDER_LABEL: Record<string, string> = {
-  MALE: 'Male',
-  FEMALE: 'Female',
-  OTHER: 'Other',
-  PREFER_NOT_TO_SAY: 'Prefer not to say',
-};
-
-const ACCOUNT_TYPE_LABEL: Record<string, string> = {
-  MEDIA_CREATOR: 'Creator',
-  BUSINESS: 'Business',
-};
 
 /** What a search sends: no surrounding spaces, no leading @, at most 40 characters. */
 function cleanSearch(value: string): string {
@@ -51,6 +46,21 @@ function useDebouncedChange(text: string, current: string, apply: (value: string
     const timer = setTimeout(() => apply(text), DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [text]);
+}
+
+/**
+ * Puts the URL's value back in the box when the URL changes by some other way (a leaderboard link,
+ * the back button). A box whose cleaned text already matches is left alone, so typing is not cut.
+ */
+function useSyncedBox(
+  box: string,
+  urlValue: string,
+  clean: (value: string) => string,
+  set: (value: string) => void,
+) {
+  useEffect(() => {
+    if (clean(box) !== urlValue) set(urlValue);
+  }, [urlValue]);
 }
 
 function none(text: string) {
@@ -106,12 +116,14 @@ function CreatorRow({ row }: { row: OwnerCreatorRow }) {
       <td data-label="Age" className="num">
         {row.age ?? none('Not given')}
       </td>
-      <td data-label="Gender">{row.gender ? GENDER_LABEL[row.gender] : none('Not given')}</td>
+      <td data-label="Gender">{row.gender ? OWNER_GENDER_LABEL[row.gender] : none('Not given')}</td>
       <td data-label="Followers" className="num">
         {row.followers === null ? none('Not known') : formatCount(row.followers)}
       </td>
       <td data-label="Account type">
-        {row.accountType ? (ACCOUNT_TYPE_LABEL[row.accountType] ?? row.accountType) : none('None')}
+        {row.accountType
+          ? (OWNER_ACCOUNT_TYPE_LABEL[row.accountType] ?? row.accountType)
+          : none('None')}
       </td>
       <td data-label="Joined">{formatDate(row.joinedAt)}</td>
       <td data-label="Onboarding">{row.onboarded ? 'Finished' : none('Not finished')}</td>
@@ -250,7 +262,12 @@ function ListFrame<T>({
   }
   if (!data) {
     return (
-      <div className="owner-panel" aria-busy="true" aria-label={`Loading the ${noun[1]}`}>
+      <div
+        className="owner-panel"
+        role="status"
+        aria-busy="true"
+        aria-label={`Loading the ${noun[1]}`}
+      >
         <Skeleton className="h-5 w-2/3" />
         <Skeleton className="mt-3 h-5 w-1/2" />
         <Skeleton className="mt-3 h-5 w-3/4" />
@@ -342,6 +359,8 @@ export function OwnerCreatorsList({ range }: { range: OwnerDateRange | null }) {
   };
   const [search, setSearch] = useState(filter.q);
   const [city, setCity] = useState(filter.city);
+  useSyncedBox(search, filter.q, cleanSearch, setSearch);
+  useSyncedBox(city, filter.city, cleanCity, setCity);
   const go = (changes: Parameters<typeof ownerFilterHref>[1]) =>
     router.replace(ownerFilterHref(params, changes));
 
@@ -351,9 +370,17 @@ export function OwnerCreatorsList({ range }: { range: OwnerDateRange | null }) {
   const filterKey = [range?.from, range?.to, filter.q, filter.city, filter.onboarded].join('|');
   return (
     <div className="owner-people">
-      <h3 className="hm-h3" id="owner-creators-heading">
-        Every creator
-      </h3>
+      <div className="owner-heading-row">
+        <h3 className="hm-h3" id="owner-creators-heading">
+          Every creator
+        </h3>
+        <OwnerDownloadButton
+          section="creators"
+          label="every creator"
+          range={range}
+          filters={{ q: filter.q, city: filter.city, onboarded: filter.onboarded }}
+        />
+      </div>
       <form
         role="search"
         aria-label="Filter creators"
@@ -413,6 +440,7 @@ export function OwnerBrandsList({ range }: { range: OwnerDateRange | null }) {
   const params = useSearchParams();
   const filter: OwnerBrandFilter = { range, q: cleanSearch(params?.get('bq') ?? '') };
   const [search, setSearch] = useState(filter.q);
+  useSyncedBox(search, filter.q, cleanSearch, setSearch);
 
   useDebouncedChange(cleanSearch(search), filter.q, (value) =>
     router.replace(ownerFilterHref(params, { bq: value })),
@@ -421,9 +449,17 @@ export function OwnerBrandsList({ range }: { range: OwnerDateRange | null }) {
   const filterKey = [range?.from, range?.to, filter.q].join('|');
   return (
     <div className="owner-people">
-      <h3 className="hm-h3" id="owner-brands-heading">
-        Every brand
-      </h3>
+      <div className="owner-heading-row">
+        <h3 className="hm-h3" id="owner-brands-heading">
+          Every brand
+        </h3>
+        <OwnerDownloadButton
+          section="brands"
+          label="every brand"
+          range={range}
+          filters={{ q: filter.q }}
+        />
+      </div>
       <form
         role="search"
         aria-label="Filter brands"

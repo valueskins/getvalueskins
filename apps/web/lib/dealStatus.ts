@@ -1,19 +1,8 @@
-import type { DealNextStep, DealStatus } from '@valueskins/shared';
+import { DEAL_STATUS_LABEL, type DealNextStep, type DealStatus } from '@valueskins/shared';
 import type { BadgeKind } from '@/components/ui/Callout';
 
 /** Status labels and badges (DESIGN_HANDOFF section 4). Users never see the raw status. */
-export const STATUS_LABEL: Record<DealStatus, string> = {
-  DRAFT: 'Draft',
-  OPEN: 'Open',
-  CONFIRMED: 'Confirmed',
-  COMMISSION_PAID: 'Fee paid',
-  ADVANCE_PAID: 'Advance confirmed',
-  CONTENT_UPLOADED: 'Content shared',
-  REVISION_REQUESTED: 'Changes requested',
-  APPROVED: 'Approved',
-  COMPLETED: 'Completed',
-  CANCELLED: 'Cancelled',
-};
+export const STATUS_LABEL: Record<DealStatus, string> = DEAL_STATUS_LABEL;
 
 export const STATUS_BADGE: Record<DealStatus, BadgeKind> = {
   DRAFT: 'draft',

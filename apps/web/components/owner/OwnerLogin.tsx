@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   OWNER_LOGIN_CODE_SENT,
   ownerLoginCodeSchema,
@@ -34,6 +34,13 @@ export function OwnerLogin() {
   const [message, setMessage] = useState(OWNER_LOGIN_CODE_SENT);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const codeField = useRef<HTMLInputElement>(null);
+
+  // The code form replaces the address form: put the cursor in its field.
+  useEffect(() => {
+    if (sentTo) codeField.current?.focus();
+  }, [sentTo]);
 
   const loggedIn = session.data === true;
   useEffect(() => {
@@ -98,6 +105,7 @@ export function OwnerLogin() {
         {session.isPending || loggedIn ? (
           <div
             className="card flex flex-col gap-4 p-5 md:p-6"
+            role="status"
             aria-busy="true"
             aria-label="Loading"
           >
@@ -107,7 +115,7 @@ export function OwnerLogin() {
           </div>
         ) : sentTo === null ? (
           <form className="card flex flex-col gap-5 p-5 md:p-6" onSubmit={sendCode} noValidate>
-            <Field id="owner-email" label="Email" error={error}>
+            <Field id="owner-email" label="Email" error={error} announce>
               <Input
                 id="owner-email"
                 type="email"
@@ -129,8 +137,9 @@ export function OwnerLogin() {
             <Callout tone="info" role="status">
               <p>{message} It works for 10 minutes.</p>
             </Callout>
-            <Field id="owner-code" label="Code" error={error}>
+            <Field id="owner-code" label="Code" error={error} announce>
               <Input
+                ref={codeField}
                 id="owner-code"
                 mono
                 inputMode="numeric"

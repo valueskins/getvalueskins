@@ -75,7 +75,7 @@ export function OwnerRangePicker({ choice }: { choice: OwnerRangeChoice }) {
               onChange={(e) => setFrom(e.target.value)}
             />
           </Field>
-          <Field id="owner-to" label="To" error={error}>
+          <Field id="owner-to" label="To" error={error} announce>
             <Input
               id="owner-to"
               type="date"

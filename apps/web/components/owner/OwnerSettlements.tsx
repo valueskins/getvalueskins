@@ -76,7 +76,12 @@ export function OwnerSettlements() {
           onRetry={() => void query.refetch()}
         />
       ) : !query.data ? (
-        <div className="owner-panel" aria-busy="true" aria-label="Loading the settlements">
+        <div
+          className="owner-panel"
+          role="status"
+          aria-busy="true"
+          aria-label="Loading the settlements"
+        >
           <Skeleton className="h-5 w-2/3" />
           <Skeleton className="mt-3 h-5 w-1/2" />
         </div>

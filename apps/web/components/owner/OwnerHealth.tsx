@@ -251,7 +251,12 @@ export function OwnerHealth({ range }: { range: OwnerDateRange | null }) {
           onRetry={() => void query.refetch()}
         />
       ) : !data ? (
-        <div className="owner-cards" aria-busy="true" aria-label="Loading platform health">
+        <div
+          className="owner-cards"
+          role="status"
+          aria-busy="true"
+          aria-label="Loading platform health"
+        >
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="owner-card">
               <Skeleton className="h-4 w-2/3" />

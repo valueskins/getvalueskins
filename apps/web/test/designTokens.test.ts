@@ -200,6 +200,7 @@ describe('every custom property a stylesheet reads is defined', () => {
     'home.css',
     'public.css',
     'globals.css',
+    'owner/owner.css',
   ].filter((f) => f.endsWith('.css'));
   const text = files.map((f) => read(`../app/${f}`).replace(/\/\*[\s\S]*?\*\//g, ''));
   const defined = new Set(

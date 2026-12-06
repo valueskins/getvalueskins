@@ -205,6 +205,7 @@ function toRow(
 export async function listOwnerDeals(
   query: OwnerDealListQuery,
   razorpay: OwnerRazorpay,
+  pageSize: number = OWNER_DEALS_PAGE,
 ): Promise<OwnerDealListResponse> {
   const filters: SQL[] = [];
   const range = query.from && query.to ? { from: query.from, to: query.to } : null;
@@ -234,7 +235,7 @@ export async function listOwnerDeals(
     selectRows()
       .where(pageWhere)
       .orderBy(desc(deals.id))
-      .limit(OWNER_DEALS_PAGE + 1),
+      .limit(pageSize + 1),
     db
       .select({ n: count() })
       .from(deals)
@@ -243,7 +244,7 @@ export async function listOwnerDeals(
       .where(where),
   ]);
 
-  const page = rows.slice(0, OWNER_DEALS_PAGE);
+  const page = rows.slice(0, pageSize);
   const [invoiceMap, fees] = await Promise.all([
     invoicesOf(page.map((r) => r.deal.id)),
     razorpayFeesOf(page, razorpay),
@@ -251,7 +252,7 @@ export async function listOwnerDeals(
   const last = page[page.length - 1];
   return {
     items: page.map((r) => toRow(r, invoiceMap.get(r.deal.id) ?? [], fees.get(r.deal.id))),
-    nextCursor: rows.length > OWNER_DEALS_PAGE && last ? encodeCursor({ i: last.deal.id }) : null,
+    nextCursor: rows.length > pageSize && last ? encodeCursor({ i: last.deal.id }) : null,
     total: totalRow?.n ?? 0,
   };
 }

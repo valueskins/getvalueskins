@@ -23,6 +23,13 @@ const searchText = z
   .transform((v) => v.replace(/^@/, '').trim())
   .pipe(z.string().min(1).max(OWNER_USERS_SEARCH_MAX));
 
+/** The filters of the creators list, shared by the list and its CSV file (SPEC 12a). */
+export const ownerCreatorFilterShape = {
+  q: searchText.optional(),
+  city: z.string().trim().min(1).max(OWNER_CITY_MAX).optional(),
+  onboarded: z.enum(['true', 'false']).optional(),
+};
+
 /**
  * GET /api/owner/creators (SPEC 12a). `q` is part of the username or name, `city` matches ignoring
  * case and surrounding spaces, `onboarded` is the literal `true` or `false`. Paging is a cursor,
@@ -32,9 +39,7 @@ export const ownerCreatorListQuerySchema = withOwnerDateRange(
   z
     .object({
       ...ownerDateRangeShape,
-      q: searchText.optional(),
-      city: z.string().trim().min(1).max(OWNER_CITY_MAX).optional(),
-      onboarded: z.enum(['true', 'false']).optional(),
+      ...ownerCreatorFilterShape,
       cursor: z.string().min(1).max(500).optional(),
     })
     .strict(),
@@ -42,12 +47,17 @@ export const ownerCreatorListQuerySchema = withOwnerDateRange(
 
 export type OwnerCreatorListQuery = z.infer<typeof ownerCreatorListQuerySchema>;
 
+/** The filter of the brands list, shared by the list and its CSV file (SPEC 12a). */
+export const ownerBrandFilterShape = {
+  q: searchText.optional(),
+};
+
 /** GET /api/owner/brands (SPEC 12a). `q` is part of the username, name or billing name. */
 export const ownerBrandListQuerySchema = withOwnerDateRange(
   z
     .object({
       ...ownerDateRangeShape,
-      q: searchText.optional(),
+      ...ownerBrandFilterShape,
       cursor: z.string().min(1).max(500).optional(),
     })
     .strict(),

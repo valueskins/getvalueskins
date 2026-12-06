@@ -335,10 +335,12 @@ export function ActivitySection({
   deal,
   events,
   failed,
+  fold,
 }: {
   deal: ActivityDeal;
   events: DealEvent[] | undefined;
   failed?: Failed;
+  fold?: 'phone' | 'never';
 }) {
   // Status changes, and the three fee events (kept after the deal changed, a second payment, a
   // payment that did not match). UPI records are under Payments.
@@ -346,6 +348,7 @@ export function ActivitySection({
   return (
     <Section
       title="Activity"
+      fold={fold}
       aside="Oldest first"
       footer="Payments recorded by UPI are listed under Payments."
     >

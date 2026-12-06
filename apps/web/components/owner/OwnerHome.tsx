@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { LoadError } from '@/components/ui/LoadError';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { OwnerDealsSection } from './OwnerDealsSection';
+import { OwnerDownloadButton } from './OwnerDownloadButton';
 import { OwnerFrame, useOwnerSessionExpiry } from './OwnerFrame';
 import { OwnerFunnel } from './OwnerFunnel';
 import { OwnerHealth } from './OwnerHealth';
@@ -68,7 +69,12 @@ function OwnerMoneySection({ choice }: { choice: OwnerRangeChoice }) {
           onRetry={() => void summary.refetch()}
         />
       ) : !data ? (
-        <div className="owner-cards" aria-busy="true" aria-label="Loading the money numbers">
+        <div
+          className="owner-cards"
+          role="status"
+          aria-busy="true"
+          aria-label="Loading the money numbers"
+        >
           {Array.from({ length: 8 }, (_, i) => (
             <div key={i} className="owner-card">
               <Skeleton className="h-4 w-2/3" />
@@ -83,6 +89,7 @@ function OwnerMoneySection({ choice }: { choice: OwnerRangeChoice }) {
           <OwnerCards cards={data.cards} />
           <div className="owner-section-head">
             <h3 className="hm-h3">Month by month</h3>
+            <OwnerDownloadButton section="months" label="month by month" range={choice.range} />
           </div>
           <OwnerRevenueChart months={data.months} />
           <OwnerMonthTable months={data.months} />

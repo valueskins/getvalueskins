@@ -546,6 +546,34 @@ describe('/owner/deals/<id>', () => {
     expect(document.querySelector('a[href^="/admin"]')).toBeNull();
   });
 
+  it('keeps every section open on a phone, with its heading', async () => {
+    const phone = (query: string) => ({
+      matches: query.includes('max-width: 767px'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    vi.stubGlobal('matchMedia', phone);
+    mockApi({
+      'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
+      [`GET /owner/deals/${DEAL_ID}`]: detail(),
+    });
+    renderWithProviders(<OwnerDealPage id={DEAL_ID} />);
+    await screen.findByRole('heading', { name: 'Test kurta reel' });
+    for (const name of [
+      'Fee payment',
+      'UPI records',
+      'Content links',
+      'Disputes',
+      'Emails',
+      'Activity',
+    ]) {
+      expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+    }
+    expect(document.querySelector('.fold-btn')).toBeNull();
+  });
+
   it('says when the deal is hidden from the totals', async () => {
     mockApi({
       'GET /owner/me': { ok: true },

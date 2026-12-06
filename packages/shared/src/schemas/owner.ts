@@ -118,6 +118,18 @@ export const OWNER_DEALS_PAGE = 25;
 /** Usernames are at most 30 characters on Instagram, and short ids are 8. */
 const OWNER_DEAL_SEARCH_MAX = 30;
 
+/** The filters of the deal list, shared by the list and its CSV file (SPEC 12a). */
+export const ownerDealFilterShape = {
+  status: z.enum(DEAL_STATUSES).optional(),
+  q: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/^@/, '').trim())
+    .pipe(z.string().min(1).max(OWNER_DEAL_SEARCH_MAX))
+    .optional(),
+  showHidden: z.enum(['true', 'false']).optional(),
+};
+
 /**
  * GET /api/owner/deals (SPEC 12a): the range is on the deal's creation date. `q` is a short id
  * prefix or part of the brand's or creator's username; a leading `@` is ignored. `showHidden` is
@@ -127,15 +139,8 @@ export const ownerDealListQuerySchema = withOwnerDateRange(
   z
     .object({
       ...ownerDateRangeShape,
-      status: z.enum(DEAL_STATUSES).optional(),
-      q: z
-        .string()
-        .trim()
-        .transform((v) => v.replace(/^@/, '').trim())
-        .pipe(z.string().min(1).max(OWNER_DEAL_SEARCH_MAX))
-        .optional(),
+      ...ownerDealFilterShape,
       cursor: z.string().min(1).max(500).optional(),
-      showHidden: z.enum(['true', 'false']).optional(),
     })
     .strict(),
 );

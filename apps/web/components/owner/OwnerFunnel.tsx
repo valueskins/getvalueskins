@@ -201,7 +201,12 @@ export function OwnerFunnel({ range }: { range: OwnerDateRange | null }) {
           onRetry={() => void query.refetch()}
         />
       ) : !data ? (
-        <div className="owner-cards" aria-busy="true" aria-label="Loading the deal funnel">
+        <div
+          className="owner-cards"
+          role="status"
+          aria-busy="true"
+          aria-label="Loading the deal funnel"
+        >
           {Array.from({ length: 4 }, (_, i) => (
             <div key={i} className="owner-card">
               <Skeleton className="h-4 w-2/3" />
