@@ -159,7 +159,7 @@ describe('GET /api/owner/users/summary', () => {
       { label: 'Male', count: 1 },
       { label: 'Female', count: 1 },
       { label: 'Other', count: 1 },
-      { label: 'Prefers not to say', count: 1 },
+      { label: 'Prefer not to say', count: 1 },
       { label: 'Not given', count: 1 },
     ]);
     expect(c.byAge).toEqual([

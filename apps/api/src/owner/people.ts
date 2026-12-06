@@ -57,7 +57,7 @@ const GENDER_LABEL: Record<string, string> = {
   MALE: 'Male',
   FEMALE: 'Female',
   OTHER: 'Other',
-  PREFER_NOT_TO_SAY: 'Prefers not to say',
+  PREFER_NOT_TO_SAY: 'Prefer not to say',
 };
 
 const live = isNull(users.deletedAt);
