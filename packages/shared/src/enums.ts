@@ -41,6 +41,17 @@ export type EmailLogStatus = (typeof EMAIL_LOG_STATUSES)[number];
 export const EMAIL_PROVIDERS = ['resend', 'brevo', 'console'] as const;
 export type EmailProvider = (typeof EMAIL_PROVIDERS)[number];
 
+/**
+ * The three kinds of deal (docs/BARTER_PLAN.md section 1). Every existing deal is PAID. A barter deal is
+ * exactly one of the two barter kinds, never both.
+ */
+export const DEAL_KINDS = ['PAID', 'BARTER_LOCATION', 'BARTER_PRODUCTS'] as const;
+export type DealKind = (typeof DEAL_KINDS)[number];
+
+/** On a products deal, whether the creator keeps the products or returns them (docs/BARTER_PLAN.md section 2). */
+export const PRODUCT_DISPOSITIONS = ['KEEP', 'RETURN'] as const;
+export type ProductDisposition = (typeof PRODUCT_DISPOSITIONS)[number];
+
 export const DISPUTE_STATUSES = ['OPEN', 'RESOLVED'] as const;
 export type DisputeStatus = (typeof DISPUTE_STATUSES)[number];
 

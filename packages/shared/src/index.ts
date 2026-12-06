@@ -48,6 +48,10 @@ export {
   type EmailProvider,
   DISPUTE_STATUSES,
   type DisputeStatus,
+  DEAL_KINDS,
+  type DealKind,
+  PRODUCT_DISPOSITIONS,
+  type ProductDisposition,
   EMAIL_TEMPLATES,
   type EmailTemplate,
 } from './enums.js';
