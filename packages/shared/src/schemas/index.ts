@@ -1,6 +1,7 @@
 export * from './common.js';
 export * from './auth.js';
 export * from './deal.js';
+export * from './barter.js';
 export * from './application.js';
 export * from './content.js';
 export * from './feedback.js';

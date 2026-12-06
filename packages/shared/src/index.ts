@@ -14,6 +14,7 @@ export * from './onboarding.js';
 export * from './accountType.js';
 export * from './age.js';
 export * from './payoutUpi.js';
+export * from './shippingAddress.js';
 export * from './upiPay.js';
 export * from './realtime.js';
 export * from './scrub.js';
@@ -48,6 +49,10 @@ export {
   type EmailProvider,
   DISPUTE_STATUSES,
   type DisputeStatus,
+  DEAL_KINDS,
+  type DealKind,
+  PRODUCT_DISPOSITIONS,
+  type ProductDisposition,
   EMAIL_TEMPLATES,
   type EmailTemplate,
 } from './enums.js';

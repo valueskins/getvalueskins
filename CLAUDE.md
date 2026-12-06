@@ -16,6 +16,7 @@ Read the sections a task names before writing code.
 2. **`docs/SPEC.md`** is the product and technical spec, and must always describe what the code does.
 3. **`docs/DEPLOYMENT.md`** covers environments and manual setup. Update it whenever env vars, URLs, webhooks or manual steps change.
 4. `docs/V0_LAUNCH.md` is retired. Do not follow it. Where it still disagrees with the spec, the spec wins.
+5. docs/BARTER_PLAN.md is the plan for barter deals. It is built prompt by prompt; until a part is built, the spec and the code describe what runs. Each barter prompt updates docs/SPEC.md for what it builds.
 
 If a prompt, the plan, the spec and the code disagree, or something seems wrong, **stop and ask**. Never resolve a contradiction by guessing.
 
@@ -100,8 +101,10 @@ Details are in the spec. These are the invariants.
 ### 6.3 Money
 
 - **All money is integer paise:** `BIGINT` in Postgres, safe integers in TypeScript, never floats. Budgets are entered in whole rupees and converted on the server.
-- **All amounts come from `packages/shared/src/money.ts`** (`computeBreakdown`) and the deal's frozen breakdown. Never accept an amount from a client. Never compute money anywhere else.
-- Invariant, tested: fee total + advance + final = budget, all positive. The advance is 30% of the creator's share. The final is the rest.
+- **All amounts come from `packages/shared/src/money.ts`** (`computeBreakdown` for paid deals, `computeBarterBreakdown` for barter deals) and the deal's frozen breakdown. Never accept an amount from a client. Never compute money anywhere else.
+- Invariant, tested: fee total + advance + final = budget.
+  - **Paid deals:** all three amounts are positive. The advance is 30% of the creator's share. The final is the rest. The minimum budget applies.
+  - **Barter deals** (`docs/BARTER_PLAN.md`): the fee total is positive. The advance is always 0. The final equals the creator amount and is 0 or more (0 when the deal has no money). The minimum budget does not apply, because the fee is paid on top of the money and never comes out of the creator's share.
 - Format money only at the edge, for text and PDFs: `₹10,000.00`, `en-IN` grouping.
 
 ### 6.4 Payments

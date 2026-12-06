@@ -3,6 +3,8 @@ import {
   APPLICATION_STATUSES,
   CANCELLED_BY_ROLES,
   DEAL_EVENT_ACTOR_TYPES,
+  DEAL_KINDS,
+  PRODUCT_DISPOSITIONS,
   DEAL_STATUSES,
   DISPUTE_STATUSES,
   EMAIL_LOG_STATUSES,
@@ -41,5 +43,7 @@ describe('SPEC section 15 enums', () => {
     expect(DEAL_EVENT_ACTOR_TYPES).toEqual(['USER', 'SYSTEM', 'ADMIN']);
     expect(EMAIL_LOG_STATUSES).toEqual(['QUEUED', 'SENT', 'FAILED']);
     expect(DISPUTE_STATUSES).toEqual(['OPEN', 'RESOLVED']);
+    expect(DEAL_KINDS).toEqual(['PAID', 'BARTER_LOCATION', 'BARTER_PRODUCTS']);
+    expect(PRODUCT_DISPOSITIONS).toEqual(['KEEP', 'RETURN']);
   });
 });

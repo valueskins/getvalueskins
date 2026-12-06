@@ -1,3 +1,4 @@
+import type { DealKind, ProductDisposition } from './enums.js';
 import { formatInr } from './money.js';
 
 // Homepage (SPEC 18)
@@ -150,6 +151,129 @@ export const DEAL_DESCRIPTION_TEMPLATE = [
   'Approval: [1 round of revisions, brand replies within 2 days]',
   'Rights: [Brand may repost for 6 months from posting date]',
   'Deliverables: [1080x1350 JPG, captions in English and Hindi]',
+  'Restrictions: [No competitor brands, no explicit content]',
+  'Delivery: [Upload to Google Drive and share the link on ValueSkins]',
+  '',
+  'Additional notes:',
+].join('\n');
+
+// Guide for brands (docs/BARTER_PLAN.md sections 2 and 9): a required tick when a deal is published
+/** The label of the required tick box above Publish, in the post-a-deal form. */
+export const GUIDE_TICK_LABEL = 'I have read the Guide for brands';
+export const GUIDE_NOT_TICKED_MESSAGE = `Tick '${GUIDE_TICK_LABEL}' to publish`;
+
+/**
+ * Where the support email address goes in the guide. The text never holds an address: the web fills it
+ * with `supportEmail` from `GET /api/config` through its `SupportEmail` component, so the one-address
+ * rule in SPEC 19 stays as it is.
+ */
+export const SUPPORT_EMAIL_PLACEHOLDER = '{supportEmail}';
+
+export interface GuideSection {
+  /** `A` to `D`; the web shows "A. " before the heading. */
+  letter: string;
+  heading: string;
+  /** One paragraph each, in order. */
+  paragraphs: readonly string[];
+}
+
+/**
+ * The Guide for brands, exact text of docs/BARTER_PLAN.md section 9. It is shown inside the post-a-deal form,
+ * above the tick box. The four lettered parts are kept apart so the web can lay them out.
+ */
+export const GUIDE_FOR_BRANDS: { title: string; sections: readonly GuideSection[] } = {
+  title: 'Guide for brands',
+  sections: [
+    {
+      letter: 'A',
+      heading: 'The amount you post is final.',
+      paragraphs: [
+        'The amount you post is the final amount for the deal. It must include everything: media rights if you want them, shipping, travel, any equipment the creator needs at the location, and anything else the deal needs. Work out what everything will cost and budget for it. ValueSkins does not allow the amount to change after the deal is posted, and we do not handle any separate money.',
+        'Example: for a ₹10,000.00 deal where you expect the creator to need about ₹2,000.00 for travel, post ₹12,000.00 and write in the description that a travel allowance of ₹2,000.00 is included.',
+      ],
+    },
+    {
+      letter: 'B',
+      heading: 'Write everything in the description.',
+      paragraphs: [
+        "When you post a deal, write everything that matters for it in the description, truthfully. For example: the time and the location, and if products are sent to the creator's home, how they are sent and which courier partner you use. This keeps the terms clear for both sides.",
+      ],
+    },
+    {
+      letter: 'C',
+      heading: "The creator's address.",
+      paragraphs: [
+        'On a barter deal where products are shipped, the creator gives you their address and phone number after you pay the ValueSkins fee. Use them only to ship the products for this deal, and to book a pickup if the products must be returned. ValueSkins does not keep them: they are deleted when the deal ends.',
+      ],
+    },
+    {
+      letter: 'D',
+      heading: 'Shipping delays and disputes.',
+      paragraphs: [
+        `On a barter deal, expect that products can be delayed or lost in transit, and do not expect unreasonable submission deadlines. The creator's content deadline starts only when they mark the products received. A ValueSkins representative is the point of contact for disputes. Either party can raise a dispute from the deal page, or contact us at ${SUPPORT_EMAIL_PLACEHOLDER} or +91 88056 95324.`,
+      ],
+    },
+  ],
+};
+
+// Barter deals (docs/BARTER_PLAN.md sections 1, 2 and 4)
+export const NORMAL_DEAL_LABEL = 'Normal deal';
+export const BARTER_DEAL_LABEL = 'Barter deal';
+export const BARTER_LOCATION_LABEL = 'At a location';
+export const BARTER_PRODUCTS_LABEL = 'Products shipped';
+export const KEEP_PRODUCTS_LABEL = 'Keep the products';
+export const RETURN_PRODUCTS_LABEL = 'Return the products';
+
+/** What the post-a-deal form calls each kind of deal. A barter deal is "Barter deal", then one of the two types. */
+export const DEAL_KIND_LABELS: Record<DealKind, string> = {
+  PAID: NORMAL_DEAL_LABEL,
+  BARTER_LOCATION: BARTER_LOCATION_LABEL,
+  BARTER_PRODUCTS: BARTER_PRODUCTS_LABEL,
+};
+
+export const PRODUCT_DISPOSITION_LABELS: Record<ProductDisposition, string> = {
+  KEEP: KEEP_PRODUCTS_LABEL,
+  RETURN: RETURN_PRODUCTS_LABEL,
+};
+
+/** The creator's consent when they enter a shipping address (docs/BARTER_PLAN.md section 4). */
+export const SHIPPING_ADDRESS_CONSENT_TEXT =
+  'I agree my address and phone number are shown to the brand on this deal so it can ship the products. ValueSkins deletes them when the deal ends.';
+
+/**
+ * The description template for a barter deal at a location (SPEC 9): placeholder text and an
+ * "Insert template" button in the create form, in the style of `DEAL_DESCRIPTION_TEMPLATE`.
+ */
+export const BARTER_LOCATION_DESCRIPTION_TEMPLATE = [
+  'Content type: [2 Instagram stories + 1 reel at the place]',
+  'Place: [Name and full address of the place]',
+  'Date and time: [12 Oct, 4 pm to 6 pm]',
+  'What the brand provides: [Food and drinks, the equipment you need, parking]',
+  `Money: [${formatInr(1_000_00)} by UPI after approval / No money]`,
+  'Timeline: [Posting 14 to 16 Oct]',
+  'Approval: [1 round of revisions, brand replies within 2 days]',
+  'Rights: [Brand may repost for 6 months from posting date]',
+  'Restrictions: [No competitor brands, no explicit content]',
+  'Delivery: [Upload to Google Drive and share the link on ValueSkins]',
+  '',
+  'Additional notes:',
+].join('\n');
+
+/**
+ * The description template for a barter deal where products are shipped (SPEC 9), in the style of
+ * `DEAL_DESCRIPTION_TEMPLATE`.
+ */
+export const BARTER_PRODUCTS_DESCRIPTION_TEMPLATE = [
+  'Content type: [1 reel + 3 Instagram stories]',
+  'What is sent: [1 face wash, 1 moisturiser, 1 serum]',
+  'How it is packed: [One sealed box in the original packaging]',
+  'What to show: [Unbox the parcel, show the label and use each product once]',
+  'Courier partner: [Delhivery]',
+  'Keep or return: [The creator keeps the products / The creator returns the products after approval]',
+  `Money: [${formatInr(500_00)} by UPI after approval / No money]`,
+  'Timeline: [Post within 14 days of receiving the products]',
+  'Approval: [1 round of revisions, brand replies within 2 days]',
+  'Rights: [Brand may repost for 6 months from posting date]',
   'Restrictions: [No competitor brands, no explicit content]',
   'Delivery: [Upload to Google Drive and share the link on ValueSkins]',
   '',
