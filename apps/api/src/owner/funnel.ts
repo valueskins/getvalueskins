@@ -30,18 +30,15 @@ const STAGE_OF_STATUS: Partial<Record<DealStatus, OwnerFunnelStageKey>> = {
   COMPLETED: 'COMPLETED',
 };
 
-/** The statuses whose history rows the funnel reads, one per stage that has a status of its own. */
-const EVENT_STATUSES = [
-  'OPEN',
-  'CONFIRMED',
-  'COMMISSION_PAID',
-  'ADVANCE_PAID',
-  'CONTENT_UPLOADED',
-  'APPROVED',
-  'COMPLETED',
-] as const satisfies readonly DealStatus[];
-
-type EventStatus = (typeof EVENT_STATUSES)[number];
+/** The statuses whose history rows the funnel reads: one per stage that has a status of its own. */
+type EventStatus =
+  | 'OPEN'
+  | 'CONFIRMED'
+  | 'COMMISSION_PAID'
+  | 'ADVANCE_PAID'
+  | 'CONTENT_UPLOADED'
+  | 'APPROVED'
+  | 'COMPLETED';
 
 const CANCELLED_FROM_KEYS: ReadonlySet<string> = new Set(
   OWNER_CANCELLED_FROM.map((c) => c.key).filter((k) => k !== 'UNKNOWN'),
