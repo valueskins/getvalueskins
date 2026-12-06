@@ -1,6 +1,9 @@
 import {
+  ownerBrandListQuerySchema,
+  ownerCreatorListQuerySchema,
   ownerDealListQuerySchema,
   ownerSummaryQuerySchema,
+  ownerUsersSummaryQuerySchema,
   type OwnerOkResponse,
   type OwnerSettlementsResponse,
 } from '@valueskins/shared';
@@ -10,6 +13,7 @@ import { ownerDealVisibilityLimiter } from '../rateLimit/limiters.js';
 import { requireOwner } from './guard.js';
 import { getOwnerDeal, listOwnerDeals } from './deals.js';
 import { hideDeal, unhideDeal } from './hidden.js';
+import { listOwnerBrands, listOwnerCreators, ownerUsersSummary } from './people.js';
 import { UNAVAILABLE, type OwnerRazorpay } from './razorpayData.js';
 import { ownerSummary } from './summary.js';
 
@@ -28,6 +32,37 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
       const range = query.from && query.to ? { from: query.from, to: query.to } : null;
       res.set('Cache-Control', 'no-store');
       res.json(await ownerSummary(range, ctx.now(), razorpay));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/users/summary', guard, async (req, res, next) => {
+    try {
+      const query = ownerUsersSummaryQuerySchema.parse(req.query);
+      const range = query.from && query.to ? { from: query.from, to: query.to } : null;
+      res.set('Cache-Control', 'no-store');
+      res.json(await ownerUsersSummary(range, ctx.now()));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/creators', guard, async (req, res, next) => {
+    try {
+      const query = ownerCreatorListQuerySchema.parse(req.query);
+      res.set('Cache-Control', 'no-store');
+      res.json(await listOwnerCreators(query, ctx.now()));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/brands', guard, async (req, res, next) => {
+    try {
+      const query = ownerBrandListQuerySchema.parse(req.query);
+      res.set('Cache-Control', 'no-store');
+      res.json(await listOwnerBrands(query));
     } catch (error) {
       next(error);
     }
