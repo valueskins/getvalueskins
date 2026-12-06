@@ -310,7 +310,7 @@
   min-width: 80px;
   height: 8px;
   border-radius: 4px;
-  background: var(--hm-surface-2);
+  background: var(--hm-bg-2);
   overflow: hidden;
 }
 .owner-funnel-fill {
@@ -324,7 +324,7 @@
   gap: 24px;
 }
 .owner-leaderboard-link {
-  color: var(--hm-ink-1);
+  color: var(--hm-ink);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -342,4 +342,45 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
+}
+
+/* Phone rules (SPEC 12a, DESIGN 5.12). A row header is stacked like any other cell, and every link
+   in a table is at least as tall as a finger. */
+@media (max-width: 767px) {
+  .dt-stack th[scope='row'] {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    justify-items: start;
+    column-gap: 12px;
+    width: 100%;
+    padding: 4px 0;
+    border-bottom: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .dt-stack th[scope='row'] > * {
+    grid-column: 2;
+  }
+  .dt-stack th[scope='row']::before {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    content: attr(data-label);
+    color: var(--ink-muted);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 20px;
+    font-family: var(--font-sans);
+  }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .dt .idc,
+  .owner-leaderboard-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+  }
+  /* A long link still ends in an ellipsis, so it stays a block with padding. */
+  .owner-content-link {
+    padding-block: 12px;
+  }
 }
