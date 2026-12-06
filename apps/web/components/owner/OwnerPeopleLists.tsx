@@ -1,6 +1,12 @@
 'use client';
 
-import type { OwnerBrandRow, OwnerCreatorRow, OwnerDateRange } from '@valueskins/shared';
+import {
+  OWNER_ACCOUNT_TYPE_LABEL,
+  OWNER_GENDER_LABEL,
+  type OwnerBrandRow,
+  type OwnerCreatorRow,
+  type OwnerDateRange,
+} from '@valueskins/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Pager, useCursorPages } from '@/components/admin/Pager';
@@ -22,18 +28,6 @@ import { ownerFilterHref } from './ownerRange';
 const SEARCH_MAX = 40;
 const CITY_MAX = 100;
 const DEBOUNCE_MS = 300;
-
-const GENDER_LABEL: Record<string, string> = {
-  MALE: 'Male',
-  FEMALE: 'Female',
-  OTHER: 'Other',
-  PREFER_NOT_TO_SAY: 'Prefer not to say',
-};
-
-const ACCOUNT_TYPE_LABEL: Record<string, string> = {
-  MEDIA_CREATOR: 'Creator',
-  BUSINESS: 'Business',
-};
 
 /** What a search sends: no surrounding spaces, no leading @, at most 40 characters. */
 function cleanSearch(value: string): string {
@@ -106,12 +100,14 @@ function CreatorRow({ row }: { row: OwnerCreatorRow }) {
       <td data-label="Age" className="num">
         {row.age ?? none('Not given')}
       </td>
-      <td data-label="Gender">{row.gender ? GENDER_LABEL[row.gender] : none('Not given')}</td>
+      <td data-label="Gender">{row.gender ? OWNER_GENDER_LABEL[row.gender] : none('Not given')}</td>
       <td data-label="Followers" className="num">
         {row.followers === null ? none('Not known') : formatCount(row.followers)}
       </td>
       <td data-label="Account type">
-        {row.accountType ? (ACCOUNT_TYPE_LABEL[row.accountType] ?? row.accountType) : none('None')}
+        {row.accountType
+          ? (OWNER_ACCOUNT_TYPE_LABEL[row.accountType] ?? row.accountType)
+          : none('None')}
       </td>
       <td data-label="Joined">{formatDate(row.joinedAt)}</td>
       <td data-label="Onboarding">{row.onboarded ? 'Finished' : none('Not finished')}</td>

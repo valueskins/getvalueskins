@@ -1,5 +1,11 @@
 import {
   ownerBrandListQuerySchema,
+  ownerCsvFilename,
+  ownerExportBrandsQuerySchema,
+  ownerExportCreatorsQuerySchema,
+  ownerExportDealsQuerySchema,
+  ownerExportMonthsQuerySchema,
+  type OwnerCsvSection,
   ownerFunnelQuerySchema,
   ownerLeaderboardsQuerySchema,
   ownerHealthQuerySchema,
@@ -11,11 +17,12 @@ import {
   type OwnerOkResponse,
   type OwnerSettlementsResponse,
 } from '@valueskins/shared';
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import type { ApiContext } from '../context.js';
-import { ownerDealVisibilityLimiter } from '../rateLimit/limiters.js';
+import { ownerDealVisibilityLimiter, ownerExportLimiter } from '../rateLimit/limiters.js';
 import { requireOwner } from './guard.js';
 import { getOwnerDeal, listOwnerDeals } from './deals.js';
+import { brandsCsv, creatorsCsv, dealsCsv, monthsCsv } from './export.js';
 import { ownerFunnel } from './funnel.js';
 import { ownerHealth } from './health.js';
 import { hideDeal, unhideDeal } from './hidden.js';
@@ -24,6 +31,25 @@ import { ownerMoneyInProgress } from './progress.js';
 import { listOwnerBrands, listOwnerCreators, ownerUsersSummary } from './people.js';
 import { UNAVAILABLE, type OwnerRazorpay } from './razorpayData.js';
 import { ownerSummary } from './summary.js';
+
+/** Sends a CSV file: an attachment named by the shared helper, never cached (SPEC 12a). */
+function sendCsv(
+  res: Response,
+  section: OwnerCsvSection,
+  query: { from?: string; to?: string },
+  body: string,
+): void {
+  const range = query.from && query.to ? { from: query.from, to: query.to } : null;
+  res.set({
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="${ownerCsvFilename(section, range)}"`,
+    'Cache-Control': 'no-store',
+  });
+  res.send(body);
+}
+
+const rangeOf = (query: { from?: string; to?: string }) =>
+  query.from && query.to ? { from: query.from, to: query.to } : null;
 
 /**
  * The owner page's numbers, its deal table and deal pages, and hiding deals (SPEC 12a). Every route
@@ -146,6 +172,42 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
     try {
       res.set('Cache-Control', 'no-store');
       res.json(await getOwnerDeal(req.params.id, razorpay));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/export/deals', guard, ownerExportLimiter, async (req, res, next) => {
+    try {
+      const query = ownerExportDealsQuerySchema.parse(req.query);
+      sendCsv(res, 'deals', query, await dealsCsv(query, razorpay));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/export/months', guard, ownerExportLimiter, async (req, res, next) => {
+    try {
+      const query = ownerExportMonthsQuerySchema.parse(req.query);
+      sendCsv(res, 'months', query, await monthsCsv(rangeOf(query), ctx.now(), razorpay));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/export/creators', guard, ownerExportLimiter, async (req, res, next) => {
+    try {
+      const query = ownerExportCreatorsQuerySchema.parse(req.query);
+      sendCsv(res, 'creators', query, await creatorsCsv(query, ctx.now()));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/export/brands', guard, ownerExportLimiter, async (req, res, next) => {
+    try {
+      const query = ownerExportBrandsQuerySchema.parse(req.query);
+      sendCsv(res, 'brands', query, await brandsCsv(query));
     } catch (error) {
       next(error);
     }

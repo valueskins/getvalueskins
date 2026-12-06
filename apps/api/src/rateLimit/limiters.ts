@@ -55,6 +55,17 @@ export const ownerDealVisibilityLimiter = createRateLimiter({
   keyFn: (req: Request) => (req.owner ? `owner:${req.owner.sessionId}` : `ip:${req.ip}`),
 });
 
+/**
+ * SPEC 13 and 12a: CSV downloads from the owner page, 30 an hour per owner session (all four
+ * together). It runs after `requireOwner`, so `req.owner` is set.
+ */
+export const ownerExportLimiter = createRateLimiter({
+  points: 30,
+  duration: 60 * 60,
+  keyPrefix: 'owner-export',
+  keyFn: (req: Request) => (req.owner ? `owner:${req.owner.sessionId}` : `ip:${req.ip}`),
+});
+
 /** SPEC 13: email verification resend, 5 per hour per user. */
 export const emailVerificationLimiter = createRateLimiter({
   points: 5,

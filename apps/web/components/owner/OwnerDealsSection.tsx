@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
   DEAL_STATUSES,
+  OWNER_INVOICE_LABEL,
   type DealStatus,
   type OwnerDateRange,
   type OwnerDealRow,
@@ -30,12 +31,6 @@ import { ownerFilterHref } from './ownerRange';
 
 const SEARCH_MAX = 30;
 const DEBOUNCE_MS = 300;
-
-const INVOICE_LABEL: Record<OwnerDealRow['invoices'][number]['kind'], string> = {
-  COMMISSION_TAX_INVOICE: 'Tax invoice',
-  ADVANCE_PAYMENT_RECORD: 'Advance record',
-  FINAL_PAYMENT_RECORD: 'Final record',
-};
 
 function isStatus(value: string | null | undefined): value is DealStatus {
   return Boolean(value) && (DEAL_STATUSES as readonly string[]).includes(value!);
@@ -186,7 +181,7 @@ function Row({ deal }: { deal: OwnerDealRow }) {
           <div className="owner-cell-lines">
             {deal.invoices.map((i) => (
               <span key={i.number}>
-                <span className="c-ink-2">{INVOICE_LABEL[i.kind]}</span>{' '}
+                <span className="c-ink-2">{OWNER_INVOICE_LABEL[i.kind] ?? i.kind}</span>{' '}
                 <span className="t-mono">{i.number}</span>
               </span>
             ))}

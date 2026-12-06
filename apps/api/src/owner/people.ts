@@ -290,6 +290,7 @@ function listWhere(role: UserRole, query: { from?: string; to?: string }, extra:
 export async function listOwnerCreators(
   query: OwnerCreatorListQuery,
   now: Date,
+  pageSize: number = OWNER_USERS_PAGE,
 ): Promise<OwnerCreatorListResponse> {
   const filters: SQL[] = [];
   if (query.q) {
@@ -329,11 +330,11 @@ export async function listOwnerCreators(
       .from(users)
       .where(pageWhere)
       .orderBy(desc(users.id))
-      .limit(OWNER_USERS_PAGE + 1),
+      .limit(pageSize + 1),
     db.select({ n: count() }).from(users).where(where),
   ]);
 
-  const page = rows.slice(0, OWNER_USERS_PAGE);
+  const page = rows.slice(0, pageSize);
   const ids = page.map((r) => r.id);
   const figures = await creatorFigures(ids);
   const last = page[page.length - 1];
@@ -364,7 +365,7 @@ export async function listOwnerCreators(
   });
   return {
     items,
-    nextCursor: rows.length > OWNER_USERS_PAGE && last ? encodeCursor({ i: last.id }) : null,
+    nextCursor: rows.length > pageSize && last ? encodeCursor({ i: last.id }) : null,
     total: totalRow?.n ?? 0,
   };
 }
@@ -444,7 +445,10 @@ async function creatorFigures(ids: string[]) {
   return figures;
 }
 
-export async function listOwnerBrands(query: OwnerBrandListQuery): Promise<OwnerBrandListResponse> {
+export async function listOwnerBrands(
+  query: OwnerBrandListQuery,
+  pageSize: number = OWNER_USERS_PAGE,
+): Promise<OwnerBrandListResponse> {
   const filters: SQL[] = [];
   if (query.q) {
     const contains = `%${escapeLike(query.q)}%`;
@@ -481,7 +485,7 @@ export async function listOwnerBrands(query: OwnerBrandListQuery): Promise<Owner
       .leftJoin(brandBilling, eq(brandBilling.userId, users.id))
       .where(pageWhere)
       .orderBy(desc(users.id))
-      .limit(OWNER_USERS_PAGE + 1),
+      .limit(pageSize + 1),
     db
       .select({ n: count() })
       .from(users)
@@ -489,7 +493,7 @@ export async function listOwnerBrands(query: OwnerBrandListQuery): Promise<Owner
       .where(where),
   ]);
 
-  const page = rows.slice(0, OWNER_USERS_PAGE);
+  const page = rows.slice(0, pageSize);
   const figures = await brandFigures(page.map((r) => r.id));
   const last = page[page.length - 1];
 
@@ -518,7 +522,7 @@ export async function listOwnerBrands(query: OwnerBrandListQuery): Promise<Owner
   });
   return {
     items,
-    nextCursor: rows.length > OWNER_USERS_PAGE && last ? encodeCursor({ i: last.id }) : null,
+    nextCursor: rows.length > pageSize && last ? encodeCursor({ i: last.id }) : null,
     total: totalRow?.n ?? 0,
   };
 }
