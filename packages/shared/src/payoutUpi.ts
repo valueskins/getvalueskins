@@ -8,6 +8,9 @@ export const UPI_VPA_REGEX = new RegExp(UPI_VPA_PATTERN_SOURCE);
 export const UPI_NAME_MIN = 2;
 export const UPI_NAME_MAX = 80;
 
+/** Letters in any script, then letters, spaces and . ' - (a name as a UPI app shows it). */
+export const UPI_NAME_REGEX = /^\p{L}[\p{L}\p{M} .'’-]*$/u;
+
 const BANK_ACCOUNT_SHAPE = /^\d{9,18}$/;
 const PAN_SHAPE = /^[A-Za-z]{5}\d{4}[A-Za-z]$/;
 const IFSC_SHAPE = /^[A-Za-z]{4}0[A-Za-z0-9]{6}$/;

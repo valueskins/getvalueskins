@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   UPI_NAME_MAX,
   UPI_NAME_MIN,
+  UPI_NAME_REGEX,
   UPI_VPA_REGEX,
   looksLikeBankAccount,
   looksLikeIfsc,
@@ -18,9 +19,6 @@ export const NAME_LOOKS_LIKE_BANK_DETAILS =
   'Enter the name on the account as your UPI app shows it, not a number or code.';
 export const INVALID_UPI_NAME =
   'Enter the name on the account using letters, spaces, dots, hyphens and apostrophes.';
-
-/** Letters in any script, then letters, spaces and . ' - (a name as a UPI app shows it). */
-const NAME_REGEX = /^\p{L}[\p{L}\p{M} .'’-]*$/u;
 
 /**
  * PUT /api/me/payout-upi (REPLACEMENT_PLAN 2.1). The messages name the problem and never echo
@@ -52,7 +50,7 @@ export const mePayoutUpiSchema = z
         } else if (
           value.length < UPI_NAME_MIN ||
           value.length > UPI_NAME_MAX ||
-          !NAME_REGEX.test(value)
+          !UPI_NAME_REGEX.test(value)
         ) {
           ctx.addIssue({ code: 'custom', message: INVALID_UPI_NAME });
         }

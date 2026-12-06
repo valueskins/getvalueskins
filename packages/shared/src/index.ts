@@ -14,6 +14,7 @@ export * from './onboarding.js';
 export * from './accountType.js';
 export * from './age.js';
 export * from './payoutUpi.js';
+export * from './shippingAddress.js';
 export * from './upiPay.js';
 export * from './realtime.js';
 export * from './scrub.js';
