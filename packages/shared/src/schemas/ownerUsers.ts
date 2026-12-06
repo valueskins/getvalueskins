@@ -1,0 +1,169 @@
+import { z } from 'zod';
+import { USER_GENDERS } from '../enums.js';
+import { ownerDateRangeShape, withOwnerDateRange } from './owner.js';
+
+/** The owner creators and brands lists show 25 a page (SPEC 12a). */
+export const OWNER_USERS_PAGE = 25;
+
+/** Usernames are at most 30 characters; names and billing names can be a little longer. */
+const OWNER_USERS_SEARCH_MAX = 40;
+const OWNER_CITY_MAX = 100;
+
+/** GET /api/owner/users/summary?from=&to= (SPEC 12a): the range is on the sign-up date. */
+export const ownerUsersSummaryQuerySchema = withOwnerDateRange(
+  z.object(ownerDateRangeShape).strict(),
+);
+
+export type OwnerUsersSummaryQuery = z.infer<typeof ownerUsersSummaryQuerySchema>;
+
+/** A search text: trimmed, a leading `@` dropped, 1 to 40 characters. */
+const searchText = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/^@/, '').trim())
+  .pipe(z.string().min(1).max(OWNER_USERS_SEARCH_MAX));
+
+/**
+ * GET /api/owner/creators (SPEC 12a). `q` is part of the username or name, `city` matches ignoring
+ * case and surrounding spaces, `onboarded` is the literal `true` or `false`. Paging is a cursor,
+ * as in every list.
+ */
+export const ownerCreatorListQuerySchema = withOwnerDateRange(
+  z
+    .object({
+      ...ownerDateRangeShape,
+      q: searchText.optional(),
+      city: z.string().trim().min(1).max(OWNER_CITY_MAX).optional(),
+      onboarded: z.enum(['true', 'false']).optional(),
+      cursor: z.string().min(1).max(500).optional(),
+    })
+    .strict(),
+);
+
+export type OwnerCreatorListQuery = z.infer<typeof ownerCreatorListQuerySchema>;
+
+/** GET /api/owner/brands (SPEC 12a). `q` is part of the username, name or billing name. */
+export const ownerBrandListQuerySchema = withOwnerDateRange(
+  z
+    .object({
+      ...ownerDateRangeShape,
+      q: searchText.optional(),
+      cursor: z.string().min(1).max(500).optional(),
+    })
+    .strict(),
+);
+
+export type OwnerBrandListQuery = z.infer<typeof ownerBrandListQuerySchema>;
+
+const count = z.number().int().nonnegative();
+const paise = z.number().int().nonnegative();
+
+/** One line of a breakdown: a label and how many accounts it holds. */
+export const ownerBreakdownItemSchema = z.object({ label: z.string(), count });
+
+export type OwnerBreakdownItem = z.infer<typeof ownerBreakdownItemSchema>;
+
+const peopleTotals = {
+  total: count,
+  onboarded: count,
+  emailVerified: count,
+  active7Days: count,
+  active30Days: count,
+  /** Deleted accounts signed up in the range: a count only, never rows. */
+  deleted: count,
+};
+
+export const ownerUsersSummaryResponseSchema = z.object({
+  range: z.object({ from: z.string().nullable(), to: z.string().nullable() }),
+  creators: z.object({
+    ...peopleTotals,
+    upiSaved: count,
+    byCity: z.array(ownerBreakdownItemSchema),
+    byGender: z.array(ownerBreakdownItemSchema),
+    byAge: z.array(ownerBreakdownItemSchema),
+    byFollowers: z.array(ownerBreakdownItemSchema),
+  }),
+  brands: z.object({
+    ...peopleTotals,
+    billingAdded: count,
+    gstinAdded: count,
+    byBillingState: z.array(ownerBreakdownItemSchema),
+  }),
+  /** Sign-ups per India Standard Time month, deleted accounts not counted. */
+  months: z.array(
+    z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), creators: count, brands: count }),
+  ),
+});
+
+export type OwnerUsersSummaryResponse = z.infer<typeof ownerUsersSummaryResponseSchema>;
+
+/**
+ * One creator of the owner list (SPEC 12a). The UPI ID is never here, only whether one is saved.
+ */
+export const ownerCreatorRowSchema = z.object({
+  id: z.string(),
+  username: z.string(),
+  name: z.string(),
+  email: z.string().nullable(),
+  emailVerified: z.boolean(),
+  city: z.string().nullable(),
+  /** The age today, worked out from the age given and when it was given. */
+  age: z.number().int().nullable(),
+  gender: z.enum(USER_GENDERS).nullable(),
+  followers: z.number().int().nonnegative().nullable(),
+  accountType: z.string().nullable(),
+  joinedAt: z.string(),
+  onboarded: z.boolean(),
+  lastActiveAt: z.string().nullable(),
+  upiSaved: z.boolean(),
+  applicationsSent: count,
+  dealsConfirmed: count,
+  dealsCompleted: count,
+  totalEarnedPaise: paise,
+  amountOwedPaise: paise,
+});
+
+export type OwnerCreatorRow = z.infer<typeof ownerCreatorRowSchema>;
+
+export const ownerCreatorListResponseSchema = z.object({
+  items: z.array(ownerCreatorRowSchema),
+  nextCursor: z.string().nullable(),
+  /** Every creator that matches the filters, on every page. */
+  total: count,
+});
+
+export type OwnerCreatorListResponse = z.infer<typeof ownerCreatorListResponseSchema>;
+
+/** One brand of the owner list (SPEC 12a). */
+export const ownerBrandRowSchema = z.object({
+  id: z.string(),
+  username: z.string(),
+  name: z.string(),
+  email: z.string().nullable(),
+  emailVerified: z.boolean(),
+  billingName: z.string().nullable(),
+  billingState: z.string().nullable(),
+  gstin: z.string().nullable(),
+  website: z.string().nullable(),
+  joinedAt: z.string(),
+  onboarded: z.boolean(),
+  lastActiveAt: z.string().nullable(),
+  dealsPosted: count,
+  dealsFeePaid: count,
+  dealsCompleted: count,
+  dealsCancelled: count,
+  /** The budgets of the deals whose fee was paid. The ValueSkins fee is inside the budget. */
+  totalSpendPaise: paise,
+  /** The ValueSkins fee with GST on those deals. */
+  feesPaidPaise: paise,
+});
+
+export type OwnerBrandRow = z.infer<typeof ownerBrandRowSchema>;
+
+export const ownerBrandListResponseSchema = z.object({
+  items: z.array(ownerBrandRowSchema),
+  nextCursor: z.string().nullable(),
+  total: count,
+});
+
+export type OwnerBrandListResponse = z.infer<typeof ownerBrandListResponseSchema>;

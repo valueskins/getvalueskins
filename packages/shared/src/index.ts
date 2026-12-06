@@ -52,3 +52,4 @@ export {
   type EmailTemplate,
 } from './enums.js';
 export * from './ownerRange.js';
+export * from './ownerBands.js';
