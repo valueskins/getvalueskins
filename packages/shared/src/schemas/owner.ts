@@ -41,7 +41,7 @@ const ownerDate = z
   .refine(isOwnerCalendarDate, { message: 'Enter a real date as YYYY-MM-DD' });
 
 /** Both dates, both included, or neither for all time; `from` may not be after `to`. */
-function withOwnerDateRange<T extends z.ZodType<{ from?: string; to?: string }>>(schema: T) {
+export function withOwnerDateRange<T extends z.ZodType<{ from?: string; to?: string }>>(schema: T) {
   return schema
     .refine((q) => (q.from === undefined) === (q.to === undefined), {
       message: 'Give both dates, or neither for all time',
@@ -53,7 +53,7 @@ function withOwnerDateRange<T extends z.ZodType<{ from?: string; to?: string }>>
     });
 }
 
-const ownerDateRangeShape = {
+export const ownerDateRangeShape = {
   from: ownerDate.optional(),
   to: ownerDate.optional(),
 };

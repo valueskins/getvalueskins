@@ -13,7 +13,7 @@ import { istMonthOf, monthsBetween, ownerRangeInstants } from './range.js';
 import { MAX_LIVE_FEES, UNAVAILABLE, type OwnerRazorpay } from './razorpayData.js';
 
 /** A Postgres sum or count, sent as text so no float is ever involved, as a safe integer. */
-function toSafeInteger(value: string | number | null): number {
+export function toSafeInteger(value: string | number | null): number {
   const n = Number(value ?? 0);
   if (!Number.isSafeInteger(n) || n < 0) {
     throw new Error('owner summary: a total is not a safe integer');

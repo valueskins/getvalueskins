@@ -8,6 +8,7 @@ import {
   paiseToDecimalString,
   roundHalfUp,
   averagePaise,
+  owedPaise,
   netAfterFeesPaise,
   rupeesToPaise,
   splitGst,
@@ -351,5 +352,23 @@ describe('netAfterFeesPaise', () => {
   it('refuses amounts that are not non-negative safe integers', () => {
     expect(() => netAfterFeesPaise(1.5, 0)).toThrow(MoneyError);
     expect(() => netAfterFeesPaise(100, -1)).toThrow(MoneyError);
+  });
+});
+
+describe('owedPaise', () => {
+  it('is the creator share minus the confirmed payments', () => {
+    expect(owedPaise(925_000, 277_500)).toBe(647_500);
+    expect(owedPaise(925_000, 0)).toBe(925_000);
+    expect(owedPaise(925_000, 925_000)).toBe(0);
+  });
+
+  it('never goes below zero when more was confirmed than the share', () => {
+    expect(owedPaise(925_000, 925_001)).toBe(0);
+  });
+
+  it('refuses amounts that are not non-negative safe integers', () => {
+    expect(() => owedPaise(1.5, 0)).toThrow(MoneyError);
+    expect(() => owedPaise(100, -1)).toThrow(MoneyError);
+    expect(() => owedPaise(Number.MAX_SAFE_INTEGER + 1, 0)).toThrow(MoneyError);
   });
 });

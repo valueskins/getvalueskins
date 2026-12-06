@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import OwnerPage from '@/app/owner/page';
 import { apiError, json, mockApi } from './helpers/api';
 import { nav, setSearch } from './helpers/nav';
+import { OWNER_PEOPLE_EMPTY } from './helpers/ownerPeople';
 import { renderWithProviders } from './helpers/render';
 
 /** 9 October 2026, 10:00 India Standard Time. */
@@ -81,6 +82,7 @@ describe('/owner money', () => {
     };
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': unavailable,
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
@@ -100,6 +102,7 @@ describe('/owner money', () => {
   it('shows all time by default, with every card, the cancelled note, the months and the chart text', async () => {
     const api = mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': SUMMARY,
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
@@ -162,6 +165,7 @@ describe('/owner money', () => {
     setSearch('range=last-month');
     const api = mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': SUMMARY,
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
@@ -181,6 +185,7 @@ describe('/owner money', () => {
     setSearch('range=custom&from=2026-01-01&to=2026-03-31');
     const api = mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': SUMMARY,
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
@@ -198,6 +203,7 @@ describe('/owner money', () => {
     setSearch('range=custom&from=2026-02-31&to=2026-03-01');
     const api = mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': SUMMARY,
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
@@ -214,6 +220,7 @@ describe('/owner money', () => {
   it('puts a chosen range in the page URL', async () => {
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': SUMMARY,
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
@@ -230,6 +237,7 @@ describe('/owner money', () => {
   it('asks for both custom dates in order before applying them', async () => {
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': SUMMARY,
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
@@ -255,19 +263,22 @@ describe('/owner money', () => {
   it('says when no fee was paid in the range', async () => {
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': EMPTY,
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage />);
     expect(await screen.findByText('No paid deals in this range yet')).toBeInTheDocument();
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    const money = screen.getByRole('region', { name: 'Money' });
+    expect(within(money).queryByRole('table')).not.toBeInTheDocument();
+    expect(within(money).queryByRole('img')).not.toBeInTheDocument();
   });
 
   it('shows placeholders while loading', async () => {
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': () => new Promise<Response>(() => {}),
       'GET /owner/deals': NO_DEALS,
       'GET /owner/settlements': NO_SETTLEMENTS,
@@ -283,6 +294,7 @@ describe('/owner money', () => {
     let fail = true;
     mockApi({
       'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
       'GET /owner/summary': () =>
         fail ? apiError(500, 'INTERNAL', 'Something went wrong') : json(200, SUMMARY),
       'GET /owner/deals': NO_DEALS,

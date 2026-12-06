@@ -3,11 +3,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type {
   DealStatus,
+  OwnerBrandListResponse,
+  OwnerCreatorListResponse,
   OwnerDateRange,
   OwnerDealDetailResponse,
   OwnerDealListResponse,
   OwnerSettlementsResponse,
   OwnerSummaryResponse,
+  OwnerUsersSummaryResponse,
 } from '@valueskins/shared';
 import { api } from '@/lib/api/client';
 
@@ -30,6 +33,32 @@ export const ownerKeys = {
     ] as const,
   deal: (id: string) => ['owner', 'deal', id] as const,
   settlements: ['owner', 'settlements'] as const,
+  /** Everything of the creators and brands section, so one call reloads all of it. */
+  people: ['owner', 'people'] as const,
+  peopleSummary: (range: OwnerDateRange | null) =>
+    ['owner', 'people', 'summary', range?.from ?? null, range?.to ?? null] as const,
+  creatorList: (filter: OwnerCreatorFilter, cursor: string | null) =>
+    [
+      'owner',
+      'people',
+      'creators',
+      filter.range?.from ?? null,
+      filter.range?.to ?? null,
+      filter.q,
+      filter.city,
+      filter.onboarded,
+      cursor,
+    ] as const,
+  brandList: (filter: OwnerBrandFilter, cursor: string | null) =>
+    [
+      'owner',
+      'people',
+      'brands',
+      filter.range?.from ?? null,
+      filter.range?.to ?? null,
+      filter.q,
+      cursor,
+    ] as const,
 };
 
 /** GET /api/owner/settlements: the latest Razorpay settlements, or null when not loaded. */
@@ -87,5 +116,72 @@ export function useOwnerDeal(id: string) {
   return useQuery({
     queryKey: ownerKeys.deal(id),
     queryFn: () => api<OwnerDealDetailResponse>('GET', `/owner/deals/${encodeURIComponent(id)}`),
+  });
+}
+
+function rangeSearch(range: OwnerDateRange | null): URLSearchParams {
+  const search = new URLSearchParams();
+  if (range) {
+    search.set('from', range.from);
+    search.set('to', range.to);
+  }
+  return search;
+}
+
+function withQuery(path: string, search: URLSearchParams): string {
+  const qs = search.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+/** GET /api/owner/users/summary: creators and brands by the date they signed up. */
+export function useOwnerUsersSummary(range: OwnerDateRange | null) {
+  return useQuery({
+    queryKey: ownerKeys.peopleSummary(range),
+    queryFn: () =>
+      api<OwnerUsersSummaryResponse>('GET', withQuery('/owner/users/summary', rangeSearch(range))),
+  });
+}
+
+/** The creators list filters, as the page URL holds them (SPEC 12a). */
+export interface OwnerCreatorFilter {
+  range: OwnerDateRange | null;
+  q: string;
+  city: string;
+  onboarded: 'true' | 'false' | '';
+}
+
+/** GET /api/owner/creators, 25 a page; the previous page stays on screen while the next loads. */
+export function useOwnerCreators(filter: OwnerCreatorFilter, cursor: string | null) {
+  return useQuery({
+    queryKey: ownerKeys.creatorList(filter, cursor),
+    queryFn: () => {
+      const search = rangeSearch(filter.range);
+      if (filter.q) search.set('q', filter.q);
+      if (filter.city) search.set('city', filter.city);
+      if (filter.onboarded) search.set('onboarded', filter.onboarded);
+      if (cursor) search.set('cursor', cursor);
+      return api<OwnerCreatorListResponse>('GET', withQuery('/owner/creators', search));
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The brands list filters, as the page URL holds them (SPEC 12a). */
+export interface OwnerBrandFilter {
+  range: OwnerDateRange | null;
+  q: string;
+}
+
+/** GET /api/owner/brands, 25 a page. */
+export function useOwnerBrands(filter: OwnerBrandFilter, cursor: string | null) {
+  return useQuery({
+    queryKey: ownerKeys.brandList(filter, cursor),
+    queryFn: () => {
+      const search = rangeSearch(filter.range);
+      if (filter.q) search.set('q', filter.q);
+      if (cursor) search.set('cursor', cursor);
+      return api<OwnerBrandListResponse>('GET', withQuery('/owner/brands', search));
+    },
+    placeholderData: keepPreviousData,
   });
 }

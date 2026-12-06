@@ -41,8 +41,8 @@ export function readOwnerRange(params: URLSearchParams | null, now: Date): Owner
   return { preset: 'all', range: null };
 }
 
-/** The deal table filters kept in the page URL next to the range (SPEC 12a). */
-const FILTER_KEYS = ['status', 'q', 'hidden'] as const;
+/** The deal, creator and brand list filters kept in the page URL next to the range (SPEC 12a). */
+const FILTER_KEYS = ['status', 'q', 'hidden', 'cq', 'city', 'onboarded', 'bq'] as const;
 type FilterKey = (typeof FILTER_KEYS)[number];
 
 function href(search: URLSearchParams): string {
