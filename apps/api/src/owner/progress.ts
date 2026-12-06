@@ -76,6 +76,14 @@ export function daysSince(since: Date, now: Date): number {
  * is paid, by stage, right now. Hidden deals are left out. No UPI ID is selected.
  */
 export async function ownerMoneyInProgress(now: Date): Promise<OwnerInProgressResponse> {
+  const buckets = await loadProgressBuckets(now);
+  return summarizeProgress(buckets);
+}
+
+type ProgressBuckets = Map<OwnerProgressGroupKey, Array<OwnerProgressDeal & { since: number }>>;
+
+/** Every deal that is owed something, in its one group, with no limit on how many (SPEC 12a). */
+export async function loadProgressBuckets(now: Date): Promise<ProgressBuckets> {
   const owedStatuses = sql.join(
     OWED_STATUSES.map((s) => sql`${s}`),
     sql`, `,
@@ -195,6 +203,10 @@ export async function ownerMoneyInProgress(now: Date): Promise<OwnerInProgressRe
     });
   }
 
+  return buckets;
+}
+
+function summarizeProgress(buckets: ProgressBuckets): OwnerInProgressResponse {
   let totalCount = 0;
   let totalOwed = 0;
   const groups = OWNER_PROGRESS_GROUPS.map(({ key }) => {

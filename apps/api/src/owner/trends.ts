@@ -84,7 +84,10 @@ async function periodNumbers(
  * The range the series covers. A given range is used as it is. All time runs from the first day
  * with a paid fee or a published deal to today, so the series has no leading empty stretch.
  */
-async function seriesRange(range: OwnerDateRange | null, now: Date): Promise<OwnerDateRange | null> {
+async function seriesRange(
+  range: OwnerDateRange | null,
+  now: Date,
+): Promise<OwnerDateRange | null> {
   if (range) return range;
   const [paid] = await db
     .select({ first: sql<Date | null>`min(${deals.commissionPaidAt})` })
@@ -116,7 +119,11 @@ async function series(
   const where = paidWhere(span);
 
   const [paidRows, publishedRows, fees] = await Promise.all([
-    db.select({ key: paidKey, ...TOTALS }).from(deals).where(where).groupBy(paidKey),
+    db
+      .select({ key: paidKey, ...TOTALS })
+      .from(deals)
+      .where(where)
+      .groupBy(paidKey),
     db
       .select({ key: publishedKey, ...PUBLISHED_COUNTS })
       .from(deals)

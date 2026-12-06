@@ -6,6 +6,7 @@ import {
   ownerExportDealsQuerySchema,
   ownerExportMonthsQuerySchema,
   type OwnerCsvSection,
+  ownerAttentionQuerySchema,
   ownerFunnelQuerySchema,
   ownerLeaderboardsQuerySchema,
   ownerHealthQuerySchema,
@@ -23,6 +24,7 @@ import { ownerDealVisibilityLimiter, ownerExportLimiter } from '../rateLimit/lim
 import { requireOwner } from './guard.js';
 import { getOwnerDeal, listOwnerDeals } from './deals.js';
 import { brandsCsv, creatorsCsv, dealsCsv, monthsCsv } from './export.js';
+import { ownerAttention } from './attention.js';
 import { ownerFunnel } from './funnel.js';
 import { ownerHealth } from './health.js';
 import { hideDeal, unhideDeal } from './hidden.js';
@@ -107,6 +109,16 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
       ownerInProgressQuerySchema.parse(req.query);
       res.set('Cache-Control', 'no-store');
       res.json(await ownerMoneyInProgress(ctx.now()));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/attention', guard, async (req, res, next) => {
+    try {
+      ownerAttentionQuerySchema.parse(req.query);
+      res.set('Cache-Control', 'no-store');
+      res.json(await ownerAttention(ctx.now()));
     } catch (error) {
       next(error);
     }
