@@ -8,8 +8,10 @@ import type {
   OwnerDateRange,
   OwnerDealDetailResponse,
   OwnerDealListResponse,
+  OwnerFunnelResponse,
   OwnerHealthResponse,
   OwnerInProgressResponse,
+  OwnerLeaderboardsResponse,
   OwnerSettlementsResponse,
   OwnerSummaryResponse,
   OwnerUsersSummaryResponse,
@@ -35,11 +37,15 @@ export const ownerKeys = {
     ] as const,
   deal: (id: string) => ['owner', 'deal', id] as const,
   settlements: ['owner', 'settlements'] as const,
-  /** Money in progress and platform health, so hiding a deal reloads both with one call. */
+  /** Money in progress, platform health, the funnel and leaderboards: one call reloads them all. */
   progress: ['owner', 'progress'] as const,
   inProgress: ['owner', 'progress', 'in-progress'] as const,
   health: (range: OwnerDateRange | null) =>
     ['owner', 'progress', 'health', range?.from ?? null, range?.to ?? null] as const,
+  funnel: (range: OwnerDateRange | null) =>
+    ['owner', 'progress', 'funnel', range?.from ?? null, range?.to ?? null] as const,
+  leaderboards: (range: OwnerDateRange | null) =>
+    ['owner', 'progress', 'leaderboards', range?.from ?? null, range?.to ?? null] as const,
   /** Everything of the creators and brands section, so one call reloads all of it. */
   people: ['owner', 'people'] as const,
   peopleSummary: (range: OwnerDateRange | null) =>
@@ -206,5 +212,22 @@ export function useOwnerHealth(range: OwnerDateRange | null) {
   return useQuery({
     queryKey: ownerKeys.health(range),
     queryFn: () => api<OwnerHealthResponse>('GET', withQuery('/owner/health', rangeSearch(range))),
+  });
+}
+
+/** GET /api/owner/funnel: how far the deals created in the range got. */
+export function useOwnerFunnel(range: OwnerDateRange | null) {
+  return useQuery({
+    queryKey: ownerKeys.funnel(range),
+    queryFn: () => api<OwnerFunnelResponse>('GET', withQuery('/owner/funnel', rangeSearch(range))),
+  });
+}
+
+/** GET /api/owner/leaderboards: the top brands, creators and cities by fee paid date. */
+export function useOwnerLeaderboards(range: OwnerDateRange | null) {
+  return useQuery({
+    queryKey: ownerKeys.leaderboards(range),
+    queryFn: () =>
+      api<OwnerLeaderboardsResponse>('GET', withQuery('/owner/leaderboards', rangeSearch(range))),
   });
 }

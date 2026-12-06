@@ -5,8 +5,10 @@ import { LoadError } from '@/components/ui/LoadError';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { OwnerDealsSection } from './OwnerDealsSection';
 import { OwnerFrame, useOwnerSessionExpiry } from './OwnerFrame';
+import { OwnerFunnel } from './OwnerFunnel';
 import { OwnerHealth } from './OwnerHealth';
 import { OwnerInProgress } from './OwnerInProgress';
+import { OwnerLeaderboards } from './OwnerLeaderboards';
 import { OwnerCards, OwnerMonthTable, OwnerRevenueChart } from './OwnerMoney';
 import { OwnerPeopleSection } from './OwnerPeopleSection';
 import { OwnerRangePicker, rangeText } from './OwnerRangePicker';
@@ -15,7 +17,7 @@ import { useOwnerSummary } from './ownerApi';
 import { readOwnerRange, type OwnerRangeChoice } from './ownerRange';
 
 /**
- * /owner (SPEC 12a): the date range, then the money numbers, the settlements, money in progress, platform health, every deal, and the creators and brands. The
+ * /owner (SPEC 12a): the date range, then the money numbers, the settlements, money in progress, platform health, the deal funnel, the leaderboards, every deal, and the creators and brands. The
  * range and the deal filters live in the page URL; the page renders inside a Suspense boundary
  * (app/owner/page.tsx) because it reads the search params.
  */
@@ -36,6 +38,8 @@ export function OwnerHome() {
       <OwnerSettlements />
       <OwnerInProgress />
       <OwnerHealth range={choice.range} />
+      <OwnerFunnel range={choice.range} />
+      <OwnerLeaderboards range={choice.range} />
       <OwnerDealsSection range={choice.range} />
       <OwnerPeopleSection range={choice.range} />
     </OwnerFrame>
