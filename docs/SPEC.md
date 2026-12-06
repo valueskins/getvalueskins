@@ -81,7 +81,7 @@ A brand posts a deal (for example "3 Instagram posts for ₹10,000"). Creators a
 12. Everyone is equal: no tiers, no levels, no badges.
 13. No length limits on deal descriptions.
 14. Deal communication happens by email, and every email about a deal is visible to both parties on the deal page.
-15. No phone numbers shown or used for communication. (See 7.2 about Razorpay possibly requiring one for KYC.)
+15. No phone numbers shown or used for communication. The one exception is a barter deal where products are shipped: the creator gives a mobile number with the shipping address, only that deal's brand sees it, only to ship the products and to book a pickup if they must be returned, and it is deleted when the deal ends (`docs/BARTER_PLAN.md` sections 4 and 8; not built yet). (See 7.2 about Razorpay possibly requiring one for KYC.)
 16. Web app only, responsive for desktop and tablet, usable on mobile browsers.
 17. The fee (commission) is non-refundable once paid.
 18. After the fee is paid, neither party can cancel. Only an admin can, through a dispute.
@@ -442,9 +442,63 @@ Delivery: [Upload to Google Drive and share the link on ValueSkins]
 Additional notes:
 ```
 
+Two more templates are used for barter deals (`docs/BARTER_PLAN.md`), with the same button and placeholder behaviour. They are `BARTER_LOCATION_DESCRIPTION_TEMPLATE` and `BARTER_PRODUCTS_DESCRIPTION_TEMPLATE` in `packages/shared/src/copy.ts`, and the same copy rules apply. They are not shown in the form yet (section 9a). A deal at a location:
+
+```
+Content type: [2 Instagram stories + 1 reel at the place]
+Place: [Name and full address of the place]
+Date and time: [12 Oct, 4 pm to 6 pm]
+What the brand provides: [Food and drinks, the equipment you need, parking]
+Money: [₹1,000.00 by UPI after approval / No money]
+Timeline: [Posting 14 to 16 Oct]
+Approval: [1 round of revisions, brand replies within 2 days]
+Rights: [Brand may repost for 6 months from posting date]
+Restrictions: [No competitor brands, no explicit content]
+Delivery: [Upload to Google Drive and share the link on ValueSkins]
+
+Additional notes:
+```
+
+A deal where products are shipped:
+
+```
+Content type: [1 reel + 3 Instagram stories]
+What is sent: [1 face wash, 1 moisturiser, 1 serum]
+How it is packed: [One sealed box in the original packaging]
+What to show: [Unbox the parcel, show the label and use each product once]
+Courier partner: [Delhivery]
+Keep or return: [The creator keeps the products / The creator returns the products after approval]
+Money: [₹500.00 by UPI after approval / No money]
+Timeline: [Post within 14 days of receiving the products]
+Approval: [1 round of revisions, brand replies within 2 days]
+Rights: [Brand may repost for 6 months from posting date]
+Restrictions: [No competitor brands, no explicit content]
+Delivery: [Upload to Google Drive and share the link on ValueSkins]
+
+Additional notes:
+```
+
 No length limit. Scripts or storyboards go into the description as text.
 
 Drafts: the form auto-saves to browser localStorage every 30 seconds and on blur. "Save draft" saves to the server as a DRAFT deal. Published deals are immutable (cancel only).
+
+---
+
+## 9a. Barter deals (shared building blocks)
+
+`docs/BARTER_PLAN.md` is the plan for barter deals, built prompt by prompt. **Only the shared rules in `packages/shared` are built.** There is no database column, route, email, screen or state machine change yet: no barter deal can be created or published, `computeBreakdown` and every paid rule are unchanged, and the deal status table (section 5.2) has no `PRODUCT_RECEIVED` yet. What exists:
+
+- **Enums** (`enums.ts`): `DEAL_KINDS` = `PAID`, `BARTER_LOCATION`, `BARTER_PRODUCTS`, and `PRODUCT_DISPOSITIONS` = `KEEP`, `RETURN`.
+- **Limits** (`config.ts`, each commented with the plan section): 1 to 10 product lines, product name 2 to 100 characters, quantity 1 to 100, courier partner and courier name 2 to 60 characters, "Ship within" 1 to 15 days, "Content due" 1 to 30 days, minimum barter money ₹1.00 (`MIN_BARTER_MONEY_PAISE`), minimum total retail price ₹1.00 (`MIN_PRODUCT_VALUE_PAISE`). `MIN_BUDGET_PAISE` applies to paid deals only.
+- **Money** (`money.ts`): `computeBarterBreakdown`, section 4.2.
+- **Schemas** (`schemas/barter.ts`, all reject unknown fields, no message repeats what was typed): `dealBarterDraftFieldsSchema` (the barter fields of a draft, as loose as the paid draft; not yet part of `dealCreateSchema` or `dealUpdateSchema`), `shippingAddressInputSchema`, `shipmentRecordSchema` and `shipmentNotReceivedSchema`.
+  - Shipping address: recipient name 2 to 80 characters (the same character rules as the UPI name), address line 1 of 5 to 120 characters, optional address line 2 of up to 120, city 2 to 60, state from `INDIAN_STATES_AND_UNION_TERRITORIES` (28 states and 8 union territories, in `shippingAddress.ts`), PIN code `^[1-9][0-9]{5}$`, mobile number of 10 digits starting 6 to 9 (a leading `+91` or `0`, spaces and hyphens are accepted and removed), and the consent `true`.
+  - Shipment: courier name 2 to 60 characters and tracking ID 4 to 40 characters from `A-Z a-z 0-9 - /`. Not received: a reason of 1 to 500 characters.
+- **Address mask** (`shippingAddress.ts`): `maskShippingAddress` returns the initials of the recipient name (up to three, `P.S.`), the city and the state, and nothing else. It is the only form of an address for anyone but the deal's brand.
+- **Publishing** (`dealPublish.ts`, `validateDealForPublish`): the rules depend on `kind`, `PAID` when it is missing. `PAID` keeps every rule above. A deal at a location needs a title, a description, optional money (whole rupees, at least ₹1.00) and the three deadlines, and no budget. A products deal needs the same title, description and optional money, 1 to 10 product lines, the total retail price (whole rupees, at least ₹1.00), keep or return, the courier partner, "Ship within" and "Content due" in days, and only the application deadline: it has no "Content due" date and no "Deal ends" date, and a value for either is ignored. Every deal needs the guide tick: `guideAccepted: false` returns "Tick 'I have read the Guide for brands' to publish" (`GUIDE_NOT_TICKED_MESSAGE`). `guideAccepted` and the barter fields are optional inputs, so the API and the web, which do not pass them yet, behave as before; the API prompt passes `guideAccepted` and makes it required, and stores the time of the tick.
+- **Copy** (`copy.ts`): `GUIDE_FOR_BRANDS` is the Guide for brands, the exact text of the plan, as four lettered parts (A to D, each a letter, a heading and paragraphs) so the web can lay them out. `{supportEmail}` (`SUPPORT_EMAIL_PLACEHOLDER`) stays a placeholder: no email address is written into `copy.ts`, and the web fills it from `supportEmail` in `GET /config` through the existing `SupportEmail` component, so section 19's one-address rule is unchanged. The support phone number is the one on the terms, refunds and how-it-works pages. Also `GUIDE_TICK_LABEL`, `SHIPPING_ADDRESS_CONSENT_TEXT`, the labels "Normal deal", "Barter deal", "At a location", "Products shipped", "Keep the products" and "Return the products", and the two description templates (section 9).
+
+Not built yet: the `BARTER_DEALS_MODE` launch switch, the database, the API, the state machine and deal turn changes (`PRODUCT_RECEIVED`), emails, the shipping address and shipment screens and records, returns, address deletion and every web screen.
 
 ---
 
