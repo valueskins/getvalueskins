@@ -3,6 +3,7 @@ import {
   OWNER_FOLLOWER_BANDS,
   OWNER_USERS_PAGE,
   currentAge,
+  owedPaise,
   type OwnerBand,
   type OwnerBrandListQuery,
   type OwnerBrandListResponse,
@@ -383,20 +384,37 @@ async function creatorFigures(ids: string[]) {
     OWED_STATUSES.map((s) => sql`${s}`),
     sql`, `,
   );
-  const confirmedPaid = sql`coalesce((select sum(dp.amount_paise) from direct_payments dp where dp.deal_id = ${deals.id} and dp.confirmed_at is not null and dp.disputed_at is null), 0)`;
+  // The payments a creator confirmed on one deal; a disputed record never counts. The deal's id is
+  // named in full because drizzle leaves the table name off a column of a one-table query, and a
+  // bare `id` would mean the payment's own.
+  const confirmedPaid = sql<string>`coalesce((select sum(dp.amount_paise) from direct_payments dp where dp.deal_id = "deals"."id" and dp.confirmed_at is not null and dp.disputed_at is null), 0)::text`;
 
-  const [dealRows, applicationRows] = await Promise.all([
+  const [dealRows, owedRows, applicationRows] = await Promise.all([
     db
       .select({
         creatorId: deals.creatorId,
         confirmed: sql<string>`count(*)::text`,
         completed: sql<string>`(count(*) filter (where ${deals.status} = 'COMPLETED'))::text`,
         earned: sql<string>`coalesce(sum(${deals.creatorAmountPaise}) filter (where ${deals.status} = 'COMPLETED'), 0)::text`,
-        owed: sql<string>`coalesce(sum(greatest(${deals.creatorAmountPaise} - ${confirmedPaid}, 0)) filter (where ${deals.status} in (${owedStatuses})), 0)::text`,
       })
       .from(deals)
       .where(and(inArray(deals.creatorId, ids), notHiddenFromOwner))
       .groupBy(deals.creatorId),
+    // One row for each deal the creator is still owed on; the amount is worked out in money.ts.
+    db
+      .select({
+        creatorId: deals.creatorId,
+        creatorAmountPaise: deals.creatorAmountPaise,
+        confirmedPaid,
+      })
+      .from(deals)
+      .where(
+        and(
+          inArray(deals.creatorId, ids),
+          notHiddenFromOwner,
+          sql`${deals.status} in (${owedStatuses})`,
+        ),
+      ),
     db
       .select({ creatorId: applications.creatorId, n: count() })
       .from(applications)
@@ -414,7 +432,10 @@ async function creatorFigures(ids: string[]) {
     f.confirmed = toSafeInteger(r.confirmed);
     f.completed = toSafeInteger(r.completed);
     f.earned = toSafeInteger(r.earned);
-    f.owed = toSafeInteger(r.owed);
+  }
+  for (const r of owedRows) {
+    const f = r.creatorId ? figures.get(r.creatorId) : undefined;
+    if (f) f.owed += owedPaise(r.creatorAmountPaise ?? 0, toSafeInteger(r.confirmedPaid));
   }
   for (const r of applicationRows) {
     const f = figures.get(r.creatorId);

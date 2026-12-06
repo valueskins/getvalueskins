@@ -62,6 +62,26 @@ export function averagePaise(totalPaise: number, count: number): number {
 }
 
 /**
+ * What a brand still owes a creator on one deal: the creator's share minus the direct payments the
+ * creator confirmed, never below zero. Used by the owner page (SPEC 12a): an analytics figure,
+ * never a deal amount.
+ */
+export function owedPaise(creatorAmountPaise: number, confirmedPaidPaise: number): number {
+  for (const [name, value] of [
+    ['creatorAmountPaise', creatorAmountPaise],
+    ['confirmedPaidPaise', confirmedPaidPaise],
+  ] as const) {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new MoneyError(
+        'NOT_SAFE_INTEGER',
+        `owedPaise: ${name} must be a non-negative safe integer, got ${value}`,
+      );
+    }
+  }
+  return Math.max(creatorAmountPaise - confirmedPaidPaise, 0);
+}
+
+/**
  * What ValueSkins keeps of its fee after Razorpay's fees: `revenuePaise` (the fee before GST)
  * minus `feesPaise` (Razorpay's fees, which include Razorpay's own GST). Used by the owner page
  * (SPEC 12a): an analytics figure, never a deal amount. It may be negative.

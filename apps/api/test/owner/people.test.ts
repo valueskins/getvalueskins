@@ -416,6 +416,50 @@ describe('GET /api/owner/creators', () => {
     });
   });
 
+  it('never owes less than zero, and leaves a hidden deal out of what is owed', async () => {
+    const brand = await brandWithBilling();
+    const money = breakdownColumns();
+    const person = await creator(ago(3), { username: 'overpaid' });
+    const payment = (dealId: string, stage: 'ADVANCE' | 'FINAL', amountPaise: number) => ({
+      dealId,
+      stage,
+      amountPaise,
+      reference: `REF-${stage}-${amountPaise}`,
+      paidToVpa: person.user.payoutVpa!,
+      recordedBy: brand.user.id,
+      recordedAt: NOW,
+      confirmedBy: person.user.id,
+      confirmedAt: NOW,
+    });
+    // Confirmed payments add up to more than the share: owed is zero, not negative.
+    const overpaid = await insertDeal(brand.user.id, 'ADVANCE_PAID', {
+      creatorId: person.user.id,
+      commissionPaidAt: NOW,
+    });
+    await db
+      .insert(directPayments)
+      .values([
+        payment(overpaid.id, 'ADVANCE', money.creatorAmountPaise),
+        payment(overpaid.id, 'FINAL', 1),
+      ]);
+    // A deal that is still owed, then the same kind of deal hidden: only the first counts.
+    await insertDeal(brand.user.id, 'APPROVED', {
+      creatorId: person.user.id,
+      commissionPaidAt: NOW,
+    });
+    const hidden = await insertDeal(brand.user.id, 'ADVANCE_PAID', {
+      creatorId: person.user.id,
+      commissionPaidAt: NOW,
+    });
+    await db.insert(ownerHiddenDeals).values({ dealId: hidden.id, hiddenAt: NOW });
+
+    const res = await creators('?q=overpaid');
+    expect(res.body.items[0]).toMatchObject({
+      dealsConfirmed: 2,
+      amountOwedPaise: money.creatorAmountPaise,
+    });
+  });
+
   it('searches by username or name, and filters by city and onboarding', async () => {
     await dealsFor();
     const names = (res: { body: { items: { username: string }[] } }) =>
