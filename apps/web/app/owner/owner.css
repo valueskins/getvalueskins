@@ -302,3 +302,29 @@
 .owner-cell-email {
   overflow-wrap: anywhere;
 }
+
+/* The deal funnel and the leaderboards (SPEC 12a). */
+.owner-funnel-bar {
+  display: block;
+  width: 100%;
+  min-width: 80px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--hm-surface-2);
+  overflow: hidden;
+}
+.owner-funnel-fill {
+  display: block;
+  height: 100%;
+  background: var(--hm-ink-3);
+}
+.owner-leaderboards {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.owner-leaderboard-link {
+  color: var(--hm-ink-1);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
