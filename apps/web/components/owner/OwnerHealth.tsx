@@ -241,7 +241,7 @@ export function OwnerHealth({ range }: { range: OwnerDateRange | null }) {
         </h2>
         <p className="hm-small">
           By the date it happened. Dates in India Standard Time. Open disputes are always right now.
-          Hidden deals are left out, except of webhook events, which are not tied to a deal.
+          Hidden deals are left out, except from webhook events, which are not tied to a deal.
         </p>
       </div>
       {query.isError ? (
