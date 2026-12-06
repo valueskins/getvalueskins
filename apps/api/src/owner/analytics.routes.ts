@@ -30,7 +30,7 @@ import { ownerLeaderboards } from './leaderboards.js';
 import { ownerMoneyInProgress } from './progress.js';
 import { listOwnerBrands, listOwnerCreators, ownerUsersSummary } from './people.js';
 import { UNAVAILABLE, type OwnerRazorpay } from './razorpayData.js';
-import { ownerSummary } from './summary.js';
+import { ownerSummaryWithTrends } from './trends.js';
 
 /** Sends a CSV file: an attachment named by the shared helper, never cached (SPEC 12a). */
 function sendCsv(
@@ -65,7 +65,7 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
       const query = ownerSummaryQuerySchema.parse(req.query);
       const range = query.from && query.to ? { from: query.from, to: query.to } : null;
       res.set('Cache-Control', 'no-store');
-      res.json(await ownerSummary(range, ctx.now(), razorpay));
+      res.json(await ownerSummaryWithTrends(range, ctx.now(), razorpay));
     } catch (error) {
       next(error);
     }
