@@ -41,40 +41,41 @@ export async function ownerLeaderboards(
   const completed = and(...feePaid, eq(deals.status, 'COMPLETED'), isNotNull(deals.creatorId))!;
   const limit = OWNER_LEADERBOARD_ROWS;
 
-  const brandSpend = sql<string>`coalesce(sum(${deals.budgetPaise}), 0)::text`;
-  const brandDeals = sql<string>`count(*)::text`;
-  const creatorEarned = sql<string>`coalesce(sum(${deals.creatorAmountPaise}), 0)::text`;
-  const creatorDeals = sql<string>`count(*)::text`;
+  // Each measure is ordered as a number and sent as text, so a large total is never sorted as text.
+  const brandSpend = { order: sql`coalesce(sum(${deals.budgetPaise}), 0)` };
+  const brandDeals = { order: sql`count(*)` };
+  const creatorEarned = { order: sql`coalesce(sum(${deals.creatorAmountPaise}), 0)` };
+  const creatorDeals = { order: sql`count(*)` };
   const cityKey = sql`lower(btrim(${creator.city}))`;
 
-  const brandRows = (measure: SQL<string>) =>
+  const brandRows = (measure: { order: SQL }) =>
     db
       .select({
         id: brand.id,
         username: brand.username,
         deletedAt: brand.deletedAt,
-        value: measure,
+        value: sql<string>`(${measure.order})::text`,
       })
       .from(deals)
       .innerJoin(brand, eq(brand.id, deals.brandId))
       .where(and(...feePaid))
       .groupBy(brand.id, brand.username, brand.deletedAt)
-      .orderBy(desc(measure), asc(brand.username), asc(brand.id))
+      .orderBy(desc(measure.order), asc(brand.username), asc(brand.id))
       .limit(limit);
 
-  const creatorRows = (measure: SQL<string>) =>
+  const creatorRows = (measure: { order: SQL }) =>
     db
       .select({
         id: creator.id,
         username: creator.username,
         deletedAt: creator.deletedAt,
-        value: measure,
+        value: sql<string>`(${measure.order})::text`,
       })
       .from(deals)
       .innerJoin(creator, eq(creator.id, deals.creatorId))
       .where(completed)
       .groupBy(creator.id, creator.username, creator.deletedAt)
-      .orderBy(desc(measure), asc(creator.username), asc(creator.id))
+      .orderBy(desc(measure.order), asc(creator.username), asc(creator.id))
       .limit(limit);
 
   const [spend, brandCounts, earnings, creatorCounts, cities] = await Promise.all([
