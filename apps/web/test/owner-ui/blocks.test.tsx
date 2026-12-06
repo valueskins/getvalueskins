@@ -254,3 +254,33 @@ describe('DetailsDrawer', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('Recharts in the blocks', () => {
+  it('draws a sparkline and a real chart without error', async () => {
+    const { BarChart, Bar } = await import('recharts');
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const { container } = render(
+      <>
+        <HeadlineCard label="Revenue" info="x" value="₹3K" series={[1, 2, 3]} />
+        <ChartCard title="Revenue by month" pointCount={2}>
+          <BarChart
+            data={[
+              { m: 'Oct', v: 1 },
+              { m: 'Nov', v: 2 },
+            ]}
+          >
+            <Bar dataKey="v" />
+          </BarChart>
+        </ChartCard>
+      </>,
+    );
+    expect(container.querySelectorAll('.recharts-responsive-container').length).toBe(2);
+  });
+});

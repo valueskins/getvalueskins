@@ -277,17 +277,21 @@ describe('/owner creators list', () => {
     await screen.findByRole('region', { name: 'Creators table' });
 
     fireEvent.change(screen.getByLabelText('Onboarding'), { target: { value: 'false' } });
-    expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=last-month&onboarded=false');
+    expect(nav.replace).toHaveBeenLastCalledWith(
+      '/owner/creators?range=last-month&onboarded=false',
+    );
 
     fireEvent.change(screen.getByLabelText('Search creators'), {
       target: { value: ' @TestCreator ' },
     });
     await waitFor(() =>
-      expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=last-month&cq=TestCreator'),
+      expect(nav.replace).toHaveBeenLastCalledWith(
+        '/owner/creators?range=last-month&cq=TestCreator',
+      ),
     );
     fireEvent.change(screen.getByLabelText('City'), { target: { value: ' Pune ' } });
     await waitFor(() =>
-      expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=last-month&city=Pune'),
+      expect(nav.replace).toHaveBeenLastCalledWith('/owner/creators?range=last-month&city=Pune'),
     );
     expect(api.fetchMock).toHaveBeenCalled();
   });
@@ -390,7 +394,7 @@ describe('/owner brands list', () => {
     await screen.findByRole('region', { name: 'Brands table' });
     expect(queries(api.fetchMock, '/owner/brands')).toEqual(['?q=pvt']);
     fireEvent.change(screen.getByLabelText('Search brands'), { target: { value: '@spender' } });
-    await waitFor(() => expect(nav.replace).toHaveBeenLastCalledWith('/owner?bq=spender'));
+    await waitFor(() => expect(nav.replace).toHaveBeenLastCalledWith('/owner/brands?bq=spender'));
   });
 
   it('says when there are none, and shows a load error', async () => {

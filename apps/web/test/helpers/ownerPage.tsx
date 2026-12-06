@@ -1,12 +1,10 @@
 import OwnerDashboardLayout from '@/app/owner/(dashboard)/layout';
-import {
-  BrandsTab,
-  CreatorsTab,
-  DealsTab,
-  HealthTab,
-  MoneyTab,
-  OverviewTab,
-} from '@/components/owner/OwnerTabs';
+import BrandsTab from '@/app/owner/(dashboard)/brands/page';
+import CreatorsTab from '@/app/owner/(dashboard)/creators/page';
+import DealsTab from '@/app/owner/(dashboard)/deals/[[...id]]/page';
+import HealthTab from '@/app/owner/(dashboard)/health/page';
+import MoneyTab from '@/app/owner/(dashboard)/money/page';
+import OverviewTab from '@/app/owner/(dashboard)/page';
 import { nav } from './nav';
 
 const TABS = {

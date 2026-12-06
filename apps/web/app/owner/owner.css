@@ -303,7 +303,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The deal funnel and the leaderboards (SPEC 12a). */
+/* The deal funnel (SPEC 12a). */
 .owner-funnel-bar {
   display: block;
   width: 100%;
@@ -318,17 +318,6 @@
   height: 100%;
   background: var(--hm-ink-3);
 }
-.owner-leaderboards {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-.owner-leaderboard-link {
-  color: var(--hm-ink);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
 /* Download CSV, next to the heading of a table (SPEC 12a). */
 .owner-download {
   display: flex;
@@ -373,8 +362,7 @@
   }
 }
 @media (max-width: 767px), (pointer: coarse) {
-  .dt .idc,
-  .owner-leaderboard-link {
+  .dt .idc {
     display: inline-flex;
     align-items: center;
     min-height: var(--tap);
@@ -471,7 +459,7 @@
   height: 22px;
   padding: 0 6px;
   border-radius: var(--hm-pill);
-  background: var(--hm-accent-ink);
+  background: var(--danger);
   color: var(--hm-on-accent);
   font-size: 12px;
   font-weight: 600;

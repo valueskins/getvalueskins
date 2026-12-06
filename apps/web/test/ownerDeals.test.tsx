@@ -204,14 +204,14 @@ describe('/owner every deal', () => {
     await screen.findByRole('region', { name: 'Deals table' });
 
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'COMPLETED' } });
-    expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=last-month&status=COMPLETED');
+    expect(nav.replace).toHaveBeenLastCalledWith('/owner/deals?range=last-month&status=COMPLETED');
 
     fireEvent.click(screen.getByLabelText('Show hidden deals'));
-    expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=last-month&hidden=true');
+    expect(nav.replace).toHaveBeenLastCalledWith('/owner/deals?range=last-month&hidden=true');
 
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: ' @TestBrand ' } });
     await waitFor(() =>
-      expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=last-month&q=TestBrand'),
+      expect(nav.replace).toHaveBeenLastCalledWith('/owner/deals?range=last-month&q=TestBrand'),
     );
   });
 

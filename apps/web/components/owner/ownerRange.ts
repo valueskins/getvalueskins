@@ -66,9 +66,9 @@ function href(pathname: string, search: URLSearchParams): string {
  */
 export function ownerRangeHref(
   preset: OwnerRangePreset,
-  custom?: OwnerDateRange,
-  current?: URLSearchParams | null,
-  pathname = '/owner',
+  custom: OwnerDateRange | undefined,
+  current: URLSearchParams | null | undefined,
+  pathname: string,
 ): string {
   const search = new URLSearchParams();
   if (preset !== 'all') search.set('range', preset);
@@ -87,7 +87,7 @@ export function ownerRangeHref(
 export function ownerFilterHref(
   current: URLSearchParams | null,
   changes: Partial<Record<FilterKey, string>>,
-  pathname = '/owner',
+  pathname: string,
 ): string {
   const search = new URLSearchParams(current?.toString() ?? '');
   for (const [key, value] of Object.entries(changes)) {

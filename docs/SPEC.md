@@ -723,10 +723,10 @@ A deleted brand or creator shows "Deleted user" with no name, and a deleted bran
 **Phone and accessibility.** Checked at 390 pixels wide and by keyboard.
 
 - No page scrolls sideways. Every table except Month by month becomes stacked cards below 768 pixels, with a `data-label` on every cell and on every row header (`th scope="row"`, the funnel and cancelled tables). Month by month scrolls inside its own box.
-- Every link in a table (deal ids, leaderboard names), and every button, is at least 44 pixels tall on a phone or a touch screen. The sections on a deal page are open on a phone, not folded, so their headings stay.
+- Every link in a table (deal ids), and every button, is at least 44 pixels tall on a phone or a touch screen. The sections on a deal page are open on a phone, not folded, so their headings stay.
 - One `h1`, then `h2` for each section, then `h3`. Every table has header cells with `scope`, every field has a label, and every button and link has a visible focus ring. The charts are `role="img"` with every value as text, and the funnel bar is hidden from screen readers because the count and share sit beside it.
 - A loading placeholder is `role="status"` with its name; a failed read is an alert with Try again; an empty table is a line of words. A form error (the login page, the Custom range) is announced as it appears, and the cursor moves to the code field when the code form opens.
-- The search and City boxes follow the page URL, so a leaderboard link that fills one replaces what was typed.
+- The search and City boxes follow the page URL, so a link that changes one replaces what was typed.
 
 ---
 

@@ -8,7 +8,7 @@ import {
   type OwnerDateRange,
   type OwnerDealRow,
 } from '@valueskins/shared';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Pager, useCursorPages } from '@/components/admin/Pager';
 import { StatusBadge } from '@/components/deal/StatusBadge';
@@ -293,6 +293,7 @@ function OwnerDealsTable({ filter }: { filter: OwnerDealFilter }) {
 export function OwnerDealsSection({ range }: { range: OwnerDateRange | null }) {
   const router = useRouter();
   const params = useSearchParams();
+  const pathname = (usePathname() ?? '/owner').replace(/^(\/owner\/deals)\/.*$/, '$1');
   const urlStatus = params?.get('status');
   const filter: OwnerDealFilter = {
     range,
@@ -303,7 +304,7 @@ export function OwnerDealsSection({ range }: { range: OwnerDateRange | null }) {
   const [text, setText] = useState(filter.q);
 
   const go = (changes: Parameters<typeof ownerFilterHref>[1]) =>
-    router.replace(ownerFilterHref(params, changes));
+    router.replace(ownerFilterHref(params, changes, pathname));
 
   // The search runs a moment after typing stops, as on /admin/deals.
   useEffect(() => {
