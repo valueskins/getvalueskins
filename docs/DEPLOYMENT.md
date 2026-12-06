@@ -1061,4 +1061,4 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 5. View page source of `/owner`: it has `noindex`. The site has no sitemap, so `/sitemap.xml` is a 404.
 6. Open `/owner/deals/<id>` for any deal and go back with the link at the top.
 7. **Log out**. `/owner` goes to `/owner/login`, and a download link opened in the same browser answers 401.
-8. On a phone (or a 390 pixel window): no sideways scroll, tables are stacked cards, and the buttons are easy to tap.
+8. On a phone (or a 390 pixel window): no sideways scroll, tables are stacked cards (Month by month scrolls inside its own box), and the buttons are easy to tap.

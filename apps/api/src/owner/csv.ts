@@ -41,7 +41,7 @@ export function csvCell(cell: CsvCell): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-/** A UTF-8 byte order mark first, so Excel reads names that are not English; rows end in CRLF. */
+/** A UTF-8 byte order mark first, so Excel reads names that are not English; rows end in a carriage return and a new line. */
 const BYTE_ORDER_MARK = '﻿';
 
 export function toCsv(headers: readonly string[], rows: readonly CsvCell[][]): string {

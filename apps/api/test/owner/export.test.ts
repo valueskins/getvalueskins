@@ -77,7 +77,7 @@ afterAll(async () => {
 const get = (path: string, cookie: string | null = owner) =>
   http(app).get(`/api/owner/export/${path}`, cookie ?? undefined);
 
-/** A tiny reader for the files this route writes: rows split on CRLF, cells on commas (no quotes). */
+/** A tiny reader for the files this route writes: rows split on a carriage return and a new line, cells on commas (no quotes). */
 function table(res: { text: string }) {
   const rows = res.text
     .replace(BOM, '')

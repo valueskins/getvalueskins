@@ -370,15 +370,17 @@ export function OwnerCreatorsList({ range }: { range: OwnerDateRange | null }) {
   const filterKey = [range?.from, range?.to, filter.q, filter.city, filter.onboarded].join('|');
   return (
     <div className="owner-people">
-      <h3 className="hm-h3" id="owner-creators-heading">
-        Every creator
-      </h3>
-      <OwnerDownloadButton
-        section="creators"
-        label="every creator"
-        range={range}
-        filters={{ q: filter.q, city: filter.city, onboarded: filter.onboarded }}
-      />
+      <div className="owner-heading-row">
+        <h3 className="hm-h3" id="owner-creators-heading">
+          Every creator
+        </h3>
+        <OwnerDownloadButton
+          section="creators"
+          label="every creator"
+          range={range}
+          filters={{ q: filter.q, city: filter.city, onboarded: filter.onboarded }}
+        />
+      </div>
       <form
         role="search"
         aria-label="Filter creators"
@@ -447,15 +449,17 @@ export function OwnerBrandsList({ range }: { range: OwnerDateRange | null }) {
   const filterKey = [range?.from, range?.to, filter.q].join('|');
   return (
     <div className="owner-people">
-      <h3 className="hm-h3" id="owner-brands-heading">
-        Every brand
-      </h3>
-      <OwnerDownloadButton
-        section="brands"
-        label="every brand"
-        range={range}
-        filters={{ q: filter.q }}
-      />
+      <div className="owner-heading-row">
+        <h3 className="hm-h3" id="owner-brands-heading">
+          Every brand
+        </h3>
+        <OwnerDownloadButton
+          section="brands"
+          label="every brand"
+          range={range}
+          filters={{ q: filter.q }}
+        />
+      </div>
       <form
         role="search"
         aria-label="Filter brands"

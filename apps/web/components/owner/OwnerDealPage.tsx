@@ -254,12 +254,12 @@ function OwnerDealView({ detail }: { detail: Detail }) {
       </div>
       <div className="owner-deal">
         <DealFacts deal={deal} />
-        <FeeSection payments={detail.payments} />
+        <FeeSection payments={detail.payments} fold="never" />
         <UpiSection detail={detail} />
         <ContentSection detail={detail} />
         <DisputesSection disputes={detail.disputes} />
         <EmailsSection emails={detail.emails} />
-        <ActivitySection deal={deal} events={detail.events} />
+        <ActivitySection deal={deal} events={detail.events} fold="never" />
       </div>
     </>
   );
