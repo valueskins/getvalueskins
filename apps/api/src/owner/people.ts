@@ -36,6 +36,7 @@ import { db } from '../db/client.js';
 import { applications, brandBilling, deals, users } from '../db/schema/index.js';
 import { decodeCursor, encodeCursor } from '../deals/cursor.js';
 import { iso } from '../deals/dealView.js';
+import { upiIdSavedSql } from '../payout/payoutUpi.service.js';
 import { notHiddenFromOwner } from './hidden.js';
 import { istMonthOf, monthsBetween, ownerRangeInstants } from './range.js';
 import { toSafeInteger } from './summary.js';
@@ -132,7 +133,7 @@ async function creatorBreakdowns(range: OwnerDateRange | null, now: Date, total:
 
   const [row] = await db
     .select({
-      upiSaved: liveCount(sql`${users.payoutVpa} is not null`),
+      upiSaved: liveCount(upiIdSavedSql),
       male: liveCount(sql`${users.gender} = 'MALE'`),
       female: liveCount(sql`${users.gender} = 'FEMALE'`),
       other: liveCount(sql`${users.gender} = 'OTHER'`),
@@ -322,7 +323,7 @@ export async function listOwnerCreators(
         onboardingCompletedAt: users.onboardingCompletedAt,
         lastActiveAt: users.lastActiveAt,
         // Only whether a UPI ID is saved: the ID itself is never selected here.
-        upiSaved: sql<boolean>`(${users.payoutVpa} is not null)`,
+        upiSaved: upiIdSavedSql,
       })
       .from(users)
       .where(pageWhere)

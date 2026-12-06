@@ -1,7 +1,13 @@
 import { maskVpa, type MePayoutUpiInput, type PayoutUpiView } from '@valueskins/shared';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema/index.js';
+
+/**
+ * SQL that is true when a UPI ID is saved. For counts and yes-or-no flags only, such as the owner
+ * page (SPEC 12a): the ID itself never leaves this module, so nothing else names the column.
+ */
+export const upiIdSavedSql = sql<boolean>`(${users.payoutVpa} is not null)`;
 
 /**
  * A creator's own payout details (REPLACEMENT_PLAN 2.1). The UPI ID is returned masked, always:
