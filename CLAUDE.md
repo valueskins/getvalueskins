@@ -16,6 +16,7 @@ Read the sections a task names before writing code.
 2. **`docs/SPEC.md`** is the product and technical spec, and must always describe what the code does.
 3. **`docs/DEPLOYMENT.md`** covers environments and manual setup. Update it whenever env vars, URLs, webhooks or manual steps change.
 4. `docs/V0_LAUNCH.md` is retired. Do not follow it. Where it still disagrees with the spec, the spec wins.
+5. docs/BARTER_PLAN.md is the plan for barter deals. It is built prompt by prompt; until a part is built, the spec and the code describe what runs. Each barter prompt updates docs/SPEC.md for what it builds.
 
 If a prompt, the plan, the spec and the code disagree, or something seems wrong, **stop and ask**. Never resolve a contradiction by guessing.
 
