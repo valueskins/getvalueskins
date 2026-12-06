@@ -396,6 +396,68 @@ All of this uses the home page's tokens. Where the home page has no example it i
 - Phone rules (390 pixels): row headers (`th scope="row"`) in a stacked table are laid out like the cells (a 96px label column, from `data-label`); every table link (`.idc`, `owner-leaderboard-link`, the content link) is at least `--tap` (44px) tall below 768 pixels or on a touch screen; loading placeholders are `role="status"`; the deal page sections are never folded.
 - The deal page `/owner/deals/<id>` reuses the deal page sections (`Section`, `PaymentRecord`, the fee list and the history), read only, in the same frame as `/owner`. Each email is a `details` row that opens to its text.
 
+### 5.13 Owner dashboard
+
+The owner page is a dashboard, not a report. A person opening it must see how the business is doing within five seconds.
+
+**Layout**
+
+- Desktop (1024 pixels and wider):
+  - a fixed left sidebar, 232 pixels wide: the ValueSkins wordmark, then the tabs Overview, Money, Deals, Creators, Brands and Health, and Log out at the bottom
+  - the content area to its right, with a maximum width of 1200 pixels
+- Phone and tablet (under 1024 pixels):
+  - the sidebar becomes a top bar with the wordmark and a menu button
+  - the menu opens the same tab list
+- Every tab has a sticky top bar holding:
+  - the tab title (28 pixels, the body font, weight 600: not the giant display font)
+  - the date range picker
+  - the comparison text, for example "1 to 6 Dec 2026 compared with 1 to 6 Nov 2026"
+- Every tab follows three layers, top to bottom:
+  1. a row of at most 5 headline number cards
+  2. one or two charts
+  3. a table, or a list of things to act on
+
+**Headline number card**
+
+- A small label (13 pixels, `--hm-ink-3`).
+- The value (30 pixels, weight 600, tabular figures).
+- The change against the previous period: an arrow and a percentage, in `--hm-ok` when good and `--hm-accent-ink` when bad, or "No earlier data" in `--hm-ink-3`.
+- A sparkline (40 pixels high, no axes) of the value over the range.
+- No description line. Each definition moves into an information button next to the label, which opens a small tooltip on hover or focus.
+
+**Charts**
+
+- Use Recharts.
+- Every chart has: a title, labelled axes with short Indian number formatting (₹2K, ₹1.2L, ₹1.5Cr), light horizontal grid lines in `--hm-line`, a hover tooltip showing exact values, and a legend when there is more than one series.
+- Colours, always with the same meaning:
+  - ValueSkins money is `--hm-accent`
+  - creator money is `--hm-lime`
+  - GST is `--hm-ink-3`
+  - deal value is `--hm-ink`
+- A chart with fewer than 2 data points shows the number in large text instead, with "More history appears as deals come in."
+
+**Tables**
+
+- At most 7 columns at desktop width, with no sideways scrolling at 1024 pixels and wider.
+- One line per row: 52 pixels tall, with the main text plus at most one line of small grey text under it.
+- Sortable column headers, numbers right-aligned with tabular figures, and 25 rows a page.
+- Clicking a row opens a details drawer from the right (480 pixels wide on desktop, full screen on a phone) with everything else about that row. Escape or the close button closes it, and focus returns to the row.
+- Lime is used only as the creator colour in charts and as a small dot next to creator amounts. No lime pill backgrounds behind numbers in tables.
+
+**Quiet when there is nothing to say**
+
+- A group or list with nothing in it is not drawn.
+- When everything in a section is fine, it shows one line with a tick, for example "All clear: no disputes, failed payments, failed emails or webhook errors."
+- The Health tab shows a red dot with a count in the sidebar only when there is a problem.
+
+**Text**
+
+- Remove every explanation line under cards and section headings. Definitions live in information tooltips.
+- Use short headings.
+- Show durations under 48 hours in hours (for example "5 h"), and longer ones in days with one decimal (for example "3.5 days").
+
+Status: the rules above in 5.12 describe the page before the dashboard. Steps 2 to 6 of the redesign replace them tab by tab; where they disagree, this section wins for every screen already rebuilt.
+
 ## 6. Route map
 
 Current look: `.hm` (the home page look), `.v3` (the older look from `landing.css`, removed in Part 3), or "app" (the app styles in `apps/web/app/styles/`, restyled in Part 2). Every page inherits `app/layout.tsx`, which loads `globals.css` and the five style files.
