@@ -1,8 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OwnerDealDetailResponse, OwnerDealRow } from '@valueskins/shared';
-import OwnerPage from '@/app/owner/page';
-import { OwnerDealPage } from '@/components/owner/OwnerDealPage';
+import { OwnerPage } from './helpers/ownerPage';
 import { apiError, json, mockApi } from './helpers/api';
 import { record } from './helpers/deals';
 import { nav, setSearch } from './helpers/nav';
@@ -106,10 +105,6 @@ function dealQueries(fetchMock: ReturnType<typeof mockApi>['fetchMock']): URLSea
     .map((url) => url.searchParams);
 }
 
-function summaryCount(fetchMock: ReturnType<typeof mockApi>['fetchMock']): number {
-  return fetchMock.mock.calls.filter(([input]) => String(input).includes('/owner/summary')).length;
-}
-
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
@@ -126,7 +121,7 @@ describe('/owner every deal', () => {
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': list([row(), DRAFT]),
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
 
     const table = await screen.findByRole('region', { name: 'Deals table' });
     expect(
@@ -182,7 +177,7 @@ describe('/owner every deal', () => {
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': list([]),
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
     expect(await screen.findByText('No deals match these filters')).toBeInTheDocument();
     const query = dealQueries(api.fetchMock)[0]!;
     expect(Object.fromEntries(query)).toEqual({
@@ -205,7 +200,7 @@ describe('/owner every deal', () => {
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': list([row()]),
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
     await screen.findByRole('region', { name: 'Deals table' });
 
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'COMPLETED' } });
@@ -229,7 +224,7 @@ describe('/owner every deal', () => {
         row({ razorpayFeePaise: null, netPaise: null, razorpayFeeUnavailable: true }),
       ]),
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
     const table = await screen.findByRole('region', { name: 'Deals table' });
     const fee = table.querySelector('td[data-label="Razorpay fee"]')!;
     const net = table.querySelector('td[data-label="Net"]')!;
@@ -245,7 +240,7 @@ describe('/owner every deal', () => {
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': list([]),
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
     expect(await screen.findByText('No deals yet')).toBeInTheDocument();
   });
 
@@ -265,7 +260,7 @@ describe('/owner every deal', () => {
         );
       },
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
     expect(await screen.findByText('Test kurta reel')).toBeInTheDocument();
     expect(screen.getByText('26 deals')).toBeInTheDocument();
 
@@ -289,22 +284,17 @@ describe('/owner every deal', () => {
         return json(200, { ok: true });
       },
     });
-    renderWithProviders(<OwnerPage />);
-    const before = summaryCount(api.fetchMock);
+    renderWithProviders(<OwnerPage tab="deals" />);
     const calls = (path: string) =>
       api.fetchMock.mock.calls.filter(([input]) => String(input).includes(path)).length;
     await screen.findByRole('region', { name: 'Deal funnel' });
     await waitFor(() => expect(calls('/owner/funnel')).toBeGreaterThan(0));
-    await waitFor(() => expect(calls('/owner/leaderboards')).toBeGreaterThan(0));
     const funnelBefore = calls('/owner/funnel');
-    const boardsBefore = calls('/owner/leaderboards');
     fireEvent.click(await screen.findByRole('button', { name: 'Hide from totals: VS7K2M9P' }));
     expect(await screen.findByText('No deals yet')).toBeInTheDocument();
     expect(api.called(`POST /owner/deals/${DEAL_ID}/hide`)).toHaveLength(1);
-    await waitFor(() => expect(summaryCount(api.fetchMock)).toBeGreaterThan(before));
-    // The funnel and the leaderboards leave the hidden deal out too, so they load again.
+    // The funnel leaves the hidden deal out too, so it loads again.
     await waitFor(() => expect(calls('/owner/funnel')).toBeGreaterThan(funnelBefore));
-    await waitFor(() => expect(calls('/owner/leaderboards')).toBeGreaterThan(boardsBefore));
   });
 
   it('greys out a hidden deal and Show again brings it back', async () => {
@@ -321,7 +311,7 @@ describe('/owner every deal', () => {
         return json(200, { ok: true });
       },
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
     const button = await screen.findByRole('button', { name: 'Show again: VS7K2M9P' });
     expect(button.closest('tr')).toHaveClass('owner-row-hidden');
 
@@ -339,7 +329,7 @@ describe('/owner every deal', () => {
       'GET /owner/deals': list([row()]),
       [`POST /owner/deals/${DEAL_ID}/hide`]: apiError(500, 'INTERNAL', 'Something went wrong'),
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Hide from totals: VS7K2M9P' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByText('Test kurta reel')).toBeInTheDocument();
@@ -352,7 +342,7 @@ describe('/owner every deal', () => {
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': apiError(500, 'INTERNAL', 'Something went wrong'),
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
     expect(await screen.findByText('We could not load the deals')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Try again' }).length).toBeGreaterThan(0);
   });
@@ -457,7 +447,7 @@ describe('/owner settlements', () => {
       'GET /owner/deals': list([]),
       'GET /owner/settlements': settlements,
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="money" />);
   }
 
   it('lists the latest settlements with the date, amount, fees, status and UTR', async () => {
@@ -497,7 +487,6 @@ describe('/owner settlements', () => {
     expect(
       await within(section).findByText('Razorpay data could not be loaded'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Every deal' })).toBeInTheDocument();
   });
 });
 
@@ -508,13 +497,10 @@ describe('/owner/deals/<id>', () => {
       ...OWNER_PEOPLE_EMPTY,
       [`GET /owner/deals/${DEAL_ID}`]: detail(),
     });
-    renderWithProviders(<OwnerDealPage id={DEAL_ID} />);
+    renderWithProviders(<OwnerPage tab="deals" dealId={DEAL_ID} />);
 
     expect(await screen.findByRole('heading', { name: 'Test kurta reel' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to every deal' })).toHaveAttribute(
-      'href',
-      '/owner',
-    );
+    expect(screen.getByRole('dialog', { name: 'Deal' })).toBeInTheDocument();
     expect(screen.getByText('Test Brand Private Limited')).toBeInTheDocument();
     const facts = screen.getByText('Net to ValueSkins', { selector: 'dt' }).closest('dl')!;
     expect(facts).toHaveTextContent('Razorpay fee₹20.89');
@@ -546,6 +532,38 @@ describe('/owner/deals/<id>', () => {
     expect(document.querySelector('a[href^="/admin"]')).toBeNull();
   });
 
+  it('opens the drawer on the Deals tab, behind the table, and Escape closes it keeping the range', async () => {
+    setSearch('range=last-month');
+    mockApi({
+      'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
+      'GET /owner/deals': list([row()]),
+      [`GET /owner/deals/${DEAL_ID}`]: detail(),
+    });
+    renderWithProviders(<OwnerPage tab="deals" dealId={DEAL_ID} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Deal' });
+    expect(screen.getByRole('heading', { level: 1, name: 'Deals' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Deals table' })).toBeInTheDocument();
+    await waitFor(() => expect(dialog).toHaveFocus());
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(nav.replace).toHaveBeenCalledWith('/owner/deals?range=last-month');
+  });
+
+  it('links a deal in the table to its drawer address with the range and filters', async () => {
+    setSearch('range=last-month&status=COMPLETED');
+    mockApi({
+      'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
+      'GET /owner/deals': list([row()]),
+    });
+    renderWithProviders(<OwnerPage tab="deals" />);
+    const link = await screen.findByRole('link', { name: 'VS7K2M9P' });
+    expect(link).toHaveAttribute(
+      'href',
+      `/owner/deals/${DEAL_ID}?range=last-month&status=COMPLETED`,
+    );
+  });
+
   it('keeps every section open on a phone, with its heading', async () => {
     const phone = (query: string) => ({
       matches: query.includes('max-width: 767px'),
@@ -559,7 +577,7 @@ describe('/owner/deals/<id>', () => {
       ...OWNER_PEOPLE_EMPTY,
       [`GET /owner/deals/${DEAL_ID}`]: detail(),
     });
-    renderWithProviders(<OwnerDealPage id={DEAL_ID} />);
+    renderWithProviders(<OwnerPage tab="deals" dealId={DEAL_ID} />);
     await screen.findByRole('heading', { name: 'Test kurta reel' });
     for (const name of [
       'Fee payment',
@@ -582,7 +600,7 @@ describe('/owner/deals/<id>', () => {
         deal: row({ hidden: true, hiddenAt: '2026-10-08T05:00:00.000Z' }),
       }),
     });
-    renderWithProviders(<OwnerDealPage id={DEAL_ID} />);
+    renderWithProviders(<OwnerPage tab="deals" dealId={DEAL_ID} />);
     expect(await screen.findByText('Hidden from totals')).toBeInTheDocument();
   });
 
@@ -592,7 +610,7 @@ describe('/owner/deals/<id>', () => {
       ...OWNER_PEOPLE_EMPTY,
       [`GET /owner/deals/${DEAL_ID}`]: apiError(404, 'NOT_FOUND', 'Not found'),
     });
-    renderWithProviders(<OwnerDealPage id={DEAL_ID} />);
+    renderWithProviders(<OwnerPage tab="deals" dealId={DEAL_ID} />);
     expect(await screen.findByText('We could not load this deal')).toBeInTheDocument();
   });
 
@@ -600,7 +618,7 @@ describe('/owner/deals/<id>', () => {
     mockApi({
       'GET /owner/me': apiError(401, 'UNAUTHENTICATED', 'Owner login required'),
     });
-    renderWithProviders(<OwnerDealPage id={DEAL_ID} />);
+    renderWithProviders(<OwnerPage tab="deals" dealId={DEAL_ID} />);
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/owner/login'));
   });
 });

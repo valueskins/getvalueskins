@@ -6,6 +6,7 @@ export const nav = {
   push: vi.fn(),
   pathname: '/',
   search: new URLSearchParams(),
+  params: {} as Record<string, string | string[]>,
 };
 
 export function setSearch(query: string) {
@@ -17,4 +18,5 @@ export function resetNav() {
   nav.push.mockReset();
   nav.pathname = '/';
   nav.search = new URLSearchParams();
+  nav.params = {};
 }

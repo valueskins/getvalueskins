@@ -14,10 +14,16 @@ import {
 import { useOwnerUsersSummary } from './ownerApi';
 
 /**
- * Creators and brands on /owner (SPEC 12a): totals and breakdowns, sign-ups by month, then the
- * list of every creator and every brand. The range is on the sign-up date here.
+ * The Creators tab and the Brands tab of /owner (SPEC 12a): totals and breakdowns, then the list
+ * of every creator or every brand. Sign-ups by month sit on the Creators tab. The range is on the sign-up date here.
  */
-export function OwnerPeopleSection({ range }: { range: OwnerDateRange | null }) {
+export function OwnerPeopleSection({
+  which,
+  range,
+}: {
+  which: 'creators' | 'brands';
+  range: OwnerDateRange | null;
+}) {
   const summary = useOwnerUsersSummary(range);
   useOwnerSessionExpiry(summary.error);
   const data = summary.data;
@@ -25,7 +31,7 @@ export function OwnerPeopleSection({ range }: { range: OwnerDateRange | null }) 
     <section className="owner-section" aria-labelledby="owner-people-heading">
       <div className="owner-section-head">
         <h2 id="owner-people-heading" className="hm-h3">
-          Creators and brands
+          {which === 'creators' ? 'Creators' : 'Brands'}
         </h2>
         <p className="hm-small">
           By the date people signed up. Dates in India Standard Time. Money leaves out hidden deals.
@@ -53,23 +59,31 @@ export function OwnerPeopleSection({ range }: { range: OwnerDateRange | null }) 
         </div>
       ) : (
         <>
-          <OwnerCreatorsSummary creators={data.creators} />
-          <OwnerBrandsSummary brands={data.brands} />
-          <div className="owner-people">
-            <h3 className="hm-h3">Sign-ups month by month</h3>
-            {data.months.length === 0 ? (
-              <p className="owner-panel owner-empty">No sign-ups in this range yet</p>
-            ) : (
-              <>
-                <OwnerSignupChart months={data.months} />
-                <OwnerSignupTable months={data.months} />
-              </>
-            )}
-          </div>
+          {which === 'creators' ? (
+            <OwnerCreatorsSummary creators={data.creators} />
+          ) : (
+            <OwnerBrandsSummary brands={data.brands} />
+          )}
+          {which === 'creators' ? (
+            <div className="owner-people">
+              <h3 className="hm-h3">Sign-ups month by month</h3>
+              {data.months.length === 0 ? (
+                <p className="owner-panel owner-empty">No sign-ups in this range yet</p>
+              ) : (
+                <>
+                  <OwnerSignupChart months={data.months} />
+                  <OwnerSignupTable months={data.months} />
+                </>
+              )}
+            </div>
+          ) : null}
         </>
       )}
-      <OwnerCreatorsList range={range} />
-      <OwnerBrandsList range={range} />
+      {which === 'creators' ? (
+        <OwnerCreatorsList range={range} />
+      ) : (
+        <OwnerBrandsList range={range} />
+      )}
     </section>
   );
 }

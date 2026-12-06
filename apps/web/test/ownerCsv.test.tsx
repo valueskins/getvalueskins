@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import OwnerPage from '@/app/owner/page';
+import { OwnerPage } from './helpers/ownerPage';
 import { apiError, mockApi } from './helpers/api';
 import { setSearch } from './helpers/nav';
 import { OWNER_PEOPLE_EMPTY } from './helpers/ownerPeople';
@@ -91,18 +91,24 @@ const button = async (name: string) =>
   screen.findByRole('button', { name: `Download CSV: ${name}` });
 
 describe('/owner Download CSV', () => {
-  it('has one button on each of the four tables', async () => {
-    mock();
-    renderWithProviders(<OwnerPage />);
-    for (const name of ['every deal', 'month by month', 'every creator', 'every brand']) {
+  it('has one button on each of the four tables, each on its own tab', async () => {
+    for (const [tab, name] of [
+      ['deals', 'every deal'],
+      ['overview', 'month by month'],
+      ['creators', 'every creator'],
+      ['brands', 'every brand'],
+    ] as const) {
+      mock();
+      const view = renderWithProviders(<OwnerPage tab={tab} />);
       expect(await button(name)).toBeInTheDocument();
+      view.unmount();
     }
   });
 
   it('downloads the deals for the range and filters on screen, under the shared file name', async () => {
     setSearch('range=custom&from=2026-10-01&to=2026-10-05&status=COMPLETED&q=kurta&hidden=true');
     const api = mock();
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
     fireEvent.click(await button('every deal'));
     await waitFor(() => expect(saved).toHaveLength(1));
     const url = lastUrl(api.fetchMock, '/owner/export/deals');
@@ -119,7 +125,7 @@ describe('/owner Download CSV', () => {
 
   it('names an all-time file all-time and sends no filter that is not set', async () => {
     const api = mock();
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
     fireEvent.click(await button('month by month'));
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(lastUrl(api.fetchMock, '/owner/export/months').search).toBe('');
@@ -129,7 +135,7 @@ describe('/owner Download CSV', () => {
   it('downloads the creators and brands with their own filters', async () => {
     setSearch('range=custom&from=2026-09-01&to=2026-09-30&cq=anu&city=Pune&onboarded=true&bq=acme');
     const api = mock();
-    renderWithProviders(<OwnerPage />);
+    const view = renderWithProviders(<OwnerPage tab="creators" />);
     fireEvent.click(await button('every creator'));
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(
@@ -143,6 +149,8 @@ describe('/owner Download CSV', () => {
     });
     expect(saved[0]!.name).toBe('valueskins-creators-2026-09-01-2026-09-30.csv');
 
+    view.unmount();
+    renderWithProviders(<OwnerPage tab="brands" />);
     fireEvent.click(await button('every brand'));
     await waitFor(() => expect(saved).toHaveLength(2));
     expect(Object.fromEntries(lastUrl(api.fetchMock, '/owner/export/brands').searchParams)).toEqual(
@@ -163,7 +171,7 @@ describe('/owner Download CSV', () => {
         'This file would have more than 20,000 rows. Choose a shorter date range or add a filter.',
       ),
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="deals" />);
     fireEvent.click(await button('every deal'));
     const section = screen.getByRole('region', { name: 'Every deal' });
     const alert = await within(section).findByRole('alert');
@@ -177,7 +185,7 @@ describe('/owner Download CSV', () => {
     const api = mock({
       'GET /owner/export/creators': apiError(401, 'UNAUTHENTICATED', 'Log in again'),
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="creators" />);
     fireEvent.click(await button('every creator'));
     await waitFor(() => expect(api.called('GET /owner/export/creators')).toHaveLength(1));
     expect(saved).toHaveLength(0);

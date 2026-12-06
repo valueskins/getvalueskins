@@ -5,13 +5,13 @@ import {
   OWNER_PROGRESS_GROUPS,
   type OwnerProgressGroup,
 } from '@valueskins/shared';
-import Link from 'next/link';
 import { StatusBadge } from '@/components/deal/StatusBadge';
 import { LoadError } from '@/components/ui/LoadError';
 import { Money } from '@/components/ui/Money';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { at } from '@/lib/dealView';
 import { formatCount } from '@/lib/format';
+import { OwnerDealLink } from './OwnerDealLink';
 import { useOwnerSessionExpiry } from './OwnerFrame';
 import { useOwnerInProgress } from './ownerApi';
 
@@ -58,9 +58,7 @@ function GroupBlock({ group }: { group: OwnerProgressGroup }) {
                   <tr key={deal.id}>
                     <td data-label="Deal">
                       <div className="min-w-0">
-                        <Link href={`/owner/deals/${deal.id}`} className="idc t-mono">
-                          {deal.shortId}
-                        </Link>
+                        <OwnerDealLink id={deal.id}>{deal.shortId}</OwnerDealLink>
                         <p className="owner-cell-title">{deal.title ?? 'Untitled draft'}</p>
                       </div>
                     </td>

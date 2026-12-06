@@ -1,9 +1,9 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { OWNER_LOGIN_CODE_SENT } from '@valueskins/shared';
-import OwnerPage from '@/app/owner/page';
+import { OwnerPage } from './helpers/ownerPage';
 import OwnerLoginPage from '@/app/owner/login/page';
 import { metadata } from '@/app/owner/layout';
 import { apiError, json, mockApi } from './helpers/api';
@@ -119,21 +119,28 @@ describe('/owner/login', () => {
 describe('/owner', () => {
   it('goes to /owner/login without an owner session', async () => {
     mockApi({ 'GET /owner/me': NOT_LOGGED_IN });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/owner/login'));
     expect(screen.queryByRole('heading', { name: 'Money' })).not.toBeInTheDocument();
   });
 
-  it('shows the header, Log out, the money section and every deal', async () => {
+  it('shows the sidebar with every tab and Log out, and the Overview with its money section', async () => {
     mockApi({
       'GET /owner/me': { ok: true },
       'GET /owner/summary': EMPTY_SUMMARY,
       'GET /owner/deals': { items: [], nextCursor: null, total: 0 },
     });
-    renderWithProviders(<OwnerPage />);
-    expect(await screen.findByRole('heading', { name: 'ValueSkins owner' })).toBeInTheDocument();
+    renderWithProviders(<OwnerPage tab="overview" />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Money' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Every deal' })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Owner' });
+    for (const name of ['Overview', 'Money', 'Deals', 'Creators', 'Brands', 'Health']) {
+      expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
+    }
+    expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Instagram/ })).not.toBeInTheDocument();
   });
@@ -143,7 +150,7 @@ describe('/owner', () => {
       'GET /owner/me': { ok: true },
       'POST /owner/logout': json(200, { ok: true }),
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Log out' }));
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/owner/login'));
     expect(api.called('POST /owner/logout')).toHaveLength(1);
@@ -154,7 +161,7 @@ describe('/owner', () => {
       'GET /owner/me': { ok: true },
       'POST /owner/logout': apiError(500, 'INTERNAL', 'Something went wrong'),
     });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Log out' }));
     expect(await screen.findByText('We could not log you out')).toBeInTheDocument();
     expect(nav.replace).not.toHaveBeenCalled();
@@ -162,7 +169,7 @@ describe('/owner', () => {
 
   it('shows a load error with Try again when the check fails for another reason', async () => {
     mockApi({ 'GET /owner/me': apiError(500, 'INTERNAL', 'Something went wrong') });
-    renderWithProviders(<OwnerPage />);
+    renderWithProviders(<OwnerPage tab="overview" />);
     expect(await screen.findByText('We could not load the owner page')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(nav.replace).not.toHaveBeenCalled();
