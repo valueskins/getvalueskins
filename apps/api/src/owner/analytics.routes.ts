@@ -1,5 +1,7 @@
 import {
   ownerBrandListQuerySchema,
+  ownerFunnelQuerySchema,
+  ownerLeaderboardsQuerySchema,
   ownerHealthQuerySchema,
   ownerInProgressQuerySchema,
   ownerCreatorListQuerySchema,
@@ -14,8 +16,10 @@ import type { ApiContext } from '../context.js';
 import { ownerDealVisibilityLimiter } from '../rateLimit/limiters.js';
 import { requireOwner } from './guard.js';
 import { getOwnerDeal, listOwnerDeals } from './deals.js';
+import { ownerFunnel } from './funnel.js';
 import { ownerHealth } from './health.js';
 import { hideDeal, unhideDeal } from './hidden.js';
+import { ownerLeaderboards } from './leaderboards.js';
 import { ownerMoneyInProgress } from './progress.js';
 import { listOwnerBrands, listOwnerCreators, ownerUsersSummary } from './people.js';
 import { UNAVAILABLE, type OwnerRazorpay } from './razorpayData.js';
@@ -88,6 +92,28 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
       const range = query.from && query.to ? { from: query.from, to: query.to } : null;
       res.set('Cache-Control', 'no-store');
       res.json(await ownerHealth(range, ctx.now()));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/funnel', guard, async (req, res, next) => {
+    try {
+      const query = ownerFunnelQuerySchema.parse(req.query);
+      const range = query.from && query.to ? { from: query.from, to: query.to } : null;
+      res.set('Cache-Control', 'no-store');
+      res.json(await ownerFunnel(range));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/leaderboards', guard, async (req, res, next) => {
+    try {
+      const query = ownerLeaderboardsQuerySchema.parse(req.query);
+      const range = query.from && query.to ? { from: query.from, to: query.to } : null;
+      res.set('Cache-Control', 'no-store');
+      res.json(await ownerLeaderboards(range));
     } catch (error) {
       next(error);
     }

@@ -291,10 +291,20 @@ describe('/owner every deal', () => {
     });
     renderWithProviders(<OwnerPage />);
     const before = summaryCount(api.fetchMock);
+    const calls = (path: string) =>
+      api.fetchMock.mock.calls.filter(([input]) => String(input).includes(path)).length;
+    await screen.findByRole('region', { name: 'Deal funnel' });
+    await waitFor(() => expect(calls('/owner/funnel')).toBeGreaterThan(0));
+    await waitFor(() => expect(calls('/owner/leaderboards')).toBeGreaterThan(0));
+    const funnelBefore = calls('/owner/funnel');
+    const boardsBefore = calls('/owner/leaderboards');
     fireEvent.click(await screen.findByRole('button', { name: 'Hide from totals: VS7K2M9P' }));
     expect(await screen.findByText('No deals yet')).toBeInTheDocument();
     expect(api.called(`POST /owner/deals/${DEAL_ID}/hide`)).toHaveLength(1);
     await waitFor(() => expect(summaryCount(api.fetchMock)).toBeGreaterThan(before));
+    // The funnel and the leaderboards leave the hidden deal out too, so they load again.
+    await waitFor(() => expect(calls('/owner/funnel')).toBeGreaterThan(funnelBefore));
+    await waitFor(() => expect(calls('/owner/leaderboards')).toBeGreaterThan(boardsBefore));
   });
 
   it('greys out a hidden deal and Show again brings it back', async () => {
