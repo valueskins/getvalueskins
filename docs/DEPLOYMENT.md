@@ -1040,3 +1040,25 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 **Money in progress and platform health.** No migration and no environment variable change, so there is nothing to run before deploying and nothing to set at Render, Netlify, Vercel or Razorpay. Money in progress is always right now and ignores the date range; platform health follows it, except open disputes. Webhook events are counted with hidden deals in them because a stored event has no deal. To check it: open `/owner`, and compare a group's count with the deals in that status on `/admin/deals`.
 
 **Deal funnel and leaderboards.** No migration and no environment variable change, so there is nothing to run before deploying and nothing to set at Render, Netlify, Vercel or Razorpay. The funnel follows the range by the date a deal was created and the leaderboards by the date the fee was paid. To check it: open `/owner`, set the range to All time, and compare Fee paid in the funnel with Paid deals in the Money cards. With any other range they differ, because the funnel goes by the date the deal was created and the Money cards by the date the fee was paid.
+
+**CSV downloads.** No migration and no environment variable change. Each of the four tables has a **Download CSV** button (SPEC 12a): the file holds the range and filters on screen, up to 20,000 rows (a bigger one is refused with a message to choose a shorter range), 30 downloads an hour. The files hold email addresses of creators and brands, so keep them off shared drives. They never hold a UPI ID. Nothing is stored on the server: each file is built when asked for.
+
+**All the owner steps, in order.** Do these once for a new environment, then use the checks below after every deploy.
+
+1. Run `pnpm db:migrate` against the database (section 21.4). The owner page needs migrations 0014 to 0017; later changes to the owner page add none. On production, do this by hand before the deploy.
+2. Set `OWNER_EMAIL` on `valueskins-api` at Render (and on `valueskins-api-staging` for staging). Save, and wait for the service to restart. Never put the address in the repository.
+3. Make sure `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set (read only use). Without them the page works and the Razorpay numbers say "Razorpay data could not be loaded".
+4. Make sure email works (`EMAIL_FROM`, Resend), because the login code arrives by email.
+5. Open `https://valueskins.com/owner`, **Send code**, enter the emailed code and **Log in**.
+6. Nothing at Netlify, Vercel, DNS or Meta changes for the owner page. There is no sitemap and no link to it, on purpose.
+
+**What to check after every deploy.** Five minutes, on staging first and then on production.
+
+1. Open `/owner/login`, log in with a code, and land on `/owner`. A wrong code stays on the page with a plain message.
+2. Every section loads, with no "Could not load" message: Money, Settlements, Money in progress, Platform health, Deal funnel, Leaderboards, Every deal, Creators and brands.
+3. Set the range to All time. Fee paid in the funnel equals Paid deals in the Money cards.
+4. Click **Download CSV** on Month by month with the range All time and open the file in a spreadsheet. The Paid deals and Revenue columns add up to Paid deals and ValueSkins revenue in the Money cards. Then download Every deal: it has one row for each deal in the table, with the same columns.
+5. View page source of `/owner`: it has `noindex`. The site has no sitemap, so `/sitemap.xml` is a 404.
+6. Open `/owner/deals/<id>` for any deal and go back with the link at the top.
+7. **Log out**. `/owner` goes to `/owner/login`, and a download link opened in the same browser answers 401.
+8. On a phone (or a 390 pixel window): no sideways scroll, tables are stacked cards, and the buttons are easy to tap.
