@@ -1,4 +1,4 @@
-/** The creators and brands routes of /owner with nobody in them, for tests of the other sections. */
+/** The routes of the /owner sections below the money, with nothing in them, for tests of the rest. */
 export const OWNER_PEOPLE_EMPTY = {
   'GET /owner/users/summary': {
     range: { from: null, to: null },
@@ -27,6 +27,27 @@ export const OWNER_PEOPLE_EMPTY = {
       byBillingState: [],
     },
     months: [],
+  },
+  'GET /owner/in-progress': {
+    groups: [
+      'ADVANCE_DUE',
+      'ADVANCE_RECORDED',
+      'ADVANCE_PAID',
+      'CONTENT',
+      'FINAL_DUE',
+      'FINAL_RECORDED',
+      'DISPUTED',
+    ].map((key) => ({ key, count: 0, owedPaise: 0, deals: [] })),
+    totalCount: 0,
+    totalOwedPaise: 0,
+  },
+  'GET /owner/health': {
+    range: { from: null, to: null },
+    openDisputes: { total: 0, rows: [] },
+    failedPayments: { total: 0, rows: [] },
+    notReceived: { total: 0, rows: [] },
+    failedEmails: { total: 0, byProvider: [], rows: [] },
+    webhooks: { withError: 0, neverProcessed: 0, rows: [] },
   },
   'GET /owner/creators': { items: [], nextCursor: null, total: 0 },
   'GET /owner/brands': { items: [], nextCursor: null, total: 0 },

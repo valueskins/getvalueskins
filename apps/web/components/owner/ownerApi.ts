@@ -8,6 +8,8 @@ import type {
   OwnerDateRange,
   OwnerDealDetailResponse,
   OwnerDealListResponse,
+  OwnerHealthResponse,
+  OwnerInProgressResponse,
   OwnerSettlementsResponse,
   OwnerSummaryResponse,
   OwnerUsersSummaryResponse,
@@ -33,6 +35,11 @@ export const ownerKeys = {
     ] as const,
   deal: (id: string) => ['owner', 'deal', id] as const,
   settlements: ['owner', 'settlements'] as const,
+  /** Money in progress and platform health, so hiding a deal reloads both with one call. */
+  progress: ['owner', 'progress'] as const,
+  inProgress: ['owner', 'progress', 'in-progress'] as const,
+  health: (range: OwnerDateRange | null) =>
+    ['owner', 'progress', 'health', range?.from ?? null, range?.to ?? null] as const,
   /** Everything of the creators and brands section, so one call reloads all of it. */
   people: ['owner', 'people'] as const,
   peopleSummary: (range: OwnerDateRange | null) =>
@@ -183,5 +190,21 @@ export function useOwnerBrands(filter: OwnerBrandFilter, cursor: string | null) 
       return api<OwnerBrandListResponse>('GET', withQuery('/owner/brands', search));
     },
     placeholderData: keepPreviousData,
+  });
+}
+
+/** GET /api/owner/in-progress: what creators are still owed, by stage, right now. */
+export function useOwnerInProgress() {
+  return useQuery({
+    queryKey: ownerKeys.inProgress,
+    queryFn: () => api<OwnerInProgressResponse>('GET', '/owner/in-progress'),
+  });
+}
+
+/** GET /api/owner/health: what went wrong in the range (open disputes are always right now). */
+export function useOwnerHealth(range: OwnerDateRange | null) {
+  return useQuery({
+    queryKey: ownerKeys.health(range),
+    queryFn: () => api<OwnerHealthResponse>('GET', withQuery('/owner/health', rangeSearch(range))),
   });
 }
