@@ -40,6 +40,7 @@ export function OwnerPeopleSection({ range }: { range: OwnerDateRange | null }) 
       ) : !data ? (
         <div
           className="owner-cards"
+          role="status"
           aria-busy="true"
           aria-label="Loading the creator and brand numbers"
         >

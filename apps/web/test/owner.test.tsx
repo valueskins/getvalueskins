@@ -188,7 +188,12 @@ describe('the owner pages stay private', () => {
     walk(join(root, 'app'));
     walk(join(root, 'components'));
     walk(join(root, 'lib'));
+    walk(join(root, 'content'));
+    // The emails the API sends are public text too.
+    walk(join(root, '..', 'api', 'src', 'email'));
     const linking = files.filter((f) => /["'`]\/owner/.test(readFileSync(f, 'utf8')));
     expect(linking.map((f) => relative(root, f))).toEqual([]);
+    expect(files.some((f) => f.includes(join('api', 'src', 'email')))).toBe(true);
+    expect(files.some((f) => f.includes(join('web', 'content')))).toBe(true);
   });
 });

@@ -72,7 +72,7 @@ export function OwnerFrame({ children }: { children: ReactNode }) {
     return (
       <>
         <OwnerHeader />
-        <main id="main" className="owner-main" aria-busy="true" aria-label="Loading">
+        <main id="main" className="owner-main" role="status" aria-busy="true" aria-label="Loading">
           <Skeleton className="h-10 w-64 max-w-full" />
           <Skeleton className="h-4 w-80 max-w-full" />
         </main>

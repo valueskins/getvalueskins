@@ -125,7 +125,12 @@ export function OwnerInProgress() {
           onRetry={() => void query.refetch()}
         />
       ) : !data ? (
-        <div className="owner-panel" aria-busy="true" aria-label="Loading money in progress">
+        <div
+          className="owner-panel"
+          role="status"
+          aria-busy="true"
+          aria-label="Loading money in progress"
+        >
           <Skeleton className="h-5 w-2/3" />
           <Skeleton className="mt-3 h-5 w-1/2" />
           <Skeleton className="mt-3 h-5 w-3/4" />

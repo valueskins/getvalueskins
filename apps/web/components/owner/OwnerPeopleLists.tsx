@@ -48,6 +48,21 @@ function useDebouncedChange(text: string, current: string, apply: (value: string
   }, [text]);
 }
 
+/**
+ * Puts the URL's value back in the box when the URL changes by some other way (a leaderboard link,
+ * the back button). A box whose cleaned text already matches is left alone, so typing is not cut.
+ */
+function useSyncedBox(
+  box: string,
+  urlValue: string,
+  clean: (value: string) => string,
+  set: (value: string) => void,
+) {
+  useEffect(() => {
+    if (clean(box) !== urlValue) set(urlValue);
+  }, [urlValue]);
+}
+
 function none(text: string) {
   return <span className="c-ink-3">{text}</span>;
 }
@@ -247,7 +262,12 @@ function ListFrame<T>({
   }
   if (!data) {
     return (
-      <div className="owner-panel" aria-busy="true" aria-label={`Loading the ${noun[1]}`}>
+      <div
+        className="owner-panel"
+        role="status"
+        aria-busy="true"
+        aria-label={`Loading the ${noun[1]}`}
+      >
         <Skeleton className="h-5 w-2/3" />
         <Skeleton className="mt-3 h-5 w-1/2" />
         <Skeleton className="mt-3 h-5 w-3/4" />
@@ -339,6 +359,8 @@ export function OwnerCreatorsList({ range }: { range: OwnerDateRange | null }) {
   };
   const [search, setSearch] = useState(filter.q);
   const [city, setCity] = useState(filter.city);
+  useSyncedBox(search, filter.q, cleanSearch, setSearch);
+  useSyncedBox(city, filter.city, cleanCity, setCity);
   const go = (changes: Parameters<typeof ownerFilterHref>[1]) =>
     router.replace(ownerFilterHref(params, changes));
 
@@ -416,6 +438,7 @@ export function OwnerBrandsList({ range }: { range: OwnerDateRange | null }) {
   const params = useSearchParams();
   const filter: OwnerBrandFilter = { range, q: cleanSearch(params?.get('bq') ?? '') };
   const [search, setSearch] = useState(filter.q);
+  useSyncedBox(search, filter.q, cleanSearch, setSearch);
 
   useDebouncedChange(cleanSearch(search), filter.q, (value) =>
     router.replace(ownerFilterHref(params, { bq: value })),

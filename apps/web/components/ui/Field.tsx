@@ -18,6 +18,8 @@ interface FieldProps {
   help?: ReactNode;
   /** Added under the help text, never in place of it. */
   error?: string | null;
+  /** Read the error out when it appears (a form the person has just submitted). */
+  announce?: boolean;
   /** Shown at the right of the label row, for example a character counter. */
   aside?: ReactNode;
   children: ReactNode;
@@ -36,6 +38,7 @@ export function Field({
   optional,
   help,
   error,
+  announce,
   aside,
   children,
   className,
@@ -63,7 +66,7 @@ export function Field({
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} className="field-error">
+        <p id={`${id}-error`} className="field-error" role={announce ? 'alert' : undefined}>
           <Icon name="warningCircle" size={16} />
           {error}
         </p>
