@@ -17,7 +17,7 @@ const LABEL = Object.fromEntries(OWNER_FUNNEL_STAGES.map((s) => [s.key, s.label]
   string
 >;
 
-/** "1.5 days", "1 day" or "Not enough deals" for an average number of days. */
+/** "1.5 days", "1 day" or "No deals yet" for an average number of days. */
 export function averageDaysText(days: number | null): string {
   if (days === null) return 'No deals yet';
   return days === 1 ? '1 day' : `${days.toLocaleString('en-IN')} days`;
