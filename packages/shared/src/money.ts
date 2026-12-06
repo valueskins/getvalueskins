@@ -62,6 +62,16 @@ export function averagePaise(totalPaise: number, count: number): number {
 }
 
 /**
+ * `part` as a percentage of `whole`, to one decimal place (half up), or null when `whole` is 0.
+ * Used by the owner page (SPEC 12a) for the take rate and the completion rate: analytics ratios,
+ * never a deal amount. Integer arithmetic only.
+ */
+export function percentToTenth(part: number, whole: number): number | null {
+  if (whole === 0) return null;
+  return roundHalfUp(part * 1000, whole) / 10;
+}
+
+/**
  * What a brand still owes a creator on one deal: the creator's share minus the direct payments the
  * creator confirmed, never below zero. Used by the owner page (SPEC 12a): an analytics figure,
  * never a deal amount.

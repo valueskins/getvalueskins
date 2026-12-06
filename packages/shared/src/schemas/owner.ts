@@ -89,6 +89,41 @@ export const ownerSummaryMonthSchema = z.object({
 
 export type OwnerSummaryMonth = z.infer<typeof ownerSummaryMonthSchema>;
 
+/** A percentage to one decimal; null when there is nothing to divide by. */
+const percentTenth = z.number().nonnegative().nullable();
+
+/**
+ * The headline numbers of one period (SPEC 12a). `netRevenuePaise` is the fee before GST minus
+ * Razorpay's fees, or null when Razorpay data could not be loaded. `takeRatePercent` is revenue
+ * over total deal value, null when that is 0. `completionRatePercent` is, of the deals published
+ * in the period, the share that reached Completed, null when none were published.
+ */
+export const ownerPeriodNumbersSchema = z.object({
+  netRevenuePaise: netPaise,
+  totalDealValuePaise: paise,
+  paidDeals: z.number().int().nonnegative(),
+  takeRatePercent: percentTenth,
+  completionRatePercent: percentTenth,
+});
+
+export type OwnerPeriodNumbers = z.infer<typeof ownerPeriodNumbersSchema>;
+
+/** One point of a trend series. Empty days, weeks and months are 0, never missing (SPEC 12a). */
+export const ownerSeriesPointSchema = z.object({
+  /** `YYYY-MM-DD` (the Monday for a week) or `YYYY-MM` for a month, in India Standard Time. */
+  start: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/),
+  paidDeals: z.number().int().nonnegative(),
+  totalDealValuePaise: paise,
+  revenuePaise: paise,
+  gstPaise: paise,
+  creatorsEarnedPaise: paise,
+  netRevenuePaise: netPaise,
+  takeRatePercent: percentTenth,
+  completionRatePercent: percentTenth,
+});
+
+export type OwnerSeriesPoint = z.infer<typeof ownerSeriesPointSchema>;
+
 /** The money cards and the months of GET /api/owner/summary. Definitions in SPEC 12a. */
 export const ownerSummaryResponseSchema = z.object({
   range: z.object({ from: z.string().nullable(), to: z.string().nullable() }),
@@ -108,6 +143,17 @@ export const ownerSummaryResponseSchema = z.object({
     netPaise,
   }),
   months: z.array(ownerSummaryMonthSchema),
+  /** The period compared with; null for all time, which has none. */
+  previousRange: z.object({ from: z.string(), to: z.string() }).nullable(),
+  /** The headline numbers for the range. */
+  current: ownerPeriodNumbersSchema,
+  /** The same numbers for the previous period; null for all time. */
+  previous: ownerPeriodNumbersSchema.nullable(),
+  /** The numbers over the range, one point per day, week or month. */
+  series: z.object({
+    bucket: z.enum(['day', 'week', 'month']),
+    points: z.array(ownerSeriesPointSchema),
+  }),
 });
 
 export type OwnerSummaryResponse = z.infer<typeof ownerSummaryResponseSchema>;

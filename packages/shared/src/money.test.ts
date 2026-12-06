@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { COMMISSION_PERCENT_BPS, MIN_BUDGET_PAISE } from './config.js';
 import {
+  percentToTenth,
   MoneyError,
   computeBreakdown,
   formatInr,
@@ -370,5 +371,23 @@ describe('owedPaise', () => {
     expect(() => owedPaise(1.5, 0)).toThrow(MoneyError);
     expect(() => owedPaise(100, -1)).toThrow(MoneyError);
     expect(() => owedPaise(Number.MAX_SAFE_INTEGER + 1, 0)).toThrow(MoneyError);
+  });
+});
+
+describe('percentToTenth', () => {
+  it('rounds half up to one decimal', () => {
+    expect(percentToTenth(1, 3)).toBe(33.3);
+    expect(percentToTenth(2, 3)).toBe(66.7);
+    expect(percentToTenth(1, 8)).toBe(12.5);
+    expect(percentToTenth(1, 16)).toBe(6.3);
+    expect(percentToTenth(5, 5)).toBe(100);
+    expect(percentToTenth(0, 7)).toBe(0);
+  });
+  it('is null when there is nothing to divide by', () => {
+    expect(percentToTenth(0, 0)).toBeNull();
+    expect(percentToTenth(5, 0)).toBeNull();
+  });
+  it('stays exact for large amounts', () => {
+    expect(percentToTenth(300_000, 3_833_300)).toBe(7.8);
   });
 });
