@@ -1054,6 +1054,8 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 
 **The dashboard frame.** `/owner` is now six tabs (SPEC 12a): `/owner`, `/owner/money`, `/owner/deals`, `/owner/creators`, `/owner/brands` and `/owner/health`, with a sidebar and a sticky top bar. No migration, no environment variable change and nothing to set at Render, Netlify, Vercel or Razorpay. The web build gains the `recharts` package. It needs no change to the content security policy: it draws SVG and runs no script of its own. The Leaderboards section is gone from the page and the API route stays. A link to `/owner/deals/<id>` opens the Deals tab with that deal in a drawer. To check it: open each tab from the sidebar, set a range and see it stay in the address when you change tab, and open a deal from Every deal and close it with Escape.
 
+**Comparison and trends (API).** The owner summary answers a previous period and a series, the funnel answers hours between stages, and `GET /owner/attention` is new (SPEC 12a). API only: no migration, no environment variable change and nothing to set at Render, Netlify, Vercel or Razorpay. Nothing shows on the page yet; the web uses them in a later step. To check it, with the owner cookie from a logged-in browser: open `/api/owner/summary?from=2026-12-01&to=2026-12-06` and see `previousRange` is 1 to 6 November and `series.bucket` is `day`; open `/api/owner/attention` and see only things that exist.
+
 **What to check after every deploy.** Five minutes, on staging first and then on production.
 
 1. Open `/owner/login`, log in with a code, and land on `/owner`. A wrong code stays on the page with a plain message.
