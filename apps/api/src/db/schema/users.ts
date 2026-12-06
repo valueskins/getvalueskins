@@ -87,6 +87,8 @@ export const users = pgTable(
   (t) => [
     index('users_role_idx').on(t.role),
     index('users_deleted_at_idx').on(t.deletedAt),
+    // The owner creators and brands lists and counts filter by role and sign-up date (SPEC 12a).
+    index('users_role_created_at_idx').on(t.role, t.createdAt),
     // username is only guaranteed unique among Instagram-linked accounts; a future
     // email-only login may auto-derive usernames that collide (V0_LAUNCH 2.1).
     uniqueIndex('users_username_unique_idx')
