@@ -155,3 +155,8 @@ export const DEAL_DESCRIPTION_TEMPLATE = [
   '',
   'Additional notes:',
 ].join('\n');
+
+// Guide for brands (docs/BARTER_PLAN.md sections 2 and 9): a required tick when a deal is published
+/** The label of the required tick box above Publish, in the post-a-deal form. */
+export const GUIDE_TICK_LABEL = 'I have read the Guide for brands';
+export const GUIDE_NOT_TICKED_MESSAGE = `Tick '${GUIDE_TICK_LABEL}' to publish`;
