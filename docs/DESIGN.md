@@ -377,6 +377,8 @@ All of this uses the home page's tokens. Where the home page has no example it i
 
 ### 5.12 Owner page (`/owner`, `apps/web/app/owner/owner.css`)
 
+The dashboard brief in section 5.13 replaces this section tab by tab; where they disagree, 5.13 wins for every screen already rebuilt.
+
 - The home page look (`.hm`) with its own bar, on `--hm-*` tokens only. The page title uses the display cut (`.hm-h2`); section headings are `.hm-h3` with a 14px `--hm-ink-3` line under them.
 - The date range is a row of outline pills with a `--hm-line-field` edge, ink with `--hm-bg` text when selected (`aria-pressed`), as in section 5.4. Custom adds two labelled date fields and an Apply pill.
 - Number cards are flat surface cards, 16px radius, a 1px `--hm-line` edge and no shadow, as in the dense admin variant: a 14px label, a 22px tabular amount and a 14px line saying what it counts. One column on a phone, two from 560 pixels, four from 1000.

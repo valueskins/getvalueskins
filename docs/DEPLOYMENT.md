@@ -1039,7 +1039,7 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 
 **Money in progress and platform health.** No migration and no environment variable change, so there is nothing to run before deploying and nothing to set at Render, Netlify, Vercel or Razorpay. Money in progress is always right now and ignores the date range; platform health follows it, except open disputes. Webhook events are counted with hidden deals in them because a stored event has no deal. To check it: open `/owner`, and compare a group's count with the deals in that status on `/admin/deals`.
 
-**Deal funnel and leaderboards.** No migration and no environment variable change, so there is nothing to run before deploying and nothing to set at Render, Netlify, Vercel or Razorpay. The funnel follows the range by the date a deal was created and the leaderboards by the date the fee was paid. To check it: open `/owner`, set the range to All time, and compare Fee paid in the funnel with Paid deals in the Money cards. With any other range they differ, because the funnel goes by the date the deal was created and the Money cards by the date the fee was paid.
+**Deal funnel and leaderboards.** (The leaderboards are no longer on the page; see the dashboard note below.) No migration and no environment variable change, so there is nothing to run before deploying and nothing to set at Render, Netlify, Vercel or Razorpay. The funnel follows the range by the date a deal was created and the leaderboards by the date the fee was paid. To check it: open `/owner/deals`, set the range to All time, and compare Fee paid in the funnel with Paid deals in the Money cards on `/owner`. With any other range they differ, because the funnel goes by the date the deal was created and the Money cards by the date the fee was paid.
 
 **CSV downloads.** No migration and no environment variable change. Each of the four tables has a **Download CSV** button (SPEC 12a): the file holds the range and filters on screen, up to 20,000 rows (a bigger one is refused with a message to choose a shorter range), 30 downloads an hour. The files hold email addresses of creators and brands, so keep them off shared drives. They never hold a UPI ID. Nothing is stored on the server: each file is built when asked for.
 
@@ -1052,13 +1052,15 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 5. Open `https://valueskins.com/owner`, **Send code**, enter the emailed code and **Log in**.
 6. Nothing at Netlify, Vercel, DNS or Meta changes for the owner page. There is no sitemap and no link to it, on purpose.
 
+**The dashboard frame.** `/owner` is now six tabs (SPEC 12a): `/owner`, `/owner/money`, `/owner/deals`, `/owner/creators`, `/owner/brands` and `/owner/health`, with a sidebar and a sticky top bar. No migration, no environment variable change and nothing to set at Render, Netlify, Vercel or Razorpay. The web build gains the `recharts` package. It needs no change to the content security policy: it draws SVG and runs no script of its own. The Leaderboards section is gone from the page and the API route stays. A link to `/owner/deals/<id>` opens the Deals tab with that deal in a drawer. To check it: open each tab from the sidebar, set a range and see it stay in the address when you change tab, and open a deal from Every deal and close it with Escape.
+
 **What to check after every deploy.** Five minutes, on staging first and then on production.
 
 1. Open `/owner/login`, log in with a code, and land on `/owner`. A wrong code stays on the page with a plain message.
-2. Every section loads, with no "Could not load" message: Money, Settlements, Money in progress, Platform health, Deal funnel, Leaderboards, Every deal, Creators and brands.
-3. Set the range to All time. Fee paid in the funnel equals Paid deals in the Money cards.
+2. Every tab loads, with no "Could not load" message: Overview (Money and Month by month), Money (Settlements and Money in progress), Deals (Deal funnel and Every deal), Creators, Brands and Health (Platform health).
+3. Set the range to All time. Fee paid in the funnel (Deals tab) equals Paid deals in the Money cards (Overview).
 4. Click **Download CSV** on Month by month with the range All time and open the file in a spreadsheet. The Paid deals and Revenue columns add up to Paid deals and ValueSkins revenue in the Money cards. Then download Every deal: it has one row for each deal in the table, with the same columns.
 5. View page source of `/owner`: it has `noindex`. The site has no sitemap, so `/sitemap.xml` is a 404.
-6. Open `/owner/deals/<id>` for any deal and go back with the link at the top.
+6. Open `/owner/deals/<id>` for any deal: the Deals tab opens with the deal in a drawer. Close it with Escape.
 7. **Log out**. `/owner` goes to `/owner/login`, and a download link opened in the same browser answers 401.
 8. On a phone (or a 390 pixel window): no sideways scroll, tables are stacked cards (Month by month scrolls inside its own box), and the buttons are easy to tap.
