@@ -70,7 +70,7 @@ Commands (from the repo root):
 - Production stays awake only from 07:00 to 01:00 India Standard Time on purpose (Render free hours). Scheduled jobs catch up when the service wakes: each job's last success is recorded in `job_runs`, and at startup every job whose scheduled time passed without a success since is run (`docs/SPEC.md` section 14).
 - The minimum deal budget is 2,000 rupees. Email goes through Resend first, then Brevo as overflow when Resend refuses because of a daily, monthly or rate limit or a server error. Each email records its provider in `email_log.provider`.
 - The Revision 11 payment ledger will not be built.
-- **Dev login** exists only when `NODE_ENV !== 'production'` and `ENABLE_DEV_LOGIN=true`. **Email-code sign-in** is for staging and tests only, never production.
+- **Dev login** exists only when `NODE_ENV !== 'production'` and `ENABLE_DEV_LOGIN=true`. **Email-code sign-in for users** (`AUTH_EMAIL_ENABLED`) is for staging and tests only, never production. The owner page's login (`docs/SPEC.md` section 12a) is separate: a code emailed only to `OWNER_EMAIL`, and it runs in production.
 
 ## 6. Product rules the code must always enforce
 
