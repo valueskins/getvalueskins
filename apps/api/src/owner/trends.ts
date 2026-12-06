@@ -18,8 +18,33 @@ import { db } from '../db/client.js';
 import { deals } from '../db/schema/index.js';
 import { notHiddenFromOwner } from './hidden.js';
 import { ownerRangeInstants } from './range.js';
-import type { OwnerRazorpay } from './razorpayData.js';
+import { UNAVAILABLE, type OwnerRazorpay } from './razorpayData.js';
 import { TOTALS, ownerSummary, razorpayFeesBy, toSafeInteger } from './summary.js';
+
+/**
+ * For one request: the fees Razorpay has answered are kept, and once an answer failed, no further
+ * payment is asked about, so the summary's several fee totals cost one failed attempt, not one each.
+ */
+function oncePerRequest(razorpay: OwnerRazorpay): OwnerRazorpay {
+  const known = new Map<string, number>();
+  let failed = false;
+  return {
+    ...razorpay,
+    async paymentFees(ids: string[]) {
+      const unknown = ids.filter((id) => !known.has(id));
+      if (unknown.length > 0) {
+        if (failed) return UNAVAILABLE;
+        const live = await razorpay.paymentFees(unknown);
+        if (live === UNAVAILABLE) {
+          failed = true;
+          return UNAVAILABLE;
+        }
+        for (const [id, fee] of live) known.set(id, fee);
+      }
+      return new Map(ids.map((id) => [id, known.get(id)!]));
+    },
+  };
+}
 
 /** A timestamp column's India Standard Time day, Monday of its week, or month, as text. */
 function bucketOf(column: PgColumn, bucket: OwnerSeriesBucket): SQL<string> {
@@ -167,14 +192,14 @@ export async function ownerSummaryWithTrends(
   now: Date,
   razorpay: OwnerRazorpay,
 ): Promise<OwnerSummaryResponse> {
-  const base = await ownerSummary(range, now, razorpay);
+  const asked = oncePerRequest(razorpay);
+  const base = await ownerSummary(range, now, asked);
   const previousRange = ownerPreviousRange(range);
   const { cards } = base;
-  const [completion, previous, trend] = await Promise.all([
-    completionRate(range),
-    previousRange ? periodNumbers(previousRange, razorpay) : Promise.resolve(null),
-    series(range, now, razorpay),
-  ]);
+  // One after the other, so a failed Razorpay answer is known before the next total asks again.
+  const trend = await series(range, now, asked);
+  const previous = previousRange ? await periodNumbers(previousRange, asked) : null;
+  const completion = await completionRate(range);
   return {
     ...base,
     previousRange,
