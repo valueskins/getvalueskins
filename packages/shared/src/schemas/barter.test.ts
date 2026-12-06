@@ -153,8 +153,9 @@ describe('shippingAddressInputSchema', () => {
   });
 
   it('refuses a missing consent', () => {
-    const { consent: _consent, ...rest } = validAddress;
-    expect(shippingAddressInputSchema.safeParse(rest).success).toBe(false);
+    const withoutConsent: Record<string, unknown> = { ...validAddress };
+    delete withoutConsent.consent;
+    expect(shippingAddressInputSchema.safeParse(withoutConsent).success).toBe(false);
   });
 
   it('accepts the length limits exactly', () => {
