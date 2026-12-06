@@ -123,19 +123,23 @@ const OWNER_DEAL_SEARCH_MAX = 30;
  * prefix or part of the brand's or creator's username; a leading `@` is ignored. `showHidden` is
  * the literal `true` or `false`.
  */
+export const ownerDealFilterShape = {
+  status: z.enum(DEAL_STATUSES).optional(),
+  q: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/^@/, '').trim())
+    .pipe(z.string().min(1).max(OWNER_DEAL_SEARCH_MAX))
+    .optional(),
+  showHidden: z.enum(['true', 'false']).optional(),
+};
+
 export const ownerDealListQuerySchema = withOwnerDateRange(
   z
     .object({
       ...ownerDateRangeShape,
-      status: z.enum(DEAL_STATUSES).optional(),
-      q: z
-        .string()
-        .trim()
-        .transform((v) => v.replace(/^@/, '').trim())
-        .pipe(z.string().min(1).max(OWNER_DEAL_SEARCH_MAX))
-        .optional(),
+      ...ownerDealFilterShape,
       cursor: z.string().min(1).max(500).optional(),
-      showHidden: z.enum(['true', 'false']).optional(),
     })
     .strict(),
 );

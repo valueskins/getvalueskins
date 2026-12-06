@@ -28,13 +28,17 @@ const searchText = z
  * case and surrounding spaces, `onboarded` is the literal `true` or `false`. Paging is a cursor,
  * as in every list.
  */
+export const ownerCreatorFilterShape = {
+  q: searchText.optional(),
+  city: z.string().trim().min(1).max(OWNER_CITY_MAX).optional(),
+  onboarded: z.enum(['true', 'false']).optional(),
+};
+
 export const ownerCreatorListQuerySchema = withOwnerDateRange(
   z
     .object({
       ...ownerDateRangeShape,
-      q: searchText.optional(),
-      city: z.string().trim().min(1).max(OWNER_CITY_MAX).optional(),
-      onboarded: z.enum(['true', 'false']).optional(),
+      ...ownerCreatorFilterShape,
       cursor: z.string().min(1).max(500).optional(),
     })
     .strict(),
@@ -43,11 +47,15 @@ export const ownerCreatorListQuerySchema = withOwnerDateRange(
 export type OwnerCreatorListQuery = z.infer<typeof ownerCreatorListQuerySchema>;
 
 /** GET /api/owner/brands (SPEC 12a). `q` is part of the username, name or billing name. */
+export const ownerBrandFilterShape = {
+  q: searchText.optional(),
+};
+
 export const ownerBrandListQuerySchema = withOwnerDateRange(
   z
     .object({
       ...ownerDateRangeShape,
-      q: searchText.optional(),
+      ...ownerBrandFilterShape,
       cursor: z.string().min(1).max(500).optional(),
     })
     .strict(),
