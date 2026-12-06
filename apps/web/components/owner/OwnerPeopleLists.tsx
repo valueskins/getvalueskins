@@ -16,6 +16,7 @@ import { Money } from '@/components/ui/Money';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { at } from '@/lib/dealView';
 import { formatCount, formatDate } from '@/lib/format';
+import { OwnerDownloadButton } from './OwnerDownloadButton';
 import { useOwnerSessionExpiry } from './OwnerFrame';
 import {
   useOwnerBrands,
@@ -350,6 +351,12 @@ export function OwnerCreatorsList({ range }: { range: OwnerDateRange | null }) {
       <h3 className="hm-h3" id="owner-creators-heading">
         Every creator
       </h3>
+      <OwnerDownloadButton
+        section="creators"
+        label="every creator"
+        range={range}
+        filters={{ q: filter.q, city: filter.city, onboarded: filter.onboarded }}
+      />
       <form
         role="search"
         aria-label="Filter creators"
@@ -420,6 +427,12 @@ export function OwnerBrandsList({ range }: { range: OwnerDateRange | null }) {
       <h3 className="hm-h3" id="owner-brands-heading">
         Every brand
       </h3>
+      <OwnerDownloadButton
+        section="brands"
+        label="every brand"
+        range={range}
+        filters={{ q: filter.q }}
+      />
       <form
         role="search"
         aria-label="Filter brands"

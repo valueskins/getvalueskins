@@ -24,6 +24,7 @@ import { errorText } from '@/lib/api/errors';
 import { STATUS_LABEL } from '@/lib/dealStatus';
 import { at } from '@/lib/dealView';
 import { formatCount, formatDate } from '@/lib/format';
+import { OwnerDownloadButton } from './OwnerDownloadButton';
 import { useOwnerSessionExpiry } from './OwnerFrame';
 import { DealRazorpayAmount } from './OwnerMoney';
 import { ownerKeys, useOwnerDeals, type OwnerDealFilter } from './ownerApi';
@@ -332,6 +333,16 @@ export function OwnerDealsSection({ range }: { range: OwnerDateRange | null }) {
           By the date the deal was created. Dates in India Standard Time. Drafts included, newest
           first.
         </p>
+        <OwnerDownloadButton
+          section="deals"
+          label="every deal"
+          range={filter.range}
+          filters={{
+            status: filter.status,
+            q: filter.q,
+            showHidden: filter.showHidden ? 'true' : '',
+          }}
+        />
       </div>
       <form
         role="search"
