@@ -75,6 +75,7 @@ function VisibilityButton({ deal }: { deal: OwnerDealRow }) {
         client.invalidateQueries({ queryKey: ownerKeys.summaries }),
         // Hiding a deal changes the earned, owed, spend and fee figures of the people lists.
         client.invalidateQueries({ queryKey: ownerKeys.people }),
+        client.invalidateQueries({ queryKey: ownerKeys.progress }),
         client.invalidateQueries({ queryKey: ownerKeys.deal(deal.id) }),
       ]);
     } catch (err) {

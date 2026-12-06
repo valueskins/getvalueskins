@@ -1,5 +1,7 @@
 import {
   ownerBrandListQuerySchema,
+  ownerHealthQuerySchema,
+  ownerInProgressQuerySchema,
   ownerCreatorListQuerySchema,
   ownerDealListQuerySchema,
   ownerSummaryQuerySchema,
@@ -12,7 +14,9 @@ import type { ApiContext } from '../context.js';
 import { ownerDealVisibilityLimiter } from '../rateLimit/limiters.js';
 import { requireOwner } from './guard.js';
 import { getOwnerDeal, listOwnerDeals } from './deals.js';
+import { ownerHealth } from './health.js';
 import { hideDeal, unhideDeal } from './hidden.js';
+import { ownerMoneyInProgress } from './progress.js';
 import { listOwnerBrands, listOwnerCreators, ownerUsersSummary } from './people.js';
 import { UNAVAILABLE, type OwnerRazorpay } from './razorpayData.js';
 import { ownerSummary } from './summary.js';
@@ -63,6 +67,27 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
       const query = ownerBrandListQuerySchema.parse(req.query);
       res.set('Cache-Control', 'no-store');
       res.json(await listOwnerBrands(query));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/in-progress', guard, async (req, res, next) => {
+    try {
+      ownerInProgressQuerySchema.parse(req.query);
+      res.set('Cache-Control', 'no-store');
+      res.json(await ownerMoneyInProgress(ctx.now()));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/health', guard, async (req, res, next) => {
+    try {
+      const query = ownerHealthQuerySchema.parse(req.query);
+      const range = query.from && query.to ? { from: query.from, to: query.to } : null;
+      res.set('Cache-Control', 'no-store');
+      res.json(await ownerHealth(range, ctx.now()));
     } catch (error) {
       next(error);
     }
