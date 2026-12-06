@@ -153,6 +153,47 @@ export function computeBreakdown(
   };
 }
 
+/**
+ * The breakdown of a barter deal (docs/BARTER_PLAN.md section 1, SPEC 4.2). `moneyPaise` is the optional
+ * money the brand adds for the creator, 0 when there is none. The fee is the same flat fee plus GST as on a
+ * paid deal and is paid on top, so the creator receives the whole amount: the creator amount is the money,
+ * there is no advance, the final is the money, and the budget is the fee total plus the money (everything
+ * the brand pays). `fee total + advance + final = budget` always holds. `MIN_BUDGET_PAISE` never applies.
+ * Whole rupees are checked where the brand types the amount, not here, as in `computeBreakdown`.
+ */
+export function computeBarterBreakdown(
+  moneyPaise: number,
+  gstRateBps: number = GST_RATE_BPS,
+): MoneyBreakdown {
+  if (!Number.isSafeInteger(moneyPaise) || moneyPaise < 0) {
+    throw new MoneyError(
+      'NOT_SAFE_INTEGER',
+      `moneyPaise must be a non-negative safe integer, got ${moneyPaise}`,
+    );
+  }
+
+  const commissionBasePaise = COMMISSION_FLAT_PAISE;
+  const commissionGstPaise = roundHalfUp(commissionBasePaise * gstRateBps, 10_000);
+  const commissionTotalPaise = commissionBasePaise + commissionGstPaise;
+  const budgetPaise = commissionTotalPaise + moneyPaise;
+  if (!Number.isSafeInteger(budgetPaise)) {
+    throw new MoneyError(
+      'NOT_SAFE_INTEGER',
+      `moneyPaise ${moneyPaise} plus the fee overflows a safe integer`,
+    );
+  }
+
+  return {
+    budgetPaise,
+    commissionBasePaise,
+    commissionGstPaise,
+    commissionTotalPaise,
+    creatorAmountPaise: moneyPaise,
+    advancePaise: 0,
+    finalPaise: moneyPaise,
+  };
+}
+
 /** Whole rupees only — brands enter budgets in whole rupees, never paise or fractions. */
 export function rupeesToPaise(rupees: number): number {
   if (!Number.isFinite(rupees)) {

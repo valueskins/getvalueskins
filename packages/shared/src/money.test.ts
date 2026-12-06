@@ -4,6 +4,7 @@ import { COMMISSION_PERCENT_BPS, MIN_BUDGET_PAISE } from './config.js';
 import {
   percentToTenth,
   MoneyError,
+  computeBarterBreakdown,
   computeBreakdown,
   formatInr,
   paiseToDecimalString,
@@ -389,5 +390,113 @@ describe('percentToTenth', () => {
   });
   it('stays exact for large amounts', () => {
     expect(percentToTenth(300_000, 3_833_300)).toBe(7.8);
+  });
+});
+
+describe('computeBarterBreakdown (docs/BARTER_PLAN.md section 1)', () => {
+  it('has only the fee when the deal has no money', () => {
+    expect(computeBarterBreakdown(0)).toEqual({
+      budgetPaise: 88_500,
+      commissionBasePaise: 75_000,
+      commissionGstPaise: 13_500,
+      commissionTotalPaise: 88_500,
+      creatorAmountPaise: 0,
+      advancePaise: 0,
+      finalPaise: 0,
+    });
+  });
+
+  it('pays the creator the whole of ₹1, with the fee on top', () => {
+    expect(computeBarterBreakdown(100)).toEqual({
+      budgetPaise: 88_600,
+      commissionBasePaise: 75_000,
+      commissionGstPaise: 13_500,
+      commissionTotalPaise: 88_500,
+      creatorAmountPaise: 100,
+      advancePaise: 0,
+      finalPaise: 100,
+    });
+  });
+
+  it('pays the creator the whole of ₹1,000 with no advance', () => {
+    const breakdown = computeBarterBreakdown(100_000);
+    expect(breakdown.budgetPaise).toBe(188_500);
+    expect(breakdown.creatorAmountPaise).toBe(100_000);
+    expect(breakdown.advancePaise).toBe(0);
+    expect(breakdown.finalPaise).toBe(100_000);
+  });
+
+  it('handles a large amount', () => {
+    const money = 100_000_000_000 * 100; // the largest budget the deal schema takes, in paise
+    const breakdown = computeBarterBreakdown(money);
+    expect(breakdown.creatorAmountPaise).toBe(money);
+    expect(breakdown.budgetPaise).toBe(money + 88_500);
+    expect(Number.isSafeInteger(breakdown.budgetPaise)).toBe(true);
+  });
+
+  it('charges no GST at a rate of 0', () => {
+    expect(computeBarterBreakdown(100_000, 0)).toEqual({
+      budgetPaise: 175_000,
+      commissionBasePaise: 75_000,
+      commissionGstPaise: 0,
+      commissionTotalPaise: 75_000,
+      creatorAmountPaise: 100_000,
+      advancePaise: 0,
+      finalPaise: 100_000,
+    });
+  });
+
+  it('charges 18% GST when the rate is passed, as the API does', () => {
+    expect(computeBarterBreakdown(100_000, 1800).commissionTotalPaise).toBe(88_500);
+  });
+
+  it('never applies the paid-deal minimum budget', () => {
+    expect(computeBarterBreakdown(0).budgetPaise).toBeLessThan(MIN_BUDGET_PAISE);
+    expect(() => computeBreakdown(88_500)).toThrow(MoneyError);
+    expect(() => computeBarterBreakdown(0)).not.toThrow();
+  });
+
+  it('charges the same fee as a paid deal at any budget', () => {
+    const paid = computeBreakdown(MIN_BUDGET_PAISE);
+    const barter = computeBarterBreakdown(12_345_00);
+    expect(barter.commissionBasePaise).toBe(paid.commissionBasePaise);
+    expect(barter.commissionGstPaise).toBe(paid.commissionGstPaise);
+    expect(barter.commissionTotalPaise).toBe(paid.commissionTotalPaise);
+  });
+
+  it('keeps fee total + advance + final = budget, with a positive fee and an advance of 0', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 100_000_000_000 * 100 }),
+        fc.constantFrom(0, 500, 1800, 2800),
+        (money, gstRateBps) => {
+          const b = computeBarterBreakdown(money, gstRateBps);
+          expect(b.commissionTotalPaise + b.advancePaise + b.finalPaise).toBe(b.budgetPaise);
+          expect(b.commissionTotalPaise).toBeGreaterThan(0);
+          expect(b.advancePaise).toBe(0);
+          expect(b.finalPaise).toBe(b.creatorAmountPaise);
+          expect(b.finalPaise).toBe(money);
+        },
+      ),
+    );
+  });
+
+  it('rejects amounts that are not non-negative safe integers', () => {
+    for (const bad of [-1, 1.5, Number.NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(() => computeBarterBreakdown(bad)).toThrow(MoneyError);
+      try {
+        computeBarterBreakdown(bad);
+      } catch (error) {
+        expect((error as MoneyError).code).toBe('NOT_SAFE_INTEGER');
+      }
+    }
+  });
+
+  it('rejects money whose sum with the fee is not a safe integer', () => {
+    expect(() => computeBarterBreakdown(Number.MAX_SAFE_INTEGER)).toThrow(MoneyError);
+  });
+
+  it('leaves computeBreakdown as it was: the advance is 30% of the creator share', () => {
+    expect(computeBreakdown(1_000_000).advancePaise).toBe(273_450);
   });
 });

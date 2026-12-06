@@ -121,7 +121,10 @@ advance          = round_half_up(creator_amount * ADVANCE_PERCENT / 100)
 final            = creator_amount - advance
 ```
 
-Invariant (tested): `commission_total + advance + final == budget`, all positive.
+Invariant (tested): `commission_total + advance + final == budget`.
+
+- **Paid deals:** all three amounts are positive. The advance is 30% of the creator's share, and the minimum budget applies, so the creator's share is always positive.
+- **Barter deals** (`docs/BARTER_PLAN.md`, `computeBarterBreakdown`): the fee total is positive, the advance is always 0, and the final equals the creator amount and is 0 or more (0 when the deal has no money). The minimum budget does not apply, because the fee is paid on top of the money and never comes out of the creator's share.
 
 Worked example, budget ₹10,000 (1,000,000 paise):
 
@@ -144,6 +147,20 @@ Worked example, the minimum budget, ₹2,000 (200,000 paise): fee ₹885.00 (bas
 `computeBreakdown` takes the GST rate as an optional parameter (basis points), defaulting to `GST_RATE_BPS` above. The API passes its `GST_RATE_BPS` env var, which defaults to `1800`. GST is charged (REPLACEMENT_PLAN 2.2), so a startup guard refuses to start when it is above 0 and `COMPANY_GSTIN` is empty. A deal keeps the breakdown frozen when it was published, whatever the rate is later.
 
 Worked example at GST 0 (a test environment, no GST): budget ₹10,000: commission base ₹750, GST ₹0, total ₹750, creator ₹9,250, advance ₹2,775, final ₹6,475.
+
+**Barter breakdown** (`computeBarterBreakdown(moneyPaise, gstRateBps)` in `money.ts`, same `MoneyBreakdown` shape, same GST rate parameter and default as `computeBreakdown`). `moneyPaise` is the optional money the brand adds for the creator, 0 when there is none. The fee is the same flat ₹750 plus GST as on a paid deal, paid on top of the money:
+
+```
+commission_base  = COMMISSION_FLAT_PAISE
+commission_gst   = round_half_up(commission_base * GST_RATE_BPS / 10000)
+commission_total = commission_base + commission_gst
+creator_amount   = money
+advance          = 0
+final            = money
+budget           = commission_total + money      // everything the brand pays
+```
+
+Worked example, no money: fee ₹885.00 (base ₹750, GST ₹135), creator amount ₹0.00, advance ₹0.00, final ₹0.00, budget ₹885.00. Worked example, money ₹1,000: fee ₹885.00, creator amount ₹1,000.00, advance ₹0.00, final ₹1,000.00, budget ₹1,885.00 (88,500 + 0 + 100,000 = 188,500). At GST 0 with money ₹1,000: fee ₹750.00, budget ₹1,750.00. It rejects a negative or unsafe amount, or a sum with the fee that is not a safe integer, and never checks `MIN_BUDGET_PAISE`. Whole rupees are checked where the brand types the amount (publishing and the barter schemas), as for paid budgets.
 
 ### 4.3 Razorpay fees
 
