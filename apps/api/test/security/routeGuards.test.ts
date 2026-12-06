@@ -69,6 +69,8 @@ const EXPECTED_ROUTES: string[] = [
   'GET /api/owner/creators | requireOwner | -',
   'GET /api/owner/deals | requireOwner | -',
   'GET /api/owner/deals/:id | requireOwner | -',
+  'GET /api/owner/health | requireOwner | -',
+  'GET /api/owner/in-progress | requireOwner | -',
   'GET /api/owner/me | requireOwner | -',
   'GET /api/owner/summary | requireOwner | -',
   'GET /api/owner/settlements | requireOwner | -',

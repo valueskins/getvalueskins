@@ -47,7 +47,7 @@ const TOP_CITIES = 15;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Deals whose fee is paid but the deal is not finished: the creator is still owed (SPEC 12a). */
-const OWED_STATUSES = [
+export const OWED_STATUSES = [
   'COMMISSION_PAID',
   'ADVANCE_PAID',
   'CONTENT_UPLOADED',
