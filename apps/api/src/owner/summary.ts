@@ -21,9 +21,9 @@ export function toSafeInteger(value: string | number | null): number {
   return n;
 }
 
-const MONTH_IST = sql<string>`to_char(${deals.commissionPaidAt} at time zone 'Asia/Kolkata', 'YYYY-MM')`;
+export const MONTH_IST = sql<string>`to_char(${deals.commissionPaidAt} at time zone 'Asia/Kolkata', 'YYYY-MM')`;
 
-const TOTALS = {
+export const TOTALS = {
   paidDeals: sql<string>`count(*)::text`,
   totalDealValuePaise: sql<string>`coalesce(sum(${deals.budgetPaise}), 0)::text`,
   creatorsEarnedPaise: sql<string>`coalesce(sum(${deals.creatorAmountPaise}), 0)::text`,
@@ -31,8 +31,12 @@ const TOTALS = {
   gstPaise: sql<string>`coalesce(sum(${deals.commissionGstPaise}), 0)::text`,
 };
 
+/** The money cards and the months: the part of the summary that has no previous period or series. */
+export type OwnerSummaryBase = Pick<OwnerSummaryResponse, 'range' | 'cards' | 'months'>;
+
 /**
- * GET /api/owner/summary (SPEC 12a). Every number counts the deals whose ValueSkins fee was paid
+ * The cards and the months of GET /api/owner/summary (SPEC 12a); `ownerSummaryWithTrends` adds the
+ * previous period and the series. Every number counts the deals whose ValueSkins fee was paid
  * (`commission_paid_at`) inside the range, in any status (a deal cancelled after the fee was paid
  * keeps its fee), and leaves out the deals the owner hid. The months run from the range's first
  * month (all time: the first paid deal's month) to its last month, never past the current one.
@@ -41,7 +45,7 @@ export async function ownerSummary(
   range: OwnerDateRange | null,
   now: Date,
   razorpay: OwnerRazorpay,
-): Promise<OwnerSummaryResponse> {
+): Promise<OwnerSummaryBase> {
   const instants = ownerRangeInstants(range);
   const conditions: SQL[] = [isNotNull(deals.commissionPaidAt), notHiddenFromOwner];
   if (instants) {
@@ -137,6 +141,15 @@ async function razorpayFeesByMonth(
   where: SQL | undefined,
   razorpay: OwnerRazorpay,
 ): Promise<Map<string, number> | null> {
+  return razorpayFeesBy(MONTH_IST, where, razorpay);
+}
+
+/** The same fees grouped by any key (a day, a week or a month), under the same rules. */
+export async function razorpayFeesBy(
+  key: SQL<string>,
+  where: SQL | undefined,
+  razorpay: OwnerRazorpay,
+): Promise<Map<string, number> | null> {
   const capturedFee = and(
     eq(payments.dealId, deals.id),
     eq(payments.type, 'COMMISSION'),
@@ -144,15 +157,15 @@ async function razorpayFeesByMonth(
   );
   const saved = await db
     .select({
-      month: MONTH_IST,
+      month: key,
       feesPaise: sql<string>`coalesce(sum(${payments.razorpayFeePaise}), 0)::text`,
     })
     .from(deals)
     .innerJoin(payments, capturedFee)
     .where(and(where, isNotNull(payments.razorpayFeePaise), sql`${payments.razorpayFeePaise} >= 0`))
-    .groupBy(MONTH_IST);
+    .groupBy(key);
   const missing = await db
-    .select({ month: MONTH_IST, paymentId: payments.razorpayPaymentId })
+    .select({ month: key, paymentId: payments.razorpayPaymentId })
     .from(deals)
     .innerJoin(payments, capturedFee)
     .where(

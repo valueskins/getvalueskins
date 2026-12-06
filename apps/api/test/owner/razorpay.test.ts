@@ -299,6 +299,39 @@ describe('Razorpay fees and net in the owner summary', () => {
     expect(deals.body.total).toBe(4);
   });
 
+  it('gives the net revenue of the range and of the period before it, and of every point', async () => {
+    await seed();
+    // 4 to 10 October holds the saved and the missing-fee deals; 27 September to 3 October holds the
+    // September deal (the hidden one is left out). The missing fee is asked of Razorpay once.
+    const res = await summary('?from=2026-10-04&to=2026-10-10');
+    expect(res.body.previousRange).toEqual({ from: '2026-09-27', to: '2026-10-03' });
+    expect(res.body.current.netRevenuePaise).toBe(2 * 75_000 - (2_089 + 2_050));
+    expect(res.body.previous.netRevenuePaise).toBe(75_000 - 2_100);
+    const points = res.body.series.points as { start: string; netRevenuePaise: number | null }[];
+    expect(points.find((p) => p.start === '2026-10-05')!.netRevenuePaise).toBe(75_000 - 2_089);
+    expect(points.find((p) => p.start === '2026-10-06')!.netRevenuePaise).toBe(75_000 - 2_050);
+    expect(points.find((p) => p.start === '2026-10-07')!.netRevenuePaise).toBe(0);
+    expect(fake.paymentCalls).toEqual([missingPaymentId]);
+  });
+
+  it('gives a null net revenue, never zero, for the range, the period before and every point when Razorpay fails', async () => {
+    await seed();
+    fake.paymentStatus = 500;
+    const res = await summary('?from=2026-10-04&to=2026-10-10');
+    expect(res.status).toBe(200);
+    expect(res.body.current).toMatchObject({ netRevenuePaise: null, paidDeals: 2 });
+    // The period before has no missing fee, so it is still known.
+    expect(res.body.previous).toMatchObject({ netRevenuePaise: 75_000 - 2_100, paidDeals: 1 });
+    for (const p of res.body.series.points as { netRevenuePaise: unknown }[]) {
+      expect(p.netRevenuePaise).toBeNull();
+    }
+    // The existing failure note is kept, and the other numbers still load.
+    expect(res.body.cards).toMatchObject({ razorpayFeesPaise: null, netPaise: null });
+    expect(res.body.current.totalDealValuePaise).toBeGreaterThan(0);
+    // One try and one retry for the whole request, not one for each total.
+    expect(fake.paymentCalls).toHaveLength(2);
+  });
+
   it('gives null when Razorpay takes too long', async () => {
     await seed();
     fake.slow = true;

@@ -6,6 +6,7 @@ import {
   ownerExportDealsQuerySchema,
   ownerExportMonthsQuerySchema,
   type OwnerCsvSection,
+  ownerAttentionQuerySchema,
   ownerFunnelQuerySchema,
   ownerLeaderboardsQuerySchema,
   ownerHealthQuerySchema,
@@ -23,6 +24,7 @@ import { ownerDealVisibilityLimiter, ownerExportLimiter } from '../rateLimit/lim
 import { requireOwner } from './guard.js';
 import { getOwnerDeal, listOwnerDeals } from './deals.js';
 import { brandsCsv, creatorsCsv, dealsCsv, monthsCsv } from './export.js';
+import { ownerAttention } from './attention.js';
 import { ownerFunnel } from './funnel.js';
 import { ownerHealth } from './health.js';
 import { hideDeal, unhideDeal } from './hidden.js';
@@ -30,7 +32,7 @@ import { ownerLeaderboards } from './leaderboards.js';
 import { ownerMoneyInProgress } from './progress.js';
 import { listOwnerBrands, listOwnerCreators, ownerUsersSummary } from './people.js';
 import { UNAVAILABLE, type OwnerRazorpay } from './razorpayData.js';
-import { ownerSummary } from './summary.js';
+import { ownerSummaryWithTrends } from './trends.js';
 
 /** Sends a CSV file: an attachment named by the shared helper, never cached (SPEC 12a). */
 function sendCsv(
@@ -65,7 +67,7 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
       const query = ownerSummaryQuerySchema.parse(req.query);
       const range = query.from && query.to ? { from: query.from, to: query.to } : null;
       res.set('Cache-Control', 'no-store');
-      res.json(await ownerSummary(range, ctx.now(), razorpay));
+      res.json(await ownerSummaryWithTrends(range, ctx.now(), razorpay));
     } catch (error) {
       next(error);
     }
@@ -107,6 +109,16 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
       ownerInProgressQuerySchema.parse(req.query);
       res.set('Cache-Control', 'no-store');
       res.json(await ownerMoneyInProgress(ctx.now()));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/api/owner/attention', guard, async (req, res, next) => {
+    try {
+      ownerAttentionQuerySchema.parse(req.query);
+      res.set('Cache-Control', 'no-store');
+      res.json(await ownerAttention(ctx.now()));
     } catch (error) {
       next(error);
     }

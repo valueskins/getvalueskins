@@ -130,6 +130,9 @@ export const ownerFunnelResponseSchema = z.object({
         from: z.enum(OWNER_FUNNEL_STAGE_KEYS),
         to: z.enum(OWNER_FUNNEL_STAGE_KEYS),
         days: z.number().nonnegative().nullable(),
+        /** Average and median hours between the pair, to one decimal; null with no deals. */
+        averageHours: z.number().nonnegative().nullable(),
+        medianHours: z.number().nonnegative().nullable(),
         deals: count,
       }),
     ),

@@ -17,6 +17,19 @@ import { ownerRangeInstants } from './range.js';
 import { toSafeInteger } from './summary.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Milliseconds as hours, to one decimal place. A duration, never money. */
+function tenthOfHours(ms: number): number {
+  return Math.round((ms / HOUR_MS) * 10) / 10;
+}
+
+/** The middle value, or the mean of the two middle ones when there is an even number. */
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
 
 /** The deal status a deal enters at each funnel stage; drafted and applied have none. */
 const STAGE_OF_STATUS: Partial<Record<DealStatus, OwnerFunnelStageKey>> = {
@@ -138,6 +151,7 @@ export function summarizeFunnel(
     to: stage.key,
     totalMs: 0,
     deals: 0,
+    durationsMs: [] as number[],
   }));
 
   for (const { input, result } of results) {
@@ -154,8 +168,10 @@ export function summarizeFunnel(
       const from = result.at[pair.from];
       const to = result.at[pair.to];
       if (!from || !to) continue;
-      pair.totalMs += Math.max(0, to.getTime() - from.getTime());
+      const ms = Math.max(0, to.getTime() - from.getTime());
+      pair.totalMs += ms;
       pair.deals += 1;
+      pair.durationsMs.push(ms);
     }
   }
 
@@ -188,6 +204,8 @@ export function summarizeFunnel(
         from: p.from,
         to: p.to,
         days: p.deals === 0 ? null : Math.round((p.totalMs / p.deals / DAY_MS) * 10) / 10,
+        averageHours: p.deals === 0 ? null : tenthOfHours(p.totalMs / p.deals),
+        medianHours: p.deals === 0 ? null : tenthOfHours(median(p.durationsMs)),
         deals: p.deals,
       })),
     },

@@ -43,9 +43,16 @@ const FUNNEL: OwnerFunnelResponse = {
     applicationsPerPublishedDeal: 1.5,
     revisionRequestsPerDeal: null,
     daysBetweenStages: [
-      { from: 'DRAFTED', to: 'PUBLISHED', days: 1, deals: 8 },
-      { from: 'PUBLISHED', to: 'APPLIED', days: 2.5, deals: 6 },
-      { from: 'APPLIED', to: 'CONFIRMED', days: null, deals: 0 },
+      { from: 'DRAFTED', to: 'PUBLISHED', days: 1, averageHours: 24, medianHours: 24, deals: 8 },
+      { from: 'PUBLISHED', to: 'APPLIED', days: 2.5, averageHours: 60, medianHours: 60, deals: 6 },
+      {
+        from: 'APPLIED',
+        to: 'CONFIRMED',
+        days: null,
+        averageHours: null,
+        medianHours: null,
+        deals: 0,
+      },
     ],
   },
 };

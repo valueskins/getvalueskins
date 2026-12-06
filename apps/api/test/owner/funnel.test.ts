@@ -64,6 +64,45 @@ const input = (overrides: Partial<FunnelDealInput> = {}): FunnelDealInput => ({
   ...overrides,
 });
 
+describe('the time between stages in hours (pure)', () => {
+  const HOUR = 60 * 60 * 1000;
+  /** A deal drafted at `createdAt` and published `hours` later. */
+  const published = (hours: number) =>
+    input({
+      status: 'OPEN',
+      createdAt: ago(10),
+      eventAt: { OPEN: new Date(ago(10).getTime() + hours * HOUR) },
+    });
+  const pair = (deals: FunnelDealInput[], from = 'DRAFTED', to = 'PUBLISHED') =>
+    summarizeFunnel(deals, null).averages.daysBetweenStages.find(
+      (p) => p.from === from && p.to === to,
+    )!;
+
+  it('gives the average and the median in hours, to one decimal', () => {
+    // 2, 4 and 12 hours: the average is 6, the middle one is 4.
+    expect(pair([published(2), published(4), published(12)])).toMatchObject({
+      averageHours: 6,
+      medianHours: 4,
+      deals: 3,
+    });
+    // An even number: the median is the mean of the two in the middle.
+    expect(pair([published(2), published(4), published(6), published(12)])).toMatchObject({
+      averageHours: 6,
+      medianHours: 5,
+    });
+    expect(pair([published(1.25)])).toMatchObject({ averageHours: 1.3, medianHours: 1.3 });
+  });
+
+  it('keeps the whole days it had', () => {
+    expect(pair([published(36)])).toMatchObject({ days: 1.5, averageHours: 36, medianHours: 36 });
+  });
+
+  it('is null for a pair no deal went through, and never negative', () => {
+    expect(pair([])).toMatchObject({ averageHours: null, medianHours: null, deals: 0 });
+    expect(pair([published(-5)])).toMatchObject({ averageHours: 0, medianHours: 0 });
+  });
+});
+
 describe('classifyFunnelDeal and summarizeFunnel (pure)', () => {
   it('keeps every stage a deal reached when it goes back for a revision', () => {
     const result = classifyFunnelDeal(
@@ -264,7 +303,12 @@ describe('GET /api/owner/funnel', () => {
       averages.daysBetweenStages.find(
         (p: { from: string; to: string }) => p.from === from && p.to === to,
       );
-    expect(days('DRAFTED', 'PUBLISHED')).toMatchObject({ days: 1, deals: 6 });
+    expect(days('DRAFTED', 'PUBLISHED')).toMatchObject({
+      days: 1,
+      averageHours: 24,
+      medianHours: 24,
+      deals: 6,
+    });
     // Deal F has no application row, so it has no time for the application stage.
     expect(days('PUBLISHED', 'APPLIED')).toMatchObject({ days: 1.5, deals: 2 });
     expect(days('APPLIED', 'CONFIRMED')).toMatchObject({ days: 2, deals: 2 });
