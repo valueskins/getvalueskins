@@ -336,6 +336,8 @@ All of this uses the home page's tokens. Where the home page has no example it i
 - Text inputs: 56px high, 16px radius, 2px border in `--hm-line-field` (decision 6), `--hm-bg` ground. Focus is the amount field's ring: accent border and a 4px `--hm-accent-soft` halo.
 - Inputs with a prefix or suffix use `data-affix` and draw one ring on the box.
 - Checkbox, radio and select follow the same border, radius and ring. Date fields keep today's behaviour.
+- A choice that decides which form opens (the kind of deal) is a row of surface cards, each one link with a heading and one line, side by side from 768px and stacked on phones.
+- A text to read before an action (the Guide for brands) is a folding card that starts open, with its required checkbox directly under it.
 
 ### 5.4 Tables and lists (**Proposed**)
 
@@ -369,6 +371,8 @@ All of this uses the home page's tokens. Where the home page has no example it i
 - Format `₹10,000.00`, `en-IN` grouping, from `Money` and `computeBreakdown`. Tabular figures (`.hm-num`). Paise one shade lighter (`--hm-ink-3`) in large amounts.
 - Identifiers, unique transaction references (UTRs) and UPI IDs use the system monospace.
 - The ValueSkins fee is ink. The creator's 30% and 70% and "You receive" follow decision 1 (lime fill under ink text, never lime text).
+
+- Barter terms are label and value rows. A retail price is plain ink, because it is not money anyone is paid; money for the creator is the lime fill; no money is the words "No money, barter", never `₹0.00`. The kind is a quiet badge, "Barter: At a location".
 
 ### 5.11 Status and deadline badges (**Proposed**)
 

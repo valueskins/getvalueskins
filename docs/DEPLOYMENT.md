@@ -559,7 +559,7 @@ To open posting, set `DEAL_POSTING_MODE=admins`, check with an admin, then `on`,
 
 **Barter deals.** `BARTER_DEALS_MODE` takes the same values and defaults: `off` in production, `on` elsewhere. Leave it `off` in production until the founders switch it on, after the barter screens and the steps after the fee are built.
 
-**Before the next production API deploy:** publishing now needs the guide tick, and the web does not send it yet. Do not deploy this API to production until the web screen with the tick is deployed with it, or no brand can publish. Run `pnpm db:migrate` first (migration 0018, section 21.4).
+**Releasing the guide tick to production.** The new API needs the tick to publish, and the old API rejects what the new web sends. So release both in one window, in this order: `pnpm db:migrate` (migration 0018, section 21.4), then deploy the API, then deploy the web. Brands may be unable to publish between the last two steps.
 
 Then tell people. In the Render Shell (available once the service is on a paid instance type), run each command without `--send` first (it prints counts and sends nothing), then with it:
 
