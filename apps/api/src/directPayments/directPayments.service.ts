@@ -6,6 +6,7 @@ import {
   DIRECT_PAYMENT_ALREADY_RECORDED,
   DIRECT_PAYMENT_NOT_PENDING,
   NOT_WAITING_FOR_THIS_PAYMENT,
+  barterOutstanding,
   buildUpiPay,
   paymentNotDueYet,
   dueStageFor,
@@ -221,6 +222,18 @@ async function loadRecordForCreator(
   return { row, deal };
 }
 
+/** Confirming a barter deal's money completes it only when nothing else is owed (plan section 6). */
+function assertNothingElseOwed(): void {
+  const owed = barterOutstanding({
+    hasMoney: true,
+    moneyConfirmed: true,
+    // Returning the products is built in barter Prompt 8. Until then every deal is "keep".
+    mustReturn: false,
+    returnConfirmed: false,
+  });
+  if (owed.length > 0) throw new Error('barter Prompt 8 must keep the deal in APPROVED here');
+}
+
 /**
  * POST /direct-payments/:id/confirm: the confirmed creator says the money arrived. One
  * transaction: the record is confirmed, the payment record document is issued and the deal moves
@@ -232,7 +245,8 @@ export async function confirmDirectPayment(
   user: AuthenticatedUser,
   rawId: unknown,
 ): Promise<{ directPayment: DirectPaymentView; deal: Deal }> {
-  const { row } = await loadRecordForCreator(rawId, user);
+  const { row, deal } = await loadRecordForCreator(rawId, user);
+  if (deal.kind !== 'PAID' && row.stage === 'FINAL') assertNothingElseOwed();
   // The record's stage says where the deal must be. transitionDeal checks it for the deal's kind.
   const from: DealStatus = row.stage === 'ADVANCE' ? 'COMMISSION_PAID' : 'APPROVED';
   const now = ctx.now();
