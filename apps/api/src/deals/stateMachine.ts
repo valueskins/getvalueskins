@@ -12,6 +12,7 @@ import { AppError } from '../errors/AppError.js';
 import { logger } from '../logging/logger.js';
 import { captureError } from '../observability/sentry.js';
 import { emitDealTransition } from '../realtime/events.js';
+import { clearAddressOfEndedDeal } from '../shipping/clear.js';
 
 export type Deal = typeof deals.$inferSelect;
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -60,6 +61,14 @@ function actorType(role: ActorRole): 'USER' | 'SYSTEM' | 'ADMIN' {
 }
 
 /**
+ * The ship-by date of a products deal, set once when the creator first gives the address. It writes
+ * this one column and never the status.
+ */
+export async function setShipByDate(tx: Tx, dealId: string, shipByDate: string): Promise<void> {
+  await tx.update(deals).set({ shipByDate }).where(eq(deals.id, dealId));
+}
+
+/**
  * The only way a deal's status changes (SPEC 5.3, CLAUDE.md rule 2). In one
  * transaction: lock the row, check the move is allowed for the deal's kind,
  * UPDATE ... WHERE id AND status = :from (zero rows means someone else changed
@@ -101,6 +110,9 @@ export async function transitionDeal(input: TransitionDealInput): Promise<Deal> 
       note: input.note ?? null,
       metadata: input.metadata ?? null,
     });
+
+    // A deal that ends loses its shipping address in the same transaction (SPEC 7.2a).
+    await clearAddressOfEndedDeal(tx, row, row.completedAt ?? row.cancelledAt ?? new Date());
 
     if (input.within) await input.within(tx, row);
     return row;

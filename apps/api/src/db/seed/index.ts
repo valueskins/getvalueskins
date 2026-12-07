@@ -3,7 +3,13 @@ import { db } from '../client.js';
 import { brandBilling, users } from '../schema/index.js';
 import { BRAND_FIXTURES, CREATOR_FIXTURES } from './fixtures.js';
 import type { CompanyDetails } from '../../invoices/snapshot.js';
-import { insertBarterSeedDeals, insertDealAtCheckpoint, SEED_DEAL_STATUSES } from './dealMatrix.js';
+import { shippingKey } from '../../shipping/encryption.js';
+import {
+  insertBarterSeedDeals,
+  insertDealAtCheckpoint,
+  insertSeedAddressDeal,
+  SEED_DEAL_STATUSES,
+} from './dealMatrix.js';
 
 /** Seller details for the seeded invoices when the caller gives none (the CLI passes the real ones from env). */
 export const DEFAULT_SEED_COMPANY: CompanyDetails = {
@@ -25,6 +31,7 @@ const TABLES_IN_DELETE_ORDER = [
   'content_uploads',
   'applications',
   'deal_products',
+  'deal_shipping_addresses',
   'deals',
   'sessions',
   'email_verification_tokens',
@@ -43,6 +50,8 @@ const IG_TOKEN_EXPIRES_AT = new Date('2027-01-01T00:00:00.000Z');
 
 export interface SeedOptions {
   company?: CompanyDetails;
+  /** SHIPPING_ADDRESS_ENCRYPTION_KEY. Without it the deal with a shipping address is not seeded. */
+  shippingAddressKey?: string;
 }
 
 export async function seed(options: SeedOptions = {}): Promise<void> {
@@ -152,4 +161,18 @@ export async function seed(options: SeedOptions = {}): Promise<void> {
     contentUploadDeadline: '2026-11-10',
     dealDeadline: '2026-11-20',
   });
+
+  const key = shippingKey({ SHIPPING_ADDRESS_ENCRYPTION_KEY: options.shippingAddressKey ?? '' });
+  const [addressCreatorId] = activeCreatorIds;
+  if (key && addressCreatorId) {
+    await insertSeedAddressDeal(db, {
+      // After the matrix and the four barter drafts and open deals.
+      index: SEED_DEAL_STATUSES.length + 4,
+      brandId: barterBrandId,
+      creatorId: addressCreatorId,
+      applicationDeadline: '2026-11-01',
+      company: options.company ?? DEFAULT_SEED_COMPANY,
+      key,
+    });
+  }
 }

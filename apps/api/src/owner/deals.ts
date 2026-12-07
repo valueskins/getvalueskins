@@ -40,6 +40,8 @@ import { DELETED_USER_NAME, iso } from '../deals/dealView.js';
 import { notHiddenFromOwner } from './hidden.js';
 import { ownerRangeInstants } from './range.js';
 import { isValidFee, UNAVAILABLE, type Maybe, type OwnerRazorpay } from './razorpayData.js';
+import type { ShippingKeyEnv } from '../shipping/encryption.js';
+import { shippingSummary } from '../shipping/view.js';
 
 const brand = alias(users, 'owner_brand');
 const creator = alias(users, 'owner_creator');
@@ -264,6 +266,7 @@ export async function listOwnerDeals(
 export async function getOwnerDeal(
   rawId: unknown,
   razorpay: OwnerRazorpay,
+  env: ShippingKeyEnv,
 ): Promise<OwnerDealDetailResponse> {
   const deal = await findDeal(parseId(rawId));
   if (!deal) throw notFound();
@@ -286,5 +289,6 @@ export async function getOwnerDeal(
     contentLink: deal.contentLink,
     contentUploads: uploads.map((u) => ({ link: u.link, uploadedAt: u.uploadedAt.toISOString() })),
     ...activity,
+    shippingAddress: await shippingSummary(env, deal),
   };
 }

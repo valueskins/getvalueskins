@@ -183,7 +183,7 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
   router.get('/api/owner/deals/:id', guard, async (req, res, next) => {
     try {
       res.set('Cache-Control', 'no-store');
-      res.json(await getOwnerDeal(req.params.id, razorpay));
+      res.json(await getOwnerDeal(req.params.id, razorpay, ctx.env));
     } catch (error) {
       next(error);
     }

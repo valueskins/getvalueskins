@@ -113,6 +113,14 @@ export const payoutUpiLimiter = createRateLimiter({
   keyFn: (req: Request) => req.user?.id ?? `ip:${req.ip}`,
 });
 
+/** SPEC 13: saving a shipping address, 10 per hour per user. */
+export const shippingAddressLimiter = createRateLimiter({
+  points: 10,
+  duration: 60 * 60,
+  keyPrefix: 'shipping-address',
+  keyFn: (req: Request) => req.user?.id ?? `ip:${req.ip}`,
+});
+
 /** SPEC 13: dispute, 3 per deal per 24 hours per user. Key it `${userId}:${dealId}`. */
 export const consumeDisputeLimit = createKeyedLimiter({
   points: 3,

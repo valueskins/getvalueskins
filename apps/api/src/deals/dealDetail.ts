@@ -27,6 +27,7 @@ import { hasPayoutDetails, loadPayoutStatuses, needsPayout } from './payoutDetai
 import { loadDealProducts, type ProductLine } from './products.js';
 import { publishFields } from './publishFields.js';
 import type { Deal } from './stateMachine.js';
+import { shippingSummary } from '../shipping/view.js';
 
 /** What the draft form still needs before it can be published, as messages. */
 export function publishIssueMessages(deal: Deal, products: ProductLine[], now: Date): string[] {
@@ -114,7 +115,10 @@ export async function buildDealDetail(
   deal: Deal,
   viewer: AuthenticatedUser,
   now: Date,
-  env: Pick<Env, 'PAYMENTS_MODE' | 'DEAL_POSTING_MODE' | 'BARTER_DEALS_MODE'>,
+  env: Pick<
+    Env,
+    'PAYMENTS_MODE' | 'DEAL_POSTING_MODE' | 'BARTER_DEALS_MODE' | 'SHIPPING_ADDRESS_ENCRYPTION_KEY'
+  >,
 ): Promise<DealDetail> {
   const isOwner = deal.brandId === viewer.id;
   const privileged = isOwner || viewer.isAdmin;
@@ -201,6 +205,8 @@ export async function buildDealDetail(
   const documents = seesDelivery ? await listDocuments(deal) : [];
   const dealDisputes = seesDelivery ? await listDealDisputes(deal) : [];
 
+  const shippingAddress = seesDelivery ? await shippingSummary(env, deal) : null;
+
   const hasBilling = viewerKind === 'BRAND_OWNER' ? await hasBillingDetails(viewer.id) : false;
   const products = await loadDealProducts(deal.id);
   const publishIssues =
@@ -238,7 +244,9 @@ export async function buildDealDetail(
     applicationsOpen: open,
     contentOverdue: overdue,
     applied,
+    shippingAddress,
     allowedActions: computeDealActions({
+      hasAddress: shippingAddress?.entered === true,
       status: deal.status,
       viewer: viewerKind,
       applicationsOpen: open,

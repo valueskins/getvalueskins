@@ -28,6 +28,7 @@ import { logger } from '../logging/logger.js';
 import { captureError } from '../observability/sentry.js';
 import { consumeDisputeLimit } from '../rateLimit/limiters.js';
 import { emitDealUpdated } from '../realtime/events.js';
+import { clearAddressOfEndedDeal } from '../shipping/clear.js';
 
 type DisputeRow = typeof disputes.$inferSelect;
 
@@ -295,27 +296,39 @@ export async function resolveDispute(
   input: DisputeResolveInput,
 ): Promise<DisputeView> {
   const id = parseId(rawId);
-  const [resolved] = await db
-    .update(disputes)
-    .set({
-      status: 'RESOLVED',
-      resolution: input.resolution,
-      refundReference: input.refundReference ?? null,
-      resolvedById: admin.id,
-      resolvedAt: ctx.now(),
-    })
-    .where(and(eq(disputes.id, id), eq(disputes.status, 'OPEN')))
-    .returning();
-
-  if (!resolved) {
-    const [existing] = await db
-      .select({ id: disputes.id })
+  const now = ctx.now();
+  const resolved = await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({ dealId: disputes.dealId })
       .from(disputes)
       .where(eq(disputes.id, id))
       .limit(1);
     if (!existing) throw notFound();
-    throw new AppError('DISPUTE_ALREADY_RESOLVED', 409, DISPUTE_ALREADY_RESOLVED);
-  }
+    // The deal row first, as a cancel does, so the two cannot miss each other (SPEC 7.2a).
+    const [locked] = await tx
+      .select({ id: deals.id, status: deals.status })
+      .from(deals)
+      .where(eq(deals.id, existing.dealId))
+      .for('no key update');
+    if (!locked) throw new Error(`dispute ${id} has no deal`);
+
+    const [row] = await tx
+      .update(disputes)
+      .set({
+        status: 'RESOLVED',
+        resolution: input.resolution,
+        refundReference: input.refundReference ?? null,
+        resolvedById: admin.id,
+        resolvedAt: now,
+      })
+      .where(and(eq(disputes.id, id), eq(disputes.status, 'OPEN')))
+      .returning();
+    if (!row) throw new AppError('DISPUTE_ALREADY_RESOLVED', 409, DISPUTE_ALREADY_RESOLVED);
+
+    // Resolving the last open dispute of a cancelled deal deletes its address.
+    if (locked.status === 'CANCELLED') await clearAddressOfEndedDeal(tx, locked, now);
+    return row;
+  });
 
   const deal = await findDeal(resolved.dealId);
   if (!deal) throw new Error(`dispute ${resolved.id} has no deal`);

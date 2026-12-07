@@ -1,14 +1,17 @@
 import {
+  addCalendarDays,
   computeBarterBreakdown,
   computeBreakdown,
   DEAL_STATUSES,
   rupeesToPaise,
+  todayIST,
   type ActorRole,
   type DealStatus,
 } from '@valueskins/shared';
 import { v7 as uuidv7 } from 'uuid';
 import { issueInvoice, issuePaymentRecord } from '../../invoices/issueInvoice.js';
 import type { CompanyDetails } from '../../invoices/snapshot.js';
+import { encryptAddressField } from '../../shipping/encryption.js';
 import type { db as Database } from '../client.js';
 import {
   applications,
@@ -16,6 +19,7 @@ import {
   deals,
   dealEvents,
   dealProducts,
+  dealShippingAddresses,
   directPayments,
   payments,
 } from '../schema/index.js';
@@ -380,6 +384,103 @@ export async function insertBarterSeedDeals(
       }
     }
   }
+}
+
+/**
+ * A products deal with the fee paid and a made-up shipping address, so the address views have data.
+ * It needs the encryption key, so it is skipped without one.
+ */
+export async function insertSeedAddressDeal(
+  db: typeof Database,
+  input: {
+    index: number;
+    brandId: string;
+    creatorId: string;
+    applicationDeadline: string;
+    company: CompanyDetails;
+    key: Buffer;
+  },
+): Promise<void> {
+  const now = new Date();
+  const breakdown = computeBarterBreakdown(0);
+  const [deal] = await db
+    .insert(deals)
+    .values({
+      shortId: `SEED${String(input.index).padStart(4, '0')}`,
+      brandId: input.brandId,
+      creatorId: input.creatorId,
+      kind: 'BARTER_PRODUCTS',
+      title: 'Seed products barter deal - COMMISSION_PAID',
+      description: 'Seed fixture: a products deal with a shipping address.',
+      ...breakdown,
+      applicationDeadline: input.applicationDeadline,
+      productValuePaise: rupeesToPaise(1_500),
+      productDisposition: 'KEEP',
+      courierPartner: 'Delhivery',
+      shipWithinDays: 5,
+      shipByDate: addCalendarDays(todayIST(now), 5),
+      contentDueDays: 14,
+      status: 'COMMISSION_PAID',
+      publishedAt: now,
+      guideAcceptedAt: now,
+      confirmedAt: now,
+      commissionPaidAt: now,
+    })
+    .returning();
+  if (!deal) throw new Error('failed to insert the seed address deal');
+
+  await db
+    .insert(dealProducts)
+    .values({ dealId: deal.id, position: 0, name: 'Face wash', quantity: 1 });
+  await db
+    .insert(applications)
+    .values({ dealId: deal.id, creatorId: input.creatorId, status: 'CONFIRMED' });
+  for (const step of TO_COMMISSION_PAID) {
+    await db.insert(dealEvents).values({
+      dealId: deal.id,
+      fromStatus: step.from,
+      toStatus: step.to,
+      actorId: step.actorRole === 'BRAND' ? input.brandId : null,
+      actorType: step.actorRole === 'SYSTEM' ? 'SYSTEM' : 'USER',
+      note: null,
+    });
+  }
+
+  const razorpayPaymentId = `pay_seed_${input.index}_commission`;
+  const [payment] = await db
+    .insert(payments)
+    .values({
+      dealId: deal.id,
+      type: 'COMMISSION',
+      amountPaise: breakdown.commissionTotalPaise,
+      razorpayOrderId: `order_seed_${input.index}_commission`,
+      razorpayPaymentId,
+      status: 'CAPTURED',
+      capturedAt: now,
+    })
+    .returning();
+  if (payment) {
+    await issueInvoice(db, {
+      deal,
+      payment: { ...payment, razorpayPaymentId },
+      now,
+      company: input.company,
+    });
+  }
+
+  const encrypt = (value: string) => encryptAddressField(value, input.key);
+  await db.insert(dealShippingAddresses).values({
+    dealId: deal.id,
+    recipientNameEncrypted: encrypt('Seed Recipient'),
+    addressLine1Encrypted: encrypt('1 Example Street'),
+    addressLine2Encrypted: null,
+    pinCodeEncrypted: encrypt('560001'),
+    mobileEncrypted: encrypt('9000000000'),
+    city: 'Bengaluru',
+    state: 'Karnataka',
+    consentAt: now,
+    enteredAt: now,
+  });
 }
 
 export const SEED_DEAL_STATUSES: readonly SeedStatus[] = DEAL_STATUSES.filter(

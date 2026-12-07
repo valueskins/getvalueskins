@@ -32,6 +32,7 @@ import { iso, loadParties, toSummary } from './dealView.js';
 import { needsPayout } from './payoutDetails.js';
 import { loadProducts } from './products.js';
 import type { Deal } from './stateMachine.js';
+import { dealsWithAddress } from '../shipping/view.js';
 
 /**
  * SPEC 16: OPEN deals whose applications are still open, newest published
@@ -170,12 +171,13 @@ export async function listMine(
   const partyIds = page.flatMap((deal) =>
     isBrand && deal.creatorId ? [deal.brandId, deal.creatorId] : [deal.brandId],
   );
-  const [parties, products, awaiting, counts, received] = await Promise.all([
+  const [parties, products, awaiting, counts, received, addressed] = await Promise.all([
     loadParties(partyIds),
     loadProducts(ids),
     awaitingRecords(ids),
     isBrand ? applicantCounts(ids) : new Map<string, number>(),
     isBrand ? new Map<string, number>() : receivedTotals(ids),
+    dealsWithAddress(page.filter((d) => d.kind === 'BARTER_PRODUCTS').map((d) => d.id)),
   ]);
 
   const now = ctx.now();
@@ -188,6 +190,7 @@ export async function listMine(
       status: deal.status,
       kind: deal.kind,
       hasMoney: needsPayout(deal),
+      hasAddress: addressed.has(deal.id),
       applicantCount,
       pendingRecord: dueStage !== null && awaiting.has(`${deal.id}:${dueStage}`),
     });

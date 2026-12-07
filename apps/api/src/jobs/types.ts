@@ -1,6 +1,6 @@
 import type { ApiContext } from '../context.js';
 
-/** What a job did, as counts. Keys must not contain "token", "code", "account" or "pan": the logger redacts those. */
+/** What a job did, as counts. Keys must not match SENSITIVE_KEY_PATTERN (for example "code", "account" or "address"): the logger redacts those. */
 export type JobCounts = Record<string, number>;
 
 /** The same `{ env, now }` the routes use, plus a pause tests can replace. */
