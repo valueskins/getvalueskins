@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { BARTER_NOT_OPEN, GUIDE_TICK_LABEL } from '@valueskins/shared';
 import {
   LAUNCH_BANNER_BRAND,
   LAUNCH_BANNER_CREATOR,
@@ -112,9 +113,20 @@ describe('the Publish button while posting is closed', () => {
 
   it('is enabled when posting is open', async () => {
     renderForm(CONFIG);
-    const publish = await screen.findByRole('button', { name: 'Publish' });
-    expect(publish).toBeEnabled();
+    fireEvent.click(await screen.findByRole('checkbox', { name: GUIDE_TICK_LABEL }));
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
     expect(screen.queryByText(POSTING_NOT_OPEN)).not.toBeInTheDocument();
+  });
+});
+
+describe('a barter form while barter deals are closed', () => {
+  it('turns Save draft and Publish off with the reason', async () => {
+    mockApi({ 'GET /me': meAs('brand'), 'GET /config': { ...CONFIG, barterOpen: false } });
+    renderWithProviders(<DealForm draft={null} kind="BARTER_LOCATION" />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Publish' })).toHaveAccessibleDescription(
+      BARTER_NOT_OPEN,
+    );
   });
 });
 

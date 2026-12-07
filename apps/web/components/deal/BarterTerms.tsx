@@ -32,9 +32,9 @@ export function contentDueText(days: number, reader: 'creator' | 'brand'): strin
   return `Content due ${dayCount(days)} after ${who} the products`;
 }
 
-export function BarterBadge({ kind, short }: { kind?: DealKind; short?: boolean }) {
+export function BarterBadge({ kind }: { kind?: DealKind }) {
   if (!kind || kind === 'PAID') return null;
-  return <Badge kind="draft">{short ? 'Barter' : `Barter: ${DEAL_KIND_LABELS[kind]}`}</Badge>;
+  return <Badge kind="draft">Barter: {DEAL_KIND_LABELS[kind]}</Badge>;
 }
 
 function Term({ label, children }: { label: string; children: React.ReactNode }) {

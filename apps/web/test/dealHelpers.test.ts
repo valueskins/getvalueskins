@@ -10,7 +10,7 @@ import { parseBrief } from '@/lib/brief';
 import { closingToday, countdown, isNew, longDate, shortDate } from '@/lib/deadlines';
 import { dealErrorText } from '@/lib/dealErrors';
 import { currentStepNumber, dealStep, dealSteps } from '@/lib/dealStatus';
-import { groupRupees, sameFields } from '@/lib/draftStore';
+import { groupRupees, emptyFields, sameFields } from '@/lib/draftStore';
 import { actionOf, lastNotReceived, pendingRecord, reasonOf, viewerOf } from '@/lib/dealView';
 import { act, BRAND, CREATOR, makeDeal, record } from './helpers/deals';
 import { makeMe } from './helpers/fixtures';
@@ -161,15 +161,11 @@ describe('the draft store helpers', () => {
   it('groups rupees the Indian way and compares fields', () => {
     expect(groupRupees('1000000')).toBe('10,00,000');
     expect(groupRupees('')).toBe('');
-    const f = {
-      title: 'a',
-      description: '',
-      budget: '5000',
-      applicationDeadline: null,
-      contentUploadDeadline: null,
-      dealDeadline: null,
-    };
+    const f = { ...emptyFields('PAID'), title: 'a', budget: '5000' };
     expect(sameFields(f, { ...f })).toBe(true);
     expect(sameFields(f, { ...f, budget: '6000' })).toBe(false);
+    // Product lines are compared by what they hold, not as objects.
+    expect(sameFields(f, { ...f, products: [{ name: '', quantity: '1' }] })).toBe(true);
+    expect(sameFields(f, { ...f, products: [{ name: 'Serum', quantity: '1' }] })).toBe(false);
   });
 });
