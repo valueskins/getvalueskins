@@ -530,6 +530,7 @@ Submission text for reviewers: the staging URL, the step-by-step above, and the 
 
 - Email sign-in: Render `AUTH_EMAIL_ENABLED=false` (production must always have it `false`: the API refuses to start otherwise). The web hides "Sign in with email" within five minutes of the next page load (`GET /api/config` is never cached by the browser or a proxy, and the web keeps what it fetched for five minutes); no web redeploy is needed.
 - Posting deals: `DEAL_POSTING_MODE=off` (or `admins`), then restart the service. Publishing answers `403 POSTING_NOT_OPEN` and drafts keep working. Deals already published are not touched.
+- Barter deals: `BARTER_DEALS_MODE=off` (or `admins`), then restart. Creating, editing, publishing and applying to barter deals answer `403 BARTER_NOT_OPEN`. Deals already published stay visible.
 - Fee payments: `PAYMENTS_MODE=off` (or `admins`), then restart. The fee order endpoint answers `503 PAYMENTS_NOT_OPEN`. With `off` the Razorpay webhook also answers 404, so switch to `off` only when no fee order is open; use `admins` to close payments to everyone else while keeping the webhook working.
 - Dev login: Render `ENABLE_DEV_LOGIN=false`; Vercel (staging) `NEXT_PUBLIC_ENABLE_DEV_LOGIN=false` and redeploy. Production never has it (the API refuses it, and the production web build refuses it with the production API address).
 
@@ -555,6 +556,10 @@ While payments are `off` in production, the Razorpay variables can be left out. 
 4. Set `PAYMENTS_MODE=on` and restart.
 
 To open posting, set `DEAL_POSTING_MODE=admins`, check with an admin, then `on`, and restart each time. Until it is `on`, brands see a banner and the Publish button says why it is off.
+
+**Barter deals.** `BARTER_DEALS_MODE` takes the same values and defaults: `off` in production, `on` elsewhere. Leave it `off` in production until the founders switch it on, after the barter screens and the steps after the fee are built.
+
+**Before the next production API deploy:** publishing now needs the guide tick, and the web does not send it yet. Do not deploy this API to production until the web screen with the tick is deployed with it, or no brand can publish. Run `pnpm db:migrate` first (migration 0018, section 21.4).
 
 Then tell people. In the Render Shell (available once the service is on a paid instance type), run each command without `--send` first (it prints counts and sends nothing), then with it:
 
@@ -619,6 +624,7 @@ These are staging's settings. Rows that say `render.yaml` mean the earlier file 
 | `GST_RATE_BPS`             | `1800`                                                           | `render.yaml`; optional, defaults to 1800 (18%). The fee is a flat ₹750 plus this GST                                                  |
 | `PAYMENTS_MODE`            | `on`                                                             | `render.yaml`; `off`, `admins` or `on`. Unset means `off` in production and `on` elsewhere (section 16a)                               |
 | `DEAL_POSTING_MODE`        | `on`                                                             | `render.yaml`; `off`, `admins` or `on`. Unset means `off` in production and `on` elsewhere (section 16a)                               |
+| `BARTER_DEALS_MODE`        | `on`                                                             | `off`, `admins` or `on`. Unset means `off` in production and `on` elsewhere (section 16a)                                              |
 | `SENTRY_DSN`               | optional, blank turns it off                                     | Sentry project settings (RUNBOOK). Errors only; personal data is removed before sending                                                |
 | `LOG_LEVEL`                | optional, default `info`                                         | set `debug` only while debugging                                                                                                       |
 
@@ -754,6 +760,7 @@ Cookies: the web app and the API are both under `valueskins.com`, so the session
 | `GST_RATE_BPS`             | `1800` (file)                                                    | REPLACEMENT_PLAN 2.2: a flat ₹750.00 plus 18% GST                                                                                                                                            | Engineer                                           |
 | `PAYMENTS_MODE`            | prompted: `off`                                                  | SPEC 19. Closes the ValueSkins fee. Changing it needs a restart, not a deploy (section 16a)                                                                                                  | Founders decide, Engineer sets it                  |
 | `DEAL_POSTING_MODE`        | prompted: `off`                                                  | SPEC 19. Closes publishing. Same                                                                                                                                                             | Founders decide, Engineer sets it                  |
+| `BARTER_DEALS_MODE`        | prompted: `off`                                                  | SPEC 19. Closes barter deals. Same                                                                                                                                                           | Founders decide, Engineer sets it                  |
 
 **Left out on purpose.**
 
@@ -835,6 +842,7 @@ Prerequisites: this `render.yaml` is on `main` (section 3), Neon is set up (21.3
    | `COMMISSION_SAC_CODE`                      | the code the CA confirmed                    |
    | `PAYMENTS_MODE`                            | `off`                                        |
    | `DEAL_POSTING_MODE`                        | `off`                                        |
+   | `BARTER_DEALS_MODE`                        | `off`                                        |
 
 3. Apply. If Render rejects the free instance type in Singapore (its documentation does not say which instance types each region has), tell the Engineer: the choices are another Render region, with the Neon project created in the nearest AWS region, or a paid instance.
 4. The API has **manual deploys**. If it did not build when you applied, open the service and use **Manual Deploy > Deploy latest commit**. The build installs, builds `packages/shared` and the API, and starts it. A free instance has no pre-deploy step, so nothing migrates here.
