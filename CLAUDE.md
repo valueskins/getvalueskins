@@ -85,7 +85,7 @@ Details are in the spec. These are the invariants.
 
 ### 6.2 Deal lifecycle
 
-- Statuses: `DRAFT, OPEN, CONFIRMED, COMMISSION_PAID, ADVANCE_PAID, CONTENT_UPLOADED, REVISION_REQUESTED, APPROVED, COMPLETED, CANCELLED`.
+- Statuses: `DRAFT, OPEN, CONFIRMED, COMMISSION_PAID, ADVANCE_PAID, PRODUCT_RECEIVED, CONTENT_UPLOADED, REVISION_REQUESTED, APPROVED, COMPLETED, CANCELLED`.
 - **The only allowed transitions are the table in `packages/shared/src/dealStateMachine.ts`.** It is covered by exhaustive tests. Change it only when a prompt says so, and update the tests and SPEC 5.2 with it.
 - **Every status change goes through `transitionDeal()`** (`apps/api/src/deals/stateMachine.ts`):
   - a conditional `UPDATE ... WHERE id = :id AND status = :from` inside a transaction

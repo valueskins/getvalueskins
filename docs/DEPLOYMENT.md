@@ -559,6 +559,8 @@ To open posting, set `DEAL_POSTING_MODE=admins`, check with an admin, then `on`,
 
 **Barter deals.** `BARTER_DEALS_MODE` takes the same values and defaults: `off` in production, `on` elsewhere. Leave it `off` in production until the founders switch it on, after the barter screens and the steps after the fee are built.
 
+**Releasing the barter deal states.** Migration 0019 only adds the status `PRODUCT_RECEIVED`. Run `pnpm db:migrate` before deploying the API (section 21.4): the API refuses to start otherwise. PostgreSQL cannot remove an enum value, so a rollback keeps it; the earlier API starts with a warning, and no deal can be in the new status while the barter fee is closed. No environment variable changes.
+
 **Releasing the guide tick to production.** The new API needs the tick to publish, and the old API rejects what the new web sends. So release both in one window, in this order: `pnpm db:migrate` (migration 0018, section 21.4), then deploy the API, then deploy the web. Brands may be unable to publish between the last two steps.
 
 Then tell people. In the Render Shell (available once the service is on a paid instance type), run each command without `--send` first (it prints counts and sends nothing), then with it:
