@@ -131,7 +131,11 @@ export async function buildDealDetail(
     now,
   );
   const overdue = contentOverdue(
-    { status: deal.status, contentUploadDeadline: deal.contentUploadDeadline ?? '9999-12-31' },
+    {
+      status: deal.status,
+      kind: deal.kind,
+      contentUploadDeadline: deal.contentUploadDeadline ?? '9999-12-31',
+    },
     now,
   );
 
@@ -188,7 +192,7 @@ export async function buildDealDetail(
   const records = seesDelivery
     ? (await listDirectPaymentRows(deal.id)).map(toDirectPaymentView)
     : [];
-  const dueStage = dueStageFor(deal.status);
+  const dueStage = dueStageFor(deal.status, deal.kind);
   const pendingRecord = records.some(
     (r) => r.stage === dueStage && r.status === 'AWAITING_CONFIRMATION',
   );

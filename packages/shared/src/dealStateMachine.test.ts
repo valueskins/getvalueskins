@@ -11,6 +11,7 @@ import {
   type ActorRole,
   type DealStatus,
 } from './dealStateMachine.js';
+import { DEAL_KINDS, type DealKind } from './enums.js';
 
 describe('canTransition: every allowed transition', () => {
   const cases: Array<[DealStatus, DealStatus, ActorRole]> = [
@@ -32,8 +33,8 @@ describe('canTransition: every allowed transition', () => {
     ['APPROVED', 'CANCELLED', 'ADMIN'],
   ];
 
-  it('has exactly 16 rows in the transition table', () => {
-    expect(DEAL_TRANSITIONS).toHaveLength(16);
+  it('has exactly 22 rows in the transition table', () => {
+    expect(DEAL_TRANSITIONS).toHaveLength(22);
   });
 
   it.each(cases)('allows %s -> %s for %s', (from, to, role) => {
@@ -84,23 +85,80 @@ describe('cancelling (REPLACEMENT_PLAN 2.6)', () => {
   });
 });
 
-describe('canTransition: exhaustive matrix', () => {
-  it('matches DEAL_TRANSITIONS membership for every (from, to, role) combination', () => {
-    let checked = 0;
+/** docs/BARTER_PLAN.md section 11, written out as `from to role`. */
+const EVERY_KIND = [
+  'DRAFT OPEN BRAND',
+  'OPEN CONFIRMED BRAND',
+  'OPEN CANCELLED BRAND',
+  'CONFIRMED COMMISSION_PAID SYSTEM',
+  'CONFIRMED CANCELLED BRAND',
+  'CONTENT_UPLOADED REVISION_REQUESTED BRAND',
+  'CONTENT_UPLOADED APPROVED BRAND',
+  'REVISION_REQUESTED CONTENT_UPLOADED CREATOR',
+  'APPROVED COMPLETED CREATOR',
+  'COMMISSION_PAID CANCELLED ADMIN',
+  'CONTENT_UPLOADED CANCELLED ADMIN',
+  'REVISION_REQUESTED CANCELLED ADMIN',
+  'APPROVED CANCELLED ADMIN',
+];
 
+const ALLOWED: Record<DealKind, string[]> = {
+  PAID: [
+    ...EVERY_KIND,
+    'COMMISSION_PAID ADVANCE_PAID CREATOR',
+    'ADVANCE_PAID CONTENT_UPLOADED CREATOR',
+    'ADVANCE_PAID CANCELLED ADMIN',
+  ],
+  BARTER_LOCATION: [
+    ...EVERY_KIND,
+    'COMMISSION_PAID CONTENT_UPLOADED CREATOR',
+    'CONTENT_UPLOADED COMPLETED BRAND',
+  ],
+  BARTER_PRODUCTS: [
+    ...EVERY_KIND,
+    'COMMISSION_PAID PRODUCT_RECEIVED CREATOR',
+    'PRODUCT_RECEIVED CONTENT_UPLOADED CREATOR',
+    'CONTENT_UPLOADED COMPLETED BRAND',
+    'APPROVED COMPLETED BRAND',
+    'PRODUCT_RECEIVED CANCELLED ADMIN',
+  ],
+};
+
+describe('canTransition: exhaustive matrix', () => {
+  it.each(DEAL_KINDS)('matches the plan for every (from, to, role) of a %s deal', (kind) => {
+    const allowed: string[] = [];
     for (const from of DEAL_STATUSES) {
       for (const to of DEAL_STATUSES) {
         for (const role of ACTOR_ROLES) {
-          const expected = DEAL_TRANSITIONS.some(
-            (t) => t.from === from && t.to === to && t.roles.includes(role),
-          );
-          expect(canTransition(from, to, role)).toBe(expected);
-          checked += 1;
+          if (canTransition(from, to, role, kind)) allowed.push(`${from} ${to} ${role}`);
         }
       }
     }
+    expect(allowed.sort()).toEqual([...ALLOWED[kind]].sort());
+  });
 
-    expect(checked).toBe(DEAL_STATUSES.length * DEAL_STATUSES.length * ACTOR_ROLES.length);
+  it('treats a missing kind as a paid deal', () => {
+    for (const from of DEAL_STATUSES) {
+      for (const to of DEAL_STATUSES) {
+        for (const role of ACTOR_ROLES) {
+          expect(canTransition(from, to, role)).toBe(canTransition(from, to, role, 'PAID'));
+        }
+      }
+    }
+  });
+});
+
+describe('contentOverdue by kind (docs/BARTER_PLAN.md sections 4 and 5)', () => {
+  const after = new Date('2026-01-15T18:30:00.000Z');
+  const overdueStatuses = (kind: DealKind) =>
+    DEAL_STATUSES.filter((status) =>
+      contentOverdue({ status, kind, contentUploadDeadline: '2026-01-15' }, after),
+    );
+
+  it('waits for the advance on paid, the fee on location, the products on products', () => {
+    expect(overdueStatuses('PAID')).toEqual(['ADVANCE_PAID', 'REVISION_REQUESTED']);
+    expect(overdueStatuses('BARTER_LOCATION')).toEqual(['COMMISSION_PAID', 'REVISION_REQUESTED']);
+    expect(overdueStatuses('BARTER_PRODUCTS')).toEqual(['PRODUCT_RECEIVED', 'REVISION_REQUESTED']);
   });
 });
 

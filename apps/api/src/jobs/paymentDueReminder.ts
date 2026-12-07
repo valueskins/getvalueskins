@@ -1,4 +1,4 @@
-import { and, eq, isNull, lt, notExists, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, notExists, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { deals, directPayments } from '../db/schema/index.js';
 import { DAY_MS, sendOncePerDay, tally } from './dailyOnce.js';
@@ -45,12 +45,16 @@ export const paymentDueReminderJob: JobDefinition = {
       .where(
         or(
           and(
+            // A barter deal has no advance.
+            eq(deals.kind, 'PAID'),
             eq(deals.status, 'COMMISSION_PAID'),
             lt(deals.commissionPaidAt, cutoff),
             notExists(liveRecord('ADVANCE')),
           ),
           and(
             eq(deals.status, 'APPROVED'),
+            // A barter deal with no money owes no payment.
+            gt(deals.finalPaise, 0),
             lt(deals.approvedAt, cutoff),
             notExists(liveRecord('FINAL')),
           ),

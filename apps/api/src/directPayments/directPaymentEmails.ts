@@ -17,6 +17,32 @@ interface RecordFacts {
 const base = (deal: Deal) => ({ dealShortId: deal.shortId, dealTitle: deal.title ?? '' });
 const options = (deal: Deal, userId: string) => ({ dealId: deal.id, userId });
 
+const recipientOf = async (userId: string | null) => {
+  if (!userId) return null;
+  const address = await emailOf(userId);
+  return address ? { address, userId } : null;
+};
+
+/** Email 10 (the deal report) to both parties, once a deal is complete (SPEC 8). */
+export function dealReportTasks(env: Env, now: () => Date): AfterCommitTask[] {
+  let report: Promise<Array<{ filename: string; content: Buffer }>> | null = null;
+  const reportFor = (deal: Deal) => {
+    report ??= attachmentOrNone('deal record', () => renderAdp(deal.id, now()));
+    return report;
+  };
+  const reportTo =
+    (pick: (deal: Deal) => string | null): AfterCommitTask =>
+    async (deal) => {
+      const recipient = await recipientOf(pick(deal));
+      if (!recipient) return;
+      await send('DEAL_REPORT_READY', recipient.address, base(deal), env, {
+        ...options(deal, recipient.userId),
+        attachments: await reportFor(deal),
+      });
+    };
+  return [reportTo((deal) => deal.brandId), reportTo((deal) => deal.creatorId)];
+}
+
 /** Email 17: the brand recorded a payment, to the creator. No UPI ID in it. */
 export function recordedEmailTask(env: Env, record: RecordFacts): AfterCommitTask {
   return async (deal) => {
@@ -49,16 +75,10 @@ export function confirmedEmailTasks(
 ): AfterCommitTask[] {
   const attach = () =>
     attachmentOrNone('payment record', () => renderRecordForDirectPayment(record.id));
-  const to = async (deal: Deal, userId: string | null) => {
-    if (!userId) return null;
-    const address = await emailOf(userId);
-    return address ? { address, userId } : null;
-  };
-
   const confirmedTo =
     (pick: (deal: Deal) => string | null): AfterCommitTask =>
     async (deal) => {
-      const recipient = await to(deal, pick(deal));
+      const recipient = await recipientOf(pick(deal));
       if (!recipient) return;
       const attachments = await attach();
       const opts = { ...options(deal, recipient.userId), attachments };
@@ -74,7 +94,11 @@ export function confirmedEmailTasks(
         await send(
           'FINAL_PAYMENT_DONE',
           recipient.address,
-          { ...base(deal), finalPaise: record.amountPaise },
+          {
+            ...base(deal),
+            finalPaise: record.amountPaise,
+            ...(deal.kind === 'PAID' ? {} : { barter: true }),
+          },
           env,
           opts,
         );
@@ -85,24 +109,7 @@ export function confirmedEmailTasks(
     confirmedTo((deal) => deal.brandId),
     confirmedTo((deal) => deal.creatorId),
   ];
-  if (record.stage !== 'FINAL') return tasks;
-
-  let report: Promise<Array<{ filename: string; content: Buffer }>> | null = null;
-  const reportFor = (deal: Deal) => {
-    report ??= attachmentOrNone('deal record', () => renderAdp(deal.id, now()));
-    return report;
-  };
-  const reportTo =
-    (pick: (deal: Deal) => string | null): AfterCommitTask =>
-    async (deal) => {
-      const recipient = await to(deal, pick(deal));
-      if (!recipient) return;
-      await send('DEAL_REPORT_READY', recipient.address, base(deal), env, {
-        ...options(deal, recipient.userId),
-        attachments: await reportFor(deal),
-      });
-    };
-  return [...tasks, reportTo((deal) => deal.brandId), reportTo((deal) => deal.creatorId)];
+  return record.stage === 'FINAL' ? [...tasks, ...dealReportTasks(env, now)] : tasks;
 }
 
 /** Email 18 to both parties, and alert A1 to the admin (REPLACEMENT_PLAN 2.1, 2.7). */

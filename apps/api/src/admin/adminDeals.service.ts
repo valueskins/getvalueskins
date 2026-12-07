@@ -1,5 +1,6 @@
 import {
   ADMIN_CANCEL_WINDOW,
+  canTransition,
   computeAdminDealActions,
   contentOverdue,
   type AdminCancelInput,
@@ -7,7 +8,6 @@ import {
   type AdminDealListQuery,
   type AdminDealListResponse,
   type DealDetail,
-  type DealStatus,
 } from '@valueskins/shared';
 import { and, count, desc, eq, exists, inArray, like, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { AuthenticatedUser } from '../auth/types.js';
@@ -23,15 +23,6 @@ import { escapeLike, loadDealActivity } from './dealActivity.js';
 import { cancellationEmailTasks } from '../deals/lifecycle.service.js';
 import { transitionDeal, type Deal } from '../deals/stateMachine.js';
 import { AppError } from '../errors/AppError.js';
-
-/** SPEC 5.2: the only statuses an admin can cancel from. Earlier stages are the brand's to cancel. */
-const ADMIN_CANCELLABLE: readonly DealStatus[] = [
-  'COMMISSION_PAID',
-  'ADVANCE_PAID',
-  'CONTENT_UPLOADED',
-  'REVISION_REQUESTED',
-  'APPROVED',
-];
 
 /**
  * GET /admin/deals: newest first, optional status, short id search (prefix, case-insensitive).
@@ -107,6 +98,7 @@ export async function listAdminDeals(
         contentOverdue: contentOverdue(
           {
             status: deal.status,
+            kind: deal.kind,
             contentUploadDeadline: deal.contentUploadDeadline ?? '9999-12-31',
           },
           now,
@@ -152,6 +144,7 @@ export async function getAdminDealDetail(
     deal: detail,
     adminActions: computeAdminDealActions({
       status: deal.status,
+      kind: deal.kind,
       emailCount: activity.emails.length,
     }),
     parties: {
@@ -176,7 +169,8 @@ export async function adminCancelDeal(
 ): Promise<Deal> {
   const deal = await findDeal(parseId(rawId));
   if (!deal) throw notFound();
-  if (!ADMIN_CANCELLABLE.includes(deal.status)) {
+  // SPEC 5.2: only after the fee and before COMPLETED. Earlier stages are the brand's to cancel.
+  if (!canTransition(deal.status, 'CANCELLED', 'ADMIN', deal.kind)) {
     throw new AppError('INVALID_TRANSITION', 409, ADMIN_CANCEL_WINDOW);
   }
 

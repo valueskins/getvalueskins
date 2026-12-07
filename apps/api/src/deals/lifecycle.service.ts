@@ -29,6 +29,7 @@ const CANCELLABLE: readonly DealStatus[] = ['OPEN', 'CONFIRMED'];
 const FEE_PAID: readonly DealStatus[] = [
   'COMMISSION_PAID',
   'ADVANCE_PAID',
+  'PRODUCT_RECEIVED',
   'CONTENT_UPLOADED',
   'REVISION_REQUESTED',
   'APPROVED',

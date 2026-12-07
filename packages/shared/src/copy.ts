@@ -64,6 +64,13 @@ export function paymentNotDueYet(stage: 'ADVANCE' | 'FINAL'): string {
 }
 export const CONTENT_CANNOT_BE_SHARED_NOW =
   'Content can be shared once the advance is confirmed, or after the brand asks for changes.';
+export const BARTER_LOCATION_CONTENT_CANNOT_BE_SHARED_NOW =
+  'Content can be shared once the fee is paid, or after the brand asks for changes.';
+export const BARTER_PRODUCTS_CONTENT_CANNOT_BE_SHARED_NOW =
+  'Content can be shared once you receive the products, or after the brand asks for changes.';
+export const UPLOAD_AFTER_PRODUCTS_RECEIVED =
+  'You can share content after you receive the products';
+export const BARTER_HAS_NO_ADVANCE = 'This deal has no advance';
 export const FEEDBACK_NOT_POSSIBLE_NOW =
   'Changes can be asked for only while the brand is looking at shared content.';
 export const APPROVAL_NOT_POSSIBLE_NOW =

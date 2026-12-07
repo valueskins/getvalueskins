@@ -1,4 +1,4 @@
-import { contentOverdue, todayIST } from '@valueskins/shared';
+import { CONTENT_OVERDUE_STATUSES, contentOverdue, todayIST } from '@valueskins/shared';
 import { and, inArray, isNotNull, lte } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { deals } from '../db/schema/index.js';
@@ -25,6 +25,7 @@ export const contentOverdueJob: JobDefinition = {
         shortId: deals.shortId,
         title: deals.title,
         status: deals.status,
+        kind: deals.kind,
         brandId: deals.brandId,
         creatorId: deals.creatorId,
         contentUploadDeadline: deals.contentUploadDeadline,
@@ -32,7 +33,8 @@ export const contentOverdueJob: JobDefinition = {
       .from(deals)
       .where(
         and(
-          inArray(deals.status, ['ADVANCE_PAID', 'REVISION_REQUESTED']),
+          // Every kind's statuses; the shared rule below picks by the deal's kind.
+          inArray(deals.status, [...new Set(Object.values(CONTENT_OVERDUE_STATUSES).flat())]),
           isNotNull(deals.contentUploadDeadline),
           lte(deals.contentUploadDeadline, todayIST(asOf)),
         ),
@@ -42,7 +44,11 @@ export const contentOverdueJob: JobDefinition = {
       (deal) =>
         deal.contentUploadDeadline !== null &&
         contentOverdue(
-          { status: deal.status, contentUploadDeadline: deal.contentUploadDeadline },
+          {
+            status: deal.status,
+            kind: deal.kind,
+            contentUploadDeadline: deal.contentUploadDeadline,
+          },
           asOf,
         ),
     );

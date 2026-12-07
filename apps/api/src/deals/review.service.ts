@@ -1,13 +1,19 @@
 import {
   APPROVAL_NOT_POSSIBLE_NOW,
+  BARTER_LOCATION_CONTENT_CANNOT_BE_SHARED_NOW,
+  BARTER_PRODUCTS_CONTENT_CANNOT_BE_SHARED_NOW,
   CONTENT_CANNOT_BE_SHARED_NOW,
   FEEDBACK_NOT_POSSIBLE_NOW,
   MAX_CONTENT_UPLOADS_PER_DEAL,
   UPLOAD_LIMIT_REACHED,
+  barterOutstanding,
+  canTransition,
+  type DealKind,
 } from '@valueskins/shared';
 import type { AuthenticatedUser } from '../auth/types.js';
 import type { ApiContext } from '../context.js';
 import { contentUploads } from '../db/schema/index.js';
+import { dealReportTasks } from '../directPayments/directPaymentEmails.js';
 import { emailOf } from '../email/recipients.js';
 import { send } from '../email/send.js';
 import { AppError } from '../errors/AppError.js';
@@ -19,9 +25,15 @@ function wrongStatus(message: string): AppError {
   return new AppError('WRONG_DEAL_STATUS', 409, message);
 }
 
+const CANNOT_SHARE_CONTENT: Record<DealKind, string> = {
+  PAID: CONTENT_CANNOT_BE_SHARED_NOW,
+  BARTER_LOCATION: BARTER_LOCATION_CONTENT_CANNOT_BE_SHARED_NOW,
+  BARTER_PRODUCTS: BARTER_PRODUCTS_CONTENT_CANNOT_BE_SHARED_NOW,
+};
+
 /**
- * POST /deals/:id/content (SPEC 5.5 phase 6): the confirmed creator pastes a Drive link,
- * from ADVANCE_PAID or REVISION_REQUESTED. Every link is kept in content_uploads, so a
+ * POST /deals/:id/content (SPEC 5.5 phase 6): the confirmed creator pastes a Drive link, from
+ * the statuses the state machine allows for the deal's kind. Every link is kept in content_uploads, so a
  * re-upload never erases the history. At most 20 per deal (SPEC 13). Email 6 to the brand.
  */
 export async function uploadContent(
@@ -32,8 +44,8 @@ export async function uploadContent(
 ): Promise<Deal> {
   const deal = await findDeal(parseId(rawId));
   if (!deal || deal.creatorId !== user.id) throw notFound();
-  if (deal.status !== 'ADVANCE_PAID' && deal.status !== 'REVISION_REQUESTED') {
-    throw wrongStatus(CONTENT_CANNOT_BE_SHARED_NOW);
+  if (!canTransition(deal.status, 'CONTENT_UPLOADED', 'CREATOR', deal.kind)) {
+    throw wrongStatus(CANNOT_SHARE_CONTENT[deal.kind]);
   }
   const now = ctx.now();
 
@@ -105,7 +117,11 @@ export async function sendFeedback(
   });
 }
 
-/** POST /deals/:id/approve (phase 7): final approval. Email 8 to the creator: waiting for the final payment. */
+/**
+ * POST /deals/:id/approve (phase 7): final approval. A barter deal with nothing still owed is
+ * complete at once (docs/BARTER_PLAN.md section 6), and both get the deal record (email 10).
+ * Otherwise the deal waits for the payment. Email 8 to the creator says which.
+ */
 export async function approveContent(
   ctx: ApiContext,
   user: AuthenticatedUser,
@@ -114,25 +130,42 @@ export async function approveContent(
   const deal = await loadOwnedDeal(rawId, user.id);
   if (deal.status !== 'CONTENT_UPLOADED') throw wrongStatus(APPROVAL_NOT_POSSIBLE_NOW);
 
+  const owed =
+    deal.kind === 'PAID'
+      ? null
+      : barterOutstanding({
+          hasMoney: (deal.finalPaise ?? 0) > 0,
+          moneyConfirmed: false,
+          // Returning the products is built in barter Prompt 8. Until then every deal is "keep".
+          mustReturn: false,
+          returnConfirmed: false,
+        });
+  const completes = owed !== null && owed.length === 0;
+  const now = ctx.now();
+
+  const tellCreator = async (approved: Deal) => {
+    if (!approved.creatorId) return;
+    const to = await emailOf(approved.creatorId);
+    if (!to) return;
+    await send(
+      'CONTENT_APPROVED',
+      to,
+      {
+        dealShortId: approved.shortId,
+        dealTitle: approved.title ?? '',
+        ...(owed === null ? {} : { barter: completes ? 'COMPLETE' : 'PAYMENT_DUE' }),
+      },
+      ctx.env,
+      { dealId: approved.id, userId: approved.creatorId },
+    );
+  };
+
   return transitionDeal({
     dealId: deal.id,
     from: 'CONTENT_UPLOADED',
-    to: 'APPROVED',
+    to: completes ? 'COMPLETED' : 'APPROVED',
     actor: { role: 'BRAND', id: user.id },
-    patch: { approvedAt: ctx.now() },
-    afterCommit: [
-      async (approved) => {
-        if (!approved.creatorId) return;
-        const to = await emailOf(approved.creatorId);
-        if (!to) return;
-        await send(
-          'CONTENT_APPROVED',
-          to,
-          { dealShortId: approved.shortId, dealTitle: approved.title ?? '' },
-          ctx.env,
-          { dealId: approved.id, userId: approved.creatorId },
-        );
-      },
-    ],
+    patch: completes ? { approvedAt: now, completedAt: now } : { approvedAt: now },
+    afterCommit: completes ? [tellCreator, ...dealReportTasks(ctx.env, ctx.now)] : [tellCreator],
   });
 }

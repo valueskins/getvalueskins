@@ -1,9 +1,12 @@
+import type { DealKind } from './enums.js';
+
 export const DEAL_STATUSES = [
   'DRAFT',
   'OPEN',
   'CONFIRMED',
   'COMMISSION_PAID',
   'ADVANCE_PAID',
+  'PRODUCT_RECEIVED',
   'CONTENT_UPLOADED',
   'REVISION_REQUESTED',
   'APPROVED',
@@ -26,36 +29,60 @@ export interface DealTransition {
   readonly from: DealStatus;
   readonly to: DealStatus;
   readonly roles: readonly ActorRole[];
+  /** The deal kinds this row applies to (docs/BARTER_PLAN.md section 11). */
+  readonly kinds: readonly DealKind[];
 }
+
+const ALL: readonly DealKind[] = ['PAID', 'BARTER_LOCATION', 'BARTER_PRODUCTS'];
+const PAID: readonly DealKind[] = ['PAID'];
+const LOCATION: readonly DealKind[] = ['BARTER_LOCATION'];
+const PRODUCTS: readonly DealKind[] = ['BARTER_PRODUCTS'];
+const BARTER: readonly DealKind[] = ['BARTER_LOCATION', 'BARTER_PRODUCTS'];
 
 /**
  * The only allowed deal-status transitions (SPEC 5.2). DRAFT -> (deleted) is not
  * included: deleting a draft removes the row, it isn't a transition to another status.
+ * Conditions that are not about the kind (money, returning the products) belong to the API.
  */
 export const DEAL_TRANSITIONS: readonly DealTransition[] = [
-  { from: 'DRAFT', to: 'OPEN', roles: ['BRAND'] },
-  { from: 'OPEN', to: 'CONFIRMED', roles: ['BRAND'] },
-  { from: 'OPEN', to: 'CANCELLED', roles: ['BRAND'] },
-  { from: 'CONFIRMED', to: 'COMMISSION_PAID', roles: ['SYSTEM'] },
-  { from: 'CONFIRMED', to: 'CANCELLED', roles: ['BRAND'] },
+  { from: 'DRAFT', to: 'OPEN', roles: ['BRAND'], kinds: ALL },
+  { from: 'OPEN', to: 'CONFIRMED', roles: ['BRAND'], kinds: ALL },
+  { from: 'OPEN', to: 'CANCELLED', roles: ['BRAND'], kinds: ALL },
+  { from: 'CONFIRMED', to: 'COMMISSION_PAID', roles: ['SYSTEM'], kinds: ALL },
+  { from: 'CONFIRMED', to: 'CANCELLED', roles: ['BRAND'], kinds: ALL },
   // The creator confirms the direct UPI payment arrived (REPLACEMENT_PLAN 2.1): never the brand's claim.
-  { from: 'COMMISSION_PAID', to: 'ADVANCE_PAID', roles: ['CREATOR'] },
-  { from: 'ADVANCE_PAID', to: 'CONTENT_UPLOADED', roles: ['CREATOR'] },
-  { from: 'CONTENT_UPLOADED', to: 'REVISION_REQUESTED', roles: ['BRAND'] },
-  { from: 'CONTENT_UPLOADED', to: 'APPROVED', roles: ['BRAND'] },
-  { from: 'REVISION_REQUESTED', to: 'CONTENT_UPLOADED', roles: ['CREATOR'] },
-  { from: 'APPROVED', to: 'COMPLETED', roles: ['CREATOR'] },
-  { from: 'COMMISSION_PAID', to: 'CANCELLED', roles: ['ADMIN'] },
-  { from: 'ADVANCE_PAID', to: 'CANCELLED', roles: ['ADMIN'] },
-  { from: 'CONTENT_UPLOADED', to: 'CANCELLED', roles: ['ADMIN'] },
-  { from: 'REVISION_REQUESTED', to: 'CANCELLED', roles: ['ADMIN'] },
-  { from: 'APPROVED', to: 'CANCELLED', roles: ['ADMIN'] },
+  { from: 'COMMISSION_PAID', to: 'ADVANCE_PAID', roles: ['CREATOR'], kinds: PAID },
+  { from: 'COMMISSION_PAID', to: 'CONTENT_UPLOADED', roles: ['CREATOR'], kinds: LOCATION },
+  { from: 'COMMISSION_PAID', to: 'PRODUCT_RECEIVED', roles: ['CREATOR'], kinds: PRODUCTS },
+  { from: 'ADVANCE_PAID', to: 'CONTENT_UPLOADED', roles: ['CREATOR'], kinds: PAID },
+  { from: 'PRODUCT_RECEIVED', to: 'CONTENT_UPLOADED', roles: ['CREATOR'], kinds: PRODUCTS },
+  { from: 'CONTENT_UPLOADED', to: 'REVISION_REQUESTED', roles: ['BRAND'], kinds: ALL },
+  { from: 'CONTENT_UPLOADED', to: 'APPROVED', roles: ['BRAND'], kinds: ALL },
+  { from: 'CONTENT_UPLOADED', to: 'COMPLETED', roles: ['BRAND'], kinds: BARTER },
+  { from: 'REVISION_REQUESTED', to: 'CONTENT_UPLOADED', roles: ['CREATOR'], kinds: ALL },
+  { from: 'APPROVED', to: 'COMPLETED', roles: ['CREATOR'], kinds: ['PAID', 'BARTER_LOCATION'] },
+  // Whoever finishes the last thing owed: the creator's money or the brand's returned products.
+  { from: 'APPROVED', to: 'COMPLETED', roles: ['CREATOR', 'BRAND'], kinds: PRODUCTS },
+  { from: 'COMMISSION_PAID', to: 'CANCELLED', roles: ['ADMIN'], kinds: ALL },
+  { from: 'ADVANCE_PAID', to: 'CANCELLED', roles: ['ADMIN'], kinds: PAID },
+  { from: 'PRODUCT_RECEIVED', to: 'CANCELLED', roles: ['ADMIN'], kinds: PRODUCTS },
+  { from: 'CONTENT_UPLOADED', to: 'CANCELLED', roles: ['ADMIN'], kinds: ALL },
+  { from: 'REVISION_REQUESTED', to: 'CANCELLED', roles: ['ADMIN'], kinds: ALL },
+  { from: 'APPROVED', to: 'CANCELLED', roles: ['ADMIN'], kinds: ALL },
 ];
 
-export function canTransition(from: DealStatus, to: DealStatus, actorRole: ActorRole): boolean {
+export function canTransition(
+  from: DealStatus,
+  to: DealStatus,
+  actorRole: ActorRole,
+  kind: DealKind = 'PAID',
+): boolean {
   return DEAL_TRANSITIONS.some(
     (transition) =>
-      transition.from === from && transition.to === to && transition.roles.includes(actorRole),
+      transition.from === from &&
+      transition.to === to &&
+      transition.roles.includes(actorRole) &&
+      transition.kinds.includes(kind),
   );
 }
 
@@ -122,16 +149,23 @@ export function applicationsOpen(deal: ApplicationsOpenInput, now: Date): boolea
   return deal.status === 'OPEN' && now.getTime() < endOfDayIST(deal.applicationDeadline).getTime();
 }
 
-const CONTENT_OVERDUE_STATUSES: readonly DealStatus[] = ['ADVANCE_PAID', 'REVISION_REQUESTED'];
+/** The statuses in which the content is still to be shared (docs/BARTER_PLAN.md sections 4 and 5). */
+export const CONTENT_OVERDUE_STATUSES: Record<DealKind, readonly DealStatus[]> = {
+  PAID: ['ADVANCE_PAID', 'REVISION_REQUESTED'],
+  BARTER_LOCATION: ['COMMISSION_PAID', 'REVISION_REQUESTED'],
+  BARTER_PRODUCTS: ['PRODUCT_RECEIVED', 'REVISION_REQUESTED'],
+};
 
 export interface ContentOverdueInput {
   status: DealStatus;
   contentUploadDeadline: string;
+  /** `PAID` when missing. */
+  kind?: DealKind;
 }
 
 export function contentOverdue(deal: ContentOverdueInput, now: Date): boolean {
   return (
-    CONTENT_OVERDUE_STATUSES.includes(deal.status) &&
+    CONTENT_OVERDUE_STATUSES[deal.kind ?? 'PAID'].includes(deal.status) &&
     now.getTime() > endOfDayIST(deal.contentUploadDeadline).getTime()
   );
 }

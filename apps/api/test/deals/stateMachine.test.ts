@@ -5,7 +5,12 @@ import { db } from '../../src/db/client.js';
 import { dealEvents, deals } from '../../src/db/schema/index.js';
 import { transitionDeal } from '../../src/deals/stateMachine.js';
 import { closeDb, resetDb, truncateAll } from '../db/testDb.js';
-import { breakdownColumns, brandWithBilling, insertDeal } from '../helpers/deals.js';
+import {
+  breakdownColumns,
+  brandWithBilling,
+  insertBarterDeal,
+  insertDeal,
+} from '../helpers/deals.js';
 
 beforeAll(resetDb);
 beforeEach(truncateAll);
@@ -17,11 +22,14 @@ async function status(dealId: string) {
 }
 
 describe('transitionDeal: every allowed transition', () => {
-  it.each(DEAL_TRANSITIONS.map((t) => [t.from, t.to, t.roles[0]!] as const))(
+  it.each(DEAL_TRANSITIONS.map((t) => [t.from, t.to, t.roles[0]!, t.kinds[0]!] as const))(
     '%s -> %s as %s changes the status and records the event',
-    async (from, to, role) => {
+    async (from, to, role, kind) => {
       const { user } = await brandWithBilling();
-      const deal = await insertDeal(user.id, from);
+      const deal =
+        kind === 'PAID'
+          ? await insertDeal(user.id, from)
+          : await insertBarterDeal(user.id, kind, from);
 
       const updated = await transitionDeal({
         dealId: deal.id,
@@ -223,5 +231,30 @@ describe('transitionDeal: hooks', () => {
       }),
     ).rejects.toThrow();
     expect(ran).toBe(false);
+  });
+});
+
+describe('transitionDeal: the deal kind', () => {
+  it.each([
+    ['PAID', 'COMMISSION_PAID', 'CONTENT_UPLOADED', 'CREATOR'],
+    ['PAID', 'COMMISSION_PAID', 'PRODUCT_RECEIVED', 'CREATOR'],
+    ['PAID', 'CONTENT_UPLOADED', 'COMPLETED', 'BRAND'],
+    ['BARTER_LOCATION', 'COMMISSION_PAID', 'ADVANCE_PAID', 'CREATOR'],
+    ['BARTER_LOCATION', 'COMMISSION_PAID', 'PRODUCT_RECEIVED', 'CREATOR'],
+    ['BARTER_LOCATION', 'APPROVED', 'COMPLETED', 'BRAND'],
+    ['BARTER_PRODUCTS', 'COMMISSION_PAID', 'ADVANCE_PAID', 'CREATOR'],
+    ['BARTER_PRODUCTS', 'COMMISSION_PAID', 'CONTENT_UPLOADED', 'CREATOR'],
+  ] as const)('refuses a %s deal %s -> %s as %s', async (kind, from, to, role) => {
+    const { user } = await brandWithBilling();
+    const deal =
+      kind === 'PAID'
+        ? await insertDeal(user.id, from)
+        : await insertBarterDeal(user.id, kind, from);
+
+    await expect(
+      transitionDeal({ dealId: deal.id, from, to, actor: { role, id: user.id } }),
+    ).rejects.toMatchObject({ code: 'INVALID_TRANSITION', status: 409 });
+    expect(await status(deal.id)).toBe(from);
+    expect(await db.select().from(dealEvents).where(eq(dealEvents.dealId, deal.id))).toEqual([]);
   });
 });

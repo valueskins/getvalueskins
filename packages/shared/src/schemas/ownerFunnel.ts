@@ -37,6 +37,7 @@ export const OWNER_CANCELLED_FROM = [
   { key: 'CONFIRMED', label: 'Confirmed, fee not paid' },
   { key: 'COMMISSION_PAID', label: 'Fee paid, advance not confirmed' },
   { key: 'ADVANCE_PAID', label: 'Advance confirmed, no content yet' },
+  { key: 'PRODUCT_RECEIVED', label: 'Products received, no content yet' },
   { key: 'CONTENT_UPLOADED', label: 'Content uploaded' },
   { key: 'REVISION_REQUESTED', label: 'Revision requested' },
   { key: 'APPROVED', label: 'Approved, final not confirmed' },

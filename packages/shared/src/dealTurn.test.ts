@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { UPLOAD_AFTER_PRODUCTS_RECEIVED } from './copy.js';
 import { computeDealActions, type DealActionsInput } from './dealActions.js';
 import { DEAL_NEXT_STEPS, computeDealTurn, dueStageFor, isYourTurn } from './dealTurn.js';
 import { DEAL_STATUSES, type DealStatus } from './dealStateMachine.js';
+
+const DOING = new Set([
+  'PUBLISH',
+  'CONFIRM_CREATOR',
+  'PAY_COMMISSION',
+  'PAY_ADVANCE',
+  'PAY_FINAL',
+  'CONFIRM_PAYMENT_RECEIVED',
+  'UPLOAD_CONTENT',
+  'SEND_FEEDBACK',
+  'APPROVE',
+]);
 
 describe('computeDealTurn', () => {
   const turn = (status: DealStatus, applicantCount = 1, pendingRecord = false) =>
@@ -75,18 +88,6 @@ describe('dueStageFor', () => {
  * documented blocked cases, where the action is listed but disabled with a reason.
  */
 describe('computeDealTurn agrees with computeDealActions', () => {
-  const DOING = new Set([
-    'PUBLISH',
-    'CONFIRM_CREATOR',
-    'PAY_COMMISSION',
-    'PAY_ADVANCE',
-    'PAY_FINAL',
-    'CONFIRM_PAYMENT_RECEIVED',
-    'UPLOAD_CONTENT',
-    'SEND_FEEDBACK',
-    'APPROVE',
-  ]);
-
   const actionsFor = (
     viewer: DealActionsInput['viewer'],
     status: DealStatus,
@@ -128,4 +129,84 @@ describe('computeDealTurn agrees with computeDealActions', () => {
       }
     }
   }
+});
+
+describe('barter deals: the turn is in step with the actions', () => {
+  const KINDS = ['BARTER_LOCATION', 'BARTER_PRODUCTS'] as const;
+  const actionsFor = (
+    viewer: DealActionsInput['viewer'],
+    kind: (typeof KINDS)[number],
+    hasMoney: boolean,
+    status: DealStatus,
+    pendingRecord: boolean,
+  ) =>
+    computeDealActions({
+      status,
+      kind,
+      needsPayout: hasMoney,
+      barterOpen: true,
+      viewer,
+      applicationsOpen: true,
+      applicationCount: 2,
+      hasApplied: false,
+      payoutSet: true,
+      uploadCount: 1,
+      hasCreator: status !== 'DRAFT' && status !== 'OPEN',
+      creatorPayout: 'SET',
+      hasOpenDispute: false,
+      pendingRecord,
+      hasBilling: true,
+      publishIssues: [],
+      paymentsOpen: true,
+      postingOpen: true,
+    });
+
+  for (const kind of KINDS) {
+    for (const hasMoney of [false, true]) {
+      for (const status of DEAL_STATUSES) {
+        // The barter fee is not open yet, so nobody can act on a confirmed barter deal.
+        if (status === 'CONFIRMED') continue;
+        for (const pendingRecord of [false, true]) {
+          if (pendingRecord && !(status === 'APPROVED' && hasMoney)) continue;
+          it(`${kind}, money ${hasMoney}, ${status}, pending record ${pendingRecord}`, () => {
+            const t = computeDealTurn({
+              status,
+              kind,
+              hasMoney,
+              applicantCount: 2,
+              pendingRecord,
+            });
+            const doing = (viewer: DealActionsInput['viewer']) =>
+              actionsFor(viewer, kind, hasMoney, status, pendingRecord).filter(
+                (a) => a.enabled && DOING.has(a.action),
+              ).length > 0;
+            expect(doing('BRAND_OWNER')).toBe(isYourTurn(t, 'BRAND'));
+            expect(doing('CONFIRMED_CREATOR')).toBe(isYourTurn(t, 'CREATOR'));
+          });
+        }
+      }
+    }
+
+    it(`${kind} never offers an advance, in any status`, () => {
+      expect(dueStageFor('COMMISSION_PAID', kind)).toBeNull();
+      for (const status of DEAL_STATUSES) {
+        const actions = actionsFor('BRAND_OWNER', kind, true, status, false);
+        expect(actions.map((a) => a.action)).not.toContain('PAY_ADVANCE');
+      }
+    });
+  }
+
+  it('tells a products creator why content cannot be shared yet', () => {
+    const actions = actionsFor(
+      'CONFIRMED_CREATOR',
+      'BARTER_PRODUCTS',
+      false,
+      'COMMISSION_PAID',
+      false,
+    );
+    expect(actions.find((a) => a.action === 'UPLOAD_CONTENT')).toMatchObject({
+      enabled: false,
+      reason: UPLOAD_AFTER_PRODUCTS_RECEIVED,
+    });
+  });
 });

@@ -1,5 +1,6 @@
 import {
   DEAL_JUST_CHANGED,
+  DEAL_KINDS,
   canTransition,
   type ActorRole,
   type DealStatus,
@@ -60,29 +61,29 @@ function actorType(role: ActorRole): 'USER' | 'SYSTEM' | 'ADMIN' {
 
 /**
  * The only way a deal's status changes (SPEC 5.3, CLAUDE.md rule 2). In one
- * transaction: UPDATE ... WHERE id AND status = :from (zero rows means someone
- * else changed it first: 409), then the deal_events row. Side effects run only
+ * transaction: lock the row, check the move is allowed for the deal's kind,
+ * UPDATE ... WHERE id AND status = :from (zero rows means someone else changed
+ * it first: 409), then the deal_events row. Side effects run only
  * after commit and never fail the request.
  */
 export async function transitionDeal(input: TransitionDealInput): Promise<Deal> {
   const { dealId, from, to, actor } = input;
 
-  if (!canTransition(from, to, actor.role)) {
+  // A move no kind of deal allows is refused before the database is touched.
+  if (!DEAL_KINDS.some((kind) => canTransition(from, to, actor.role, kind))) {
     throw invalidTransition();
   }
 
   const updated = await db.transaction(async (tx) => {
-    let prepared: DealPatch = {};
-    if (input.prepare) {
-      const [current] = await tx
-        .select()
-        .from(deals)
-        .where(and(eq(deals.id, dealId), eq(deals.status, from)))
-        .for('update')
-        .limit(1);
-      if (!current) throw invalidTransition();
-      prepared = await input.prepare(tx, current);
-    }
+    // Without `prepare` the lock is the one the UPDATE below takes anyway.
+    const [current] = await tx
+      .select()
+      .from(deals)
+      .where(and(eq(deals.id, dealId), eq(deals.status, from)))
+      .for(input.prepare ? 'update' : 'no key update')
+      .limit(1);
+    if (!current || !canTransition(from, to, actor.role, current.kind)) throw invalidTransition();
+    const prepared: DealPatch = input.prepare ? await input.prepare(tx, current) : {};
 
     const [row] = await tx
       .update(deals)
