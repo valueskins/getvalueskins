@@ -50,6 +50,14 @@ export async function hasPayoutDetails(
 }
 
 /**
+ * Whether a published deal has money for the creator, so applying and being confirmed need their UPI
+ * ID: every paid deal, and a barter deal with money (docs/BARTER_PLAN.md section 3).
+ */
+export function needsPayout(deal: { creatorAmountPaise: number | null }): boolean {
+  return (deal.creatorAmountPaise ?? 0) > 0;
+}
+
+/**
  * The creator's payout details exactly as saved, for the one place that shows the full UPI ID to
  * the brand confirmed on the deal (REPLACEMENT_PLAN 2.1). Nothing else reads the full ID.
  */

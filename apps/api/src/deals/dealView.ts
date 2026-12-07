@@ -2,6 +2,7 @@ import type { DealParty, DealSummary } from '@valueskins/shared';
 import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema/index.js';
+import type { ProductLine } from './products.js';
 import type { Deal } from './stateMachine.js';
 
 export const DELETED_USER_NAME = 'Deleted user';
@@ -40,7 +41,7 @@ export async function loadParties(ids: string[]): Promise<Map<string, DealParty>
   return new Map(rows.map((row) => [row.id, toParty(row)]));
 }
 
-export function toSummary(deal: Deal, brand: DealParty): DealSummary {
+export function toSummary(deal: Deal, brand: DealParty, products: ProductLine[] = []): DealSummary {
   return {
     id: deal.id,
     shortId: deal.shortId,
@@ -57,5 +58,12 @@ export function toSummary(deal: Deal, brand: DealParty): DealSummary {
     publishedAt: iso(deal.publishedAt),
     createdAt: deal.createdAt.toISOString(),
     brand,
+    kind: deal.kind,
+    products,
+    productValuePaise: deal.productValuePaise,
+    productDisposition: deal.productDisposition,
+    courierPartner: deal.courierPartner,
+    shipWithinDays: deal.shipWithinDays,
+    contentDueDays: deal.contentDueDays,
   };
 }

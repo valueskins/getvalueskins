@@ -6,6 +6,7 @@ import {
   APPLICANT_HAS_NO_UPI,
   APPLICANT_NO_LONGER_AVAILABLE,
   APPLICATION_ALREADY_DECIDED,
+  BARTER_NOT_OPEN,
   CREATOR_NOT_AGREED_TO_SHARE_UPI,
   DEAL_NO_LONGER_OPEN,
   applicationsOpen,
@@ -29,7 +30,8 @@ import { consumeApplyLimit } from '../rateLimit/limiters.js';
 import { findDeal, loadOwnedDeal, notFound, parseId } from '../deals/access.js';
 import { decodeCursor, encodeCursor } from '../deals/cursor.js';
 import { DELETED_USER_NAME, loadParties, toParty } from '../deals/dealView.js';
-import { hasPayoutDetails, loadPayoutStatuses } from '../deals/payoutDetails.js';
+import { hasPayoutDetails, loadPayoutStatuses, needsPayout } from '../deals/payoutDetails.js';
+import { barterOpenFor } from '../launch/access.js';
 import { transitionDeal, type Deal, type AfterCommitTask } from '../deals/stateMachine.js';
 
 type ApplicationRow = typeof applications.$inferSelect;
@@ -44,11 +46,14 @@ function confirmState(input: {
   applicationStatus: ApplicationRow['status'];
   dealStatus: Deal['status'];
   payout: CreatorPayoutStatus | null;
+  /** The deal has money for the creator, so it needs somewhere to be paid. */
+  needsPayout: boolean;
 }): ApplicantConfirm {
   const no = (reason: string): ApplicantConfirm => ({ enabled: false, reason });
   if (input.deleted) return no(APPLICANT_NO_LONGER_AVAILABLE);
   if (input.applicationStatus !== 'APPLIED') return no(APPLICATION_ALREADY_DECIDED);
   if (input.dealStatus !== 'OPEN') return no(DEAL_NO_LONGER_OPEN);
+  if (!input.needsPayout) return { enabled: true, reason: null };
   if (input.payout === 'NO_CONSENT') return no(CREATOR_NOT_AGREED_TO_SHARE_UPI);
   if (input.payout !== 'SET') return no(APPLICANT_HAS_NO_UPI);
   return { enabled: true, reason: null };
@@ -73,7 +78,8 @@ function applicationsClosed(): AppError {
 
 /**
  * A creator applies to an OPEN deal (SPEC 5.5). Needs a saved UPI ID with consent
- * (REPLACEMENT_PLAN 2.1), open applications, and no earlier application. The insert runs
+ * (REPLACEMENT_PLAN 2.1) when the deal has money for them, open applications, and no earlier
+ * application. A barter deal also needs BARTER_DEALS_MODE open (docs/BARTER_PLAN.md section 10). The insert runs
  * with the deal row locked FOR SHARE, so a confirm that is waiting for the same
  * row sees this application and rejects it: none is left APPLIED on a CONFIRMED deal.
  */
@@ -87,6 +93,9 @@ export async function applyToDeal(
   const deal = await findDeal(dealId);
   // Only OPEN deals are visible to a creator who is not on them.
   if (!deal || deal.status !== 'OPEN') throw notFound();
+  if (deal.kind !== 'PAID' && !barterOpenFor(ctx.env, user)) {
+    throw new AppError('BARTER_NOT_OPEN', 403, BARTER_NOT_OPEN);
+  }
 
   const [existing] = await db
     .select({ id: applications.id })
@@ -96,7 +105,7 @@ export async function applyToDeal(
   if (existing) throw alreadyApplied();
 
   assertOpenForApplications(deal, ctx.now());
-  if (!(await hasPayoutDetails(user.id))) {
+  if (needsPayout(deal) && !(await hasPayoutDetails(user.id))) {
     throw new AppError('PAYOUT_NOT_SET', 403, ADD_UPI_TO_APPLY);
   }
 
@@ -215,7 +224,7 @@ export async function confirmApplication(
       const payout = (await loadPayoutStatuses([application.creatorId], tx)).get(
         application.creatorId,
       );
-      if (payout !== 'SET') {
+      if (needsPayout(updated) && payout !== 'SET') {
         throw new AppError(
           'CREATOR_PAYOUT_NOT_SET',
           409,
@@ -353,6 +362,7 @@ export async function listDealApplications(
           applicationStatus: row.application.status,
           dealStatus: deal.status,
           payout: payouts.get(row.application.creatorId) ?? null,
+          needsPayout: needsPayout(deal),
         }),
       };
     }),

@@ -17,6 +17,7 @@ import { deals, directPayments, disputes, users } from '../db/schema/index.js';
 import { findDeal, notFound, parseId } from '../deals/access.js';
 import { buildDealDetail } from '../deals/dealDetail.js';
 import { loadParties, toSummary } from '../deals/dealView.js';
+import { loadProducts } from '../deals/products.js';
 import { decodeCursor, encodeCursor } from '../deals/cursor.js';
 import { escapeLike, loadDealActivity } from './dealActivity.js';
 import { cancellationEmailTasks } from '../deals/lifecycle.service.js';
@@ -93,12 +94,13 @@ export async function listAdminDeals(
     page.flatMap(({ deal: d }) => (d.creatorId ? [d.brandId, d.creatorId] : [d.brandId])),
   );
   const last = page[page.length - 1];
+  const products = await loadProducts(page.map(({ deal: d }) => d.id));
   return {
     items: page.map(({ deal, hasOpenDispute, awaitingConfirmation }) => {
       const brand = parties.get(deal.brandId);
       if (!brand) throw new Error(`deal ${deal.id} has no brand row`);
       return {
-        ...toSummary(deal, brand),
+        ...toSummary(deal, brand, products.get(deal.id)),
         creator: deal.creatorId ? (parties.get(deal.creatorId) ?? null) : null,
         hasOpenDispute: Boolean(hasOpenDispute),
         awaitingConfirmation: Boolean(awaitingConfirmation),

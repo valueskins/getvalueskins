@@ -1,6 +1,7 @@
 import {
   FEE_NOT_DUE,
   PAYMENTS_NOT_OPEN,
+  BARTER_NOT_OPEN,
   paymentTypeFromParam,
   type PaymentOrderResponse,
   type PaymentTypeParam,
@@ -45,6 +46,10 @@ export async function createOrReuseOrder(
   // SPEC 19: before the status check, Razorpay and any payment row.
   if (!paymentsOpenFor(deps.env, user)) {
     throw new AppError('PAYMENTS_NOT_OPEN', 503, PAYMENTS_NOT_OPEN);
+  }
+  // SPEC 9a: a barter fee cannot be paid until the steps after it are built.
+  if (deal.kind !== 'PAID') {
+    throw new AppError('BARTER_NOT_OPEN', 403, BARTER_NOT_OPEN);
   }
   if (deal.status !== rules.from) {
     throw new AppError('WRONG_DEAL_STATUS', 409, FEE_NOT_DUE);

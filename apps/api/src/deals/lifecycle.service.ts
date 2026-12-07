@@ -1,6 +1,8 @@
 import {
   ADD_BILLING_TO_PUBLISH,
+  BARTER_NOT_OPEN,
   CANCELLATION_NOT_POSSIBLE_AFTER_FEE,
+  computeBarterBreakdown,
   computeBreakdown,
   POSTING_NOT_OPEN,
   validateDealForPublish,
@@ -12,10 +14,12 @@ import type { ApiContext } from '../context.js';
 import { emailOf } from '../email/recipients.js';
 import { send } from '../email/send.js';
 import { AppError } from '../errors/AppError.js';
-import { postingOpenFor } from '../launch/access.js';
+import { barterOpenFor, postingOpenFor } from '../launch/access.js';
 import { consumePublishDealLimit } from '../rateLimit/limiters.js';
 import { loadOwnedDeal } from './access.js';
 import { hasBillingDetails } from './dealDetail.js';
+import { loadDealProducts, type ProductLine } from './products.js';
+import { publishFields } from './publishFields.js';
 import { transitionDeal, type AfterCommitTask, type Deal, type DealPatch } from './stateMachine.js';
 
 /** SPEC 5.2, REPLACEMENT_PLAN 2.6: a brand cancels free until it pays the fee. */
@@ -29,21 +33,23 @@ const FEE_PAID: readonly DealStatus[] = [
   'APPROVED',
 ];
 
-function assertPublishable(deal: Deal, now: Date): void {
-  const issues = validateDealForPublish(
-    {
-      title: deal.title,
-      description: deal.description,
-      budgetPaise: deal.budgetPaise,
-      applicationDeadline: deal.applicationDeadline,
-      contentUploadDeadline: deal.contentUploadDeadline,
-      dealDeadline: deal.dealDeadline,
-    },
-    now,
-  );
+function assertPublishable(
+  deal: Deal,
+  products: ProductLine[],
+  guideAccepted: boolean,
+  now: Date,
+): void {
+  const issues = validateDealForPublish(publishFields(deal, products, guideAccepted), now);
   if (issues.length > 0) {
     throw new AppError('VALIDATION_ERROR', 400, 'This deal is not ready to publish', issues);
   }
+}
+
+/** The amounts frozen at publish (SPEC 4.1): a paid deal's budget is split; a barter fee is added on top. */
+function breakdownFor(deal: Deal, gstRateBps: number) {
+  return deal.kind === 'PAID'
+    ? computeBreakdown(deal.budgetPaise as number, gstRateBps)
+    : computeBarterBreakdown(deal.creatorAmountPaise ?? 0, gstRateBps);
 }
 
 /**
@@ -55,6 +61,7 @@ export async function publishDeal(
   ctx: ApiContext,
   user: AuthenticatedUser,
   rawId: unknown,
+  guideAccepted: boolean,
   res: Response,
 ): Promise<Deal> {
   const now = ctx.now();
@@ -63,13 +70,16 @@ export async function publishDeal(
   if (!postingOpenFor(ctx.env, user)) {
     throw new AppError('POSTING_NOT_OPEN', 403, POSTING_NOT_OPEN);
   }
+  if (deal.kind !== 'PAID' && !barterOpenFor(ctx.env, user)) {
+    throw new AppError('BARTER_NOT_OPEN', 403, BARTER_NOT_OPEN);
+  }
   if (deal.status !== 'DRAFT') {
     throw new AppError('DEAL_NOT_DRAFT', 409, 'Only a draft can be published');
   }
   if (!(await hasBillingDetails(user.id))) {
     throw new AppError('BILLING_REQUIRED', 409, ADD_BILLING_TO_PUBLISH);
   }
-  assertPublishable(deal, now);
+  assertPublishable(deal, await loadDealProducts(deal.id), guideAccepted, now);
 
   await consumePublishDealLimit(user.id, res);
 
@@ -78,16 +88,18 @@ export async function publishDeal(
     from: 'DRAFT',
     to: 'OPEN',
     actor: { role: 'BRAND', id: user.id },
-    prepare: async (_tx, current): Promise<DealPatch> => {
-      assertPublishable(current, now);
-      const breakdown = computeBreakdown(current.budgetPaise as number, ctx.env.GST_RATE_BPS);
+    prepare: async (tx, current): Promise<DealPatch> => {
+      assertPublishable(current, await loadDealProducts(current.id, tx), guideAccepted, now);
+      const breakdown = breakdownFor(current, ctx.env.GST_RATE_BPS);
       return {
+        budgetPaise: breakdown.budgetPaise,
         commissionBasePaise: breakdown.commissionBasePaise,
         commissionGstPaise: breakdown.commissionGstPaise,
         commissionTotalPaise: breakdown.commissionTotalPaise,
         creatorAmountPaise: breakdown.creatorAmountPaise,
         advancePaise: breakdown.advancePaise,
         finalPaise: breakdown.finalPaise,
+        guideAcceptedAt: now,
         publishedAt: now,
       };
     },
