@@ -140,6 +140,13 @@ export function todayIST(now: Date): string {
   return new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** The calendar date `days` after a YYYY-MM-DD date. */
+export function addCalendarDays(date: string, days: number): string {
+  const next = new Date(`${date}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next.toISOString().slice(0, 10);
+}
+
 export interface ApplicationsOpenInput {
   status: DealStatus;
   applicationDeadline: string;

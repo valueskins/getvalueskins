@@ -25,6 +25,8 @@ import { launchBrandsTemplate } from './launchBrands.js';
 import { launchCreatorsTemplate } from './launchCreators.js';
 import { newApplicationTemplate } from './newApplication.js';
 import { reviewReminderTemplate } from './reviewReminder.js';
+import { shippingAddressAddedTemplate } from './shippingAddressAdded.js';
+import { shippingAddressReminderTemplate } from './shippingAddressReminder.js';
 import { signInCodeTemplate } from './signInCode.js';
 import { ownerLoginCodeTemplate } from './ownerLoginCode.js';
 import { verifyEmailTemplate } from './verifyEmail.js';
@@ -59,6 +61,8 @@ export const templateRegistry: TemplateRegistry = {
   DIRECT_PAYMENT_NOT_RECEIVED: directPaymentNotReceivedTemplate,
   DIRECT_PAYMENT_DUE_REMINDER: directPaymentDueReminderTemplate,
   DIRECT_PAYMENT_CONFIRM_REMINDER: directPaymentConfirmReminderTemplate,
+  SHIPPING_ADDRESS_REMINDER: shippingAddressReminderTemplate,
+  SHIPPING_ADDRESS_ADDED: shippingAddressAddedTemplate,
   ADMIN_ALERT: adminAlertTemplate,
   SIGN_IN_CODE: signInCodeTemplate,
   OWNER_LOGIN_CODE: ownerLoginCodeTemplate,

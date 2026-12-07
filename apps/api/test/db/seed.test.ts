@@ -1,7 +1,14 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seed } from '../../src/db/seed/index.js';
-import { applications, deals, directPayments, payments, users } from '../../src/db/schema/index.js';
+import {
+  applications,
+  deals,
+  directPayments,
+  payments,
+  users,
+  dealShippingAddresses,
+} from '../../src/db/schema/index.js';
 import { closeDb, db, resetDb, truncateAll } from './testDb.js';
 
 beforeAll(async () => {
@@ -60,6 +67,18 @@ describe('db:seed', () => {
       'BARTER_PRODUCTS DRAFT',
       'BARTER_PRODUCTS OPEN',
     ]);
+  });
+
+  it('adds a products deal with an encrypted address only when it has the key', async () => {
+    await seed();
+    expect(await db.select().from(dealShippingAddresses)).toHaveLength(0);
+
+    await seed({ shippingAddressKey: 'seed-test-key' });
+    const [row, ...rest] = await db.select().from(dealShippingAddresses);
+    expect(rest).toHaveLength(0);
+    expect(row).toMatchObject({ city: 'Bengaluru', deletedAt: null });
+    expect(JSON.stringify(row)).not.toContain('Example Street');
+    expect(JSON.stringify(row)).not.toContain('9000000000');
   });
 
   it('is safe to run twice in a row', async () => {

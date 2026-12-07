@@ -53,6 +53,8 @@ const EXPECTED_ROUTES: string[] = [
   'GET /api/config | public | -',
   'GET /api/deals/:id | requireOnboarded | -',
   'GET /api/deals/:id/applications | role:BRAND,requireOnboarded | -',
+  'GET /api/deals/:id/shipping-address | requireOnboarded | -',
+  'PUT /api/deals/:id/shipping-address | role:CREATOR,requireOnboarded | rateLimit:shipping-address',
   'GET /api/deals/:id/direct-payment | role:BRAND,requireOnboarded | -',
   'GET /api/deals/:id/documents/:kind | requireUser | -',
   'GET /api/deals/:id/emails | requireUser | -',

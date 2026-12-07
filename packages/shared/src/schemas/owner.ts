@@ -3,6 +3,7 @@ import { DEAL_STATUSES } from '../dealStateMachine.js';
 import { INVOICE_KINDS } from '../enums.js';
 import { isOwnerCalendarDate } from '../ownerRange.js';
 import { adminEmailSchema, adminPaymentSchema } from './admin.js';
+import { dealShippingAddressSchema } from './barter.js';
 import { directPaymentViewSchema } from './directPayment.js';
 import { disputeViewSchema } from './dispute.js';
 import { dealEventSchema } from './documents.js';
@@ -267,6 +268,8 @@ export const ownerDealDetailResponseSchema = z.object({
   disputes: z.array(disputeViewSchema),
   emails: z.array(adminEmailSchema),
   events: z.array(dealEventSchema),
+  /** Products deals only, else null. Never the full address. Optional in the type until the web reads it. */
+  shippingAddress: dealShippingAddressSchema.nullable().optional(),
 });
 
 export type OwnerDealDetailResponse = z.infer<typeof ownerDealDetailResponseSchema>;

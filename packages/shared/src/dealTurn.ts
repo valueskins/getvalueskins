@@ -12,6 +12,7 @@ export const DEAL_NEXT_STEPS = [
   'PAY_FEE',
   'PAY_ADVANCE',
   'CONFIRM_PAYMENT',
+  'ENTER_ADDRESS',
   'UPLOAD_CONTENT',
   'REVIEW_CONTENT',
   'PAY_FINAL',
@@ -45,6 +46,8 @@ export interface DealTurnInput {
   kind?: DealKind;
   /** The deal has money for the creator. True when missing. */
   hasMoney?: boolean;
+  /** Products deal: the creator has given a shipping address. False when missing. */
+  hasAddress?: boolean;
 }
 
 export interface DealTurn {
@@ -70,8 +73,12 @@ export function computeDealTurn(input: DealTurnInput): DealTurn {
       return { nextStep: 'PAY_FEE', actor: 'BRAND' };
     case 'COMMISSION_PAID':
       if (input.kind === 'BARTER_LOCATION') return { nextStep: 'UPLOAD_CONTENT', actor: 'CREATOR' };
-      // The address and shipping steps are not built yet (SPEC 9a), so nobody has to act.
-      if (input.kind === 'BARTER_PRODUCTS') return { nextStep: null, actor: null };
+      if (input.kind === 'BARTER_PRODUCTS') {
+        // The shipping steps are not built yet (SPEC 9a), so nobody acts once the address is in.
+        return input.hasAddress
+          ? { nextStep: null, actor: null }
+          : { nextStep: 'ENTER_ADDRESS', actor: 'CREATOR' };
+      }
       return input.pendingRecord
         ? { nextStep: 'CONFIRM_PAYMENT', actor: 'CREATOR' }
         : { nextStep: 'PAY_ADVANCE', actor: 'BRAND' };

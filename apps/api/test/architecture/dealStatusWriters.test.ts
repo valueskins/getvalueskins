@@ -33,6 +33,12 @@ describe('who may write the deals table', () => {
     expect(setCall).not.toMatch(/status/);
   });
 
+  it('the ship-by writer in the state machine sets that column only', () => {
+    const source = readFileSync(join(SRC, 'deals/stateMachine.ts'), 'utf8');
+    const body = source.slice(source.indexOf('export async function setShipByDate'));
+    expect(body.slice(0, body.indexOf('\n}'))).toContain('.set({ shipByDate })');
+  });
+
   it('only the draft editor deletes deals, and the seed inserts them', () => {
     expect(writers(/\.delete\(deals\)/)).toEqual(['deals/drafts.service.ts']);
     expect(writers(/\.insert\(deals\)/)).toEqual([
@@ -123,5 +129,29 @@ describe('who may write deal_events', () => {
 
   it('nothing updates or deletes an event', () => {
     expect(writers(/\.(update|delete)\(dealEvents\)/)).toEqual([]);
+  });
+});
+
+/**
+ * SPEC 7.2a: a shipping address is encrypted, shown in full only to the deal's brand and deleted when
+ * the deal ends. So only the shipping module, the schema and the seed may touch its table.
+ */
+describe('who may touch deal_shipping_addresses', () => {
+  const users = (pattern: RegExp) =>
+    sourceFiles(SRC)
+      .filter((file) => pattern.test(readFileSync(file, 'utf8')))
+      .map((file) => relative(SRC, file))
+      .sort();
+
+  it('only the shipping module, the schema and the seed', () => {
+    expect(users(/dealShippingAddresses\b|deal_shipping_addresses/)).toEqual([
+      'db/schema/shipping.ts',
+      'db/seed/dealMatrix.ts',
+      'db/seed/index.ts',
+      'shipping/clear.ts',
+      'shipping/jobs.ts',
+      'shipping/service.ts',
+      'shipping/view.ts',
+    ]);
   });
 });

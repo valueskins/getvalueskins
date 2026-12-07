@@ -34,6 +34,9 @@ export const envSchema = z.object({
   SESSION_COOKIE_NAME: requiredString,
   SESSION_SECRET: requiredString,
   TOKEN_ENCRYPTION_KEY: requiredString,
+  // Encrypts creators' shipping addresses (SPEC 7.2a). A startup guard requires it unless
+  // BARTER_DEALS_MODE is off.
+  SHIPPING_ADDRESS_ENCRYPTION_KEY: z.string().default(''),
   INSTAGRAM_APP_ID: requiredString,
   INSTAGRAM_APP_SECRET: requiredString,
   INSTAGRAM_REDIRECT_URI: z.string().url(),

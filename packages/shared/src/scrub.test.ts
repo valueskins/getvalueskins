@@ -169,3 +169,33 @@ describe('scrubSentryEvent', () => {
     expect(JSON.stringify(event)).toBe(before);
   });
 });
+
+describe('shipping address keys', () => {
+  it('are redacted at any depth', () => {
+    const keys = [
+      'address',
+      'shippingAddress',
+      'addressLine1',
+      'line1',
+      'line2',
+      'pin',
+      'PIN',
+      'pinCode',
+      'pin_code',
+      'mobile',
+      'phone',
+      'recipient',
+      'recipientName',
+    ];
+    for (const key of keys) {
+      expect(scrubValue({ body: { [key]: 'Marigold' } })).toEqual({
+        body: { [key]: '[REDACTED]' },
+      });
+    }
+  });
+
+  it('leave look-alike keys alone', () => {
+    const kept = { shipping: 'a', shipByDate: 'b', opinion: 'c', city: 'd', state: 'e' };
+    expect(scrubValue(kept)).toEqual(kept);
+  });
+});

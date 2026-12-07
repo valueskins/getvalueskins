@@ -7,6 +7,7 @@ import {
   sessions,
   users,
 } from '../db/schema/index.js';
+import { clearAddressesOfCreator } from '../shipping/clear.js';
 
 /**
  * SPEC 15: soft delete and anonymize; deals, payments and invoices are kept
@@ -52,6 +53,7 @@ export async function softDeleteAndAnonymizeUser(userId: string): Promise<void> 
       })
       .where(eq(users.id, userId));
 
+    await clearAddressesOfCreator(tx, userId, new Date());
     await tx.delete(brandBilling).where(eq(brandBilling.userId, userId));
     await tx.delete(sessions).where(eq(sessions.userId, userId));
     await tx.delete(emailVerificationTokens).where(eq(emailVerificationTokens.userId, userId));

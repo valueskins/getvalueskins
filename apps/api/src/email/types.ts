@@ -98,6 +98,9 @@ export interface EmailTemplateDataMap {
     stage: 'ADVANCE' | 'FINAL';
     amountPaise: number;
   };
+  SHIPPING_ADDRESS_REMINDER: { dealShortId: string; dealTitle: string };
+  /** Never carries any part of the address. */
+  SHIPPING_ADDRESS_ADDED: { dealShortId: string; dealTitle: string; shipBy: string };
   ADMIN_ALERT: { subjectLine: string; details: string };
   SIGN_IN_CODE: { code: string; expiresInMinutes: number };
   OWNER_LOGIN_CODE: { code: string; expiresInMinutes: number };

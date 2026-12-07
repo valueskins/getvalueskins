@@ -186,7 +186,7 @@ describe('against a real database', () => {
     expect(warnings).toEqual([]);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain(
-      '1 migration(s) the database has not applied: 0019_jittery_imperial_guard',
+      '1 migration(s) the database has not applied: 0020_remarkable_red_shift',
     );
   });
 
@@ -217,7 +217,7 @@ describe('against a real database', () => {
       `update drizzle.__drizzle_migrations set hash = '${'e'.repeat(64)}' where id = (select max(id) from drizzle.__drizzle_migrations)`,
     ]);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain('0019_jittery_imperial_guard');
+    expect(problems[0]).toContain('0020_remarkable_red_shift');
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('eeeeeeeeee');
   });
@@ -312,7 +312,7 @@ describe('the startup exit (a child process, like the real start)', () => {
       expect(result.status).toBe(1);
       const output = result.stdout + result.stderr;
       expect(output).toContain(
-        '1 migration(s) the database has not applied: 0019_jittery_imperial_guard',
+        '1 migration(s) the database has not applied: 0020_remarkable_red_shift',
       );
       expect(output).toContain('Startup check failed');
       expect(output).not.toContain('database ok');

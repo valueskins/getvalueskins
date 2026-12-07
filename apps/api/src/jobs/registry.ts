@@ -5,6 +5,8 @@ import { feeReminderJob } from './feeReminder.js';
 import { instagramRefreshJob } from './instagramRefresh.js';
 import { paymentDueReminderJob } from './paymentDueReminder.js';
 import { reviewReminderJob } from './reviewReminder.js';
+import { shippingAddressReminderJob } from './shippingAddressReminder.js';
+import { shippingAddressSweepJob } from './shippingAddressSweep.js';
 import { webhookSweeperJob } from './webhookSweeper.js';
 import type { JobDefinition } from './types.js';
 
@@ -14,7 +16,9 @@ export const JOBS: readonly JobDefinition[] = [
   webhookSweeperJob,
   instagramRefreshJob,
   cleanupJob,
+  shippingAddressSweepJob,
   feeReminderJob,
+  shippingAddressReminderJob,
   paymentDueReminderJob,
   reviewReminderJob,
   confirmPaymentReminderJob,

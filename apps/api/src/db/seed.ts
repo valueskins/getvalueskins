@@ -7,7 +7,10 @@ async function main(): Promise<void> {
   const { seed } = await import('./seed/index.js');
   const { getEnv } = await import('../env/index.js');
   const { companyFromEnv } = await import('../invoices/snapshot.js');
-  await seed({ company: companyFromEnv(getEnv()) });
+  await seed({
+    company: companyFromEnv(getEnv()),
+    shippingAddressKey: getEnv().SHIPPING_ADDRESS_ENCRYPTION_KEY,
+  });
   console.log('seed complete');
 }
 
