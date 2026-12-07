@@ -91,6 +91,10 @@ export const PUBLISH_LIMIT_MESSAGE = 'You can publish up to 10 deals a day';
 // Launch gates (SPEC 19): payments and deal posting open later without a deploy
 export const PAYMENTS_NOT_OPEN = 'Payments open soon. We will email you when they do.';
 export const POSTING_NOT_OPEN = 'Posting deals opens soon. We will email you when it does.';
+export const BARTER_NOT_OPEN = 'Barter deals open soon.';
+export const FIELD_NOT_FOR_DEAL_KIND = 'This field does not belong to this type of deal';
+export const DEAL_KIND_LOCKED =
+  'The deal type cannot change once the draft has money or products. Clear them, or start a new draft.';
 export const LAUNCH_BANNER_BRAND =
   'Posting deals opens soon. You can set up your profile and billing, and save drafts.';
 export const LAUNCH_BANNER_CREATOR =

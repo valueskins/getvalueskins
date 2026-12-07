@@ -18,6 +18,7 @@ logger.info(
     razorpayMode: env.RAZORPAY_KEY_ID === '' ? 'none' : razorpayModeFromKeyId(env.RAZORPAY_KEY_ID),
     paymentsMode: env.PAYMENTS_MODE,
     dealPostingMode: env.DEAL_POSTING_MODE,
+    barterDealsMode: env.BARTER_DEALS_MODE,
   },
   'razorpay mode and launch modes',
 );

@@ -157,6 +157,7 @@ describe('render.yaml: production only, on free hosting (docs/DEPLOYMENT.md sect
       'DATABASE_URL',
       'PAYMENTS_MODE',
       'DEAL_POSTING_MODE',
+      'BARTER_DEALS_MODE',
       'ADMIN_INSTAGRAM_USER_IDS',
       'WEB_ORIGIN',
     ]) {
@@ -182,6 +183,7 @@ describe('render.yaml: production only, on free hosting (docs/DEPLOYMENT.md sect
       COMMISSION_SAC_CODE: '998399',
       PAYMENTS_MODE: 'off',
       DEAL_POSTING_MODE: 'off',
+      BARTER_DEALS_MODE: 'off',
       ...prompted,
     };
     const env: Record<string, string> = { PORT: '10000' };
