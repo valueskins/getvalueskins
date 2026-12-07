@@ -105,7 +105,9 @@ describe('publishing', () => {
     const id = created.body.deal.id as string;
     expect(emitted).toEqual([]); // a draft is nobody else's business
 
-    const res = await h.call.send('post', `/api/deals/${id}/publish`, brand.cookie, {});
+    const res = await h.call.send('post', `/api/deals/${id}/publish`, brand.cookie, {
+      guideAccepted: true,
+    });
     expect(res.status).toBe(200);
 
     expect(named('deal:updated')).toEqual([
@@ -151,7 +153,9 @@ describe('publishing', () => {
     const brand = await brandWithBilling();
     const id = (await h.call.send('post', '/api/deals', brand.cookie, { title: 'Half done' })).body
       .deal.id;
-    const res = await h.call.send('post', `/api/deals/${id}/publish`, brand.cookie, {});
+    const res = await h.call.send('post', `/api/deals/${id}/publish`, brand.cookie, {
+      guideAccepted: true,
+    });
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(emitted).toEqual([]);
   });
@@ -485,7 +489,7 @@ describe('over real sockets', () => {
     const otherBrandClient = await h.open({ cookie: otherBrand.cookie });
     const id = (await h.call.send('post', '/api/deals', brand.cookie, READY_DRAFT)).body.deal.id;
 
-    await h.call.send('post', `/api/deals/${id}/publish`, brand.cookie, {});
+    await h.call.send('post', `/api/deals/${id}/publish`, brand.cookie, { guideAccepted: true });
     await sleep(QUIET_MS);
 
     expect(creatorClient.of('deal:new')).toHaveLength(1);

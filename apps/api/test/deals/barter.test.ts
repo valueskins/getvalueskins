@@ -1,5 +1,6 @@
 import {
   BARTER_NOT_OPEN,
+  APPLICANT_HAS_NO_UPI,
   DEAL_KIND_LOCKED,
   GUIDE_NOT_TICKED_MESSAGE,
   computeBarterBreakdown,
@@ -18,6 +19,7 @@ import {
   brandWithBilling,
   creatorWithPayout,
   http,
+  insertApplication,
   insertDeal,
   sentEmails,
 } from '../helpers/deals.js';
@@ -365,6 +367,32 @@ describe('creators: seeing, applying and being confirmed', () => {
     const without = await apply((await creatorWithPayout(null)).cookie, id);
     expect(without.status).toBe(403);
     expect(without.body.error.code).toBe('PAYOUT_NOT_SET');
+    expect((await apply((await creatorWithPayout()).cookie, id)).status).toBe(201);
+  });
+
+  it('does not confirm a creator with no UPI ID when a barter deal has money', async () => {
+    const brand = await brandWithBilling();
+    const creator = await creatorWithPayout(null);
+    const id = await openDeal(brand.cookie, { ...LOCATION, moneyRupees: 100 });
+    const application = await insertApplication(id, creator.user.id);
+
+    const res = await api.send(
+      'post',
+      `/api/applications/${application.id}/confirm`,
+      brand.cookie,
+      {},
+    );
+    expect(res.status).toBe(409);
+    expect(res.body.error).toEqual({
+      code: 'CREATOR_PAYOUT_NOT_SET',
+      message: APPLICANT_HAS_NO_UPI,
+    });
+    expect((await row(id)).status).toBe('OPEN');
+  });
+
+  it('lets a creator with a UPI ID apply to a deal with no money', async () => {
+    const brand = await brandWithBilling();
+    const id = await openDeal(brand.cookie, PRODUCTS);
     expect((await apply((await creatorWithPayout()).cookie, id)).status).toBe(201);
   });
 

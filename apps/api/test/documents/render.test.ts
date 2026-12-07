@@ -252,7 +252,7 @@ describe('PDF output', () => {
 });
 
 describe('every seeded deal renders its documents', () => {
-  it('renders each stored invoice and the deal report for all ten deals without throwing', async () => {
+  it('renders each stored invoice and the deal report for every deal without throwing', async () => {
     await seed({ company: COMPANY });
 
     const stored = await db.select().from(invoices);
@@ -265,7 +265,7 @@ describe('every seeded deal renders its documents', () => {
     }
 
     const all = await db.select().from(deals);
-    expect(all).toHaveLength(10);
+    expect(all).toHaveLength(14);
     for (const deal of all) {
       const report = await renderAdp(deal.id, new Date('2026-10-10T00:00:00Z'));
       expect(report.content.subarray(0, 5).toString(), deal.shortId).toBe('%PDF-');
