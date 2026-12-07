@@ -10,6 +10,7 @@ const EXPECTED_TABLES = [
   'email_verification_tokens',
   'email_login_codes',
   'deals',
+  'deal_products',
   'content_uploads',
   'applications',
   'payments',
