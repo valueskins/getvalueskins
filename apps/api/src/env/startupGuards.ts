@@ -48,6 +48,13 @@ export function getStartupGuardViolations(env: Env): string[] {
     }
   }
 
+  // A creator on a barter deal gives a shipping address, which is only ever stored encrypted.
+  if (env.BARTER_DEALS_MODE !== 'off' && env.SHIPPING_ADDRESS_ENCRYPTION_KEY.trim() === '') {
+    violations.push(
+      'SHIPPING_ADDRESS_ENCRYPTION_KEY is required when BARTER_DEALS_MODE is not "off"',
+    );
+  }
+
   if (env.GST_RATE_BPS > 0 && env.COMPANY_GSTIN.trim() === '') {
     violations.push('COMPANY_GSTIN is required when GST_RATE_BPS is above 0');
   }

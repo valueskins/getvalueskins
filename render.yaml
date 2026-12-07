@@ -80,6 +80,9 @@ services:
         generateValue: true
       - key: TOKEN_ENCRYPTION_KEY
         generateValue: true
+      # Creators' shipping addresses (SPEC 7.2a). Changing it makes stored addresses unreadable.
+      - key: SHIPPING_ADDRESS_ENCRYPTION_KEY
+        generateValue: true
       # The same Meta app as the live app (docs/REPLACEMENT_PLAN.md section 1).
       - key: INSTAGRAM_APP_ID
         sync: false
