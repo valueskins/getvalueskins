@@ -3,17 +3,12 @@ import { DEAL_ACTIONS } from '../dealActions.js';
 import { DEAL_NEXT_STEPS } from '../dealTurn.js';
 import { directPaymentViewSchema } from './directPayment.js';
 import { DEAL_STATUSES } from '../dealStateMachine.js';
-import { CANCELLED_BY_ROLES } from '../enums.js';
-import { dateStringSchema } from './common.js';
+import { CANCELLED_BY_ROLES, DEAL_KINDS, PRODUCT_DISPOSITIONS } from '../enums.js';
+import { dealBarterDraftFieldsSchema } from './barter.js';
+import { MAX_BUDGET_RUPEES, dateStringSchema } from './common.js';
 import { dealDisputeSchema } from './dispute.js';
 import { dealDocumentSchema } from './documents.js';
 import { cursorPageQuerySchema } from './pagination.js';
-
-/**
- * Largest budget a brand can type, in whole rupees. A technical bound, not a business
- * rule: it keeps `budgetPaise * COMMISSION_PERCENT_BPS` a safe integer in money.ts.
- */
-export const MAX_BUDGET_RUPEES = 100_000_000_000;
 
 /** `deals.title` is varchar(255). */
 export const MAX_TITLE_LENGTH = 255;
@@ -23,7 +18,8 @@ export const MAX_TITLE_LENGTH = 255;
  * a draft is filled in incrementally (auto-save), and only publish requires
  * everything to be present - that readiness check is `validateDealForPublish`.
  * `null` clears a field, so an emptied form input can be saved. There is no
- * description length limit (SPEC 3, rule 13).
+ * description length limit (SPEC 3, rule 13). The barter fields come from `barter.ts`; which of them a
+ * draft may hold depends on its kind, which the API checks against the stored draft.
  */
 const dealFieldsSchema = z
   .object({
@@ -34,6 +30,7 @@ const dealFieldsSchema = z
     contentUploadDeadline: dateStringSchema.nullable().optional(),
     dealDeadline: dateStringSchema.nullable().optional(),
   })
+  .extend(dealBarterDraftFieldsSchema.shape)
   .strict();
 
 export const dealCreateSchema = dealFieldsSchema;
@@ -42,8 +39,11 @@ export type DealCreateInput = z.infer<typeof dealCreateSchema>;
 export const dealUpdateSchema = dealFieldsSchema;
 export type DealUpdateInput = z.infer<typeof dealUpdateSchema>;
 
-/** POST /deals/:id/publish takes no request body. */
-export const dealPublishSchema = z.object({}).strict();
+/**
+ * POST /deals/:id/publish. `guideAccepted` is the brand's tick of "I have read the Guide for brands"
+ * (docs/BARTER_PLAN.md section 2). Missing or false is refused by the publish rules, with their message.
+ */
+export const dealPublishSchema = z.object({ guideAccepted: z.boolean().optional() }).strict();
 export type DealPublishInput = z.infer<typeof dealPublishSchema>;
 
 /** GET /deals/feed. */
@@ -91,6 +91,18 @@ export const dealSummarySchema = z.object({
   publishedAt: z.string().nullable(),
   createdAt: z.string(),
   brand: dealPartySchema,
+  /*
+   * Barter (docs/BARTER_PLAN.md). The API always sends these; they are optional in the type until the web
+   * reads them. The money for the creator on a barter deal is `creatorAmountPaise`.
+   */
+  kind: z.enum(DEAL_KINDS).optional(),
+  /** Products deal: what is sent, in order. Empty otherwise. */
+  products: z.array(z.object({ name: z.string(), quantity: z.number().int() })).optional(),
+  productValuePaise: z.number().int().nullable().optional(),
+  productDisposition: z.enum(PRODUCT_DISPOSITIONS).nullable().optional(),
+  courierPartner: z.string().nullable().optional(),
+  shipWithinDays: z.number().int().nullable().optional(),
+  contentDueDays: z.number().int().nullable().optional(),
 });
 
 export const dealActionSchema = z.object({

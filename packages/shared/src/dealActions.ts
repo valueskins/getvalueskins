@@ -1,5 +1,6 @@
 import {
   ADD_BILLING_TO_PUBLISH,
+  BARTER_NOT_OPEN,
   ALREADY_APPLIED_MESSAGE,
   APPLICATIONS_CLOSED,
   CANCELLATION_NOT_POSSIBLE_AFTER_FEE,
@@ -16,6 +17,7 @@ import {
 } from './copy.js';
 import { MAX_CONTENT_UPLOADS_PER_DEAL } from './config.js';
 import type { DealStatus } from './dealStateMachine.js';
+import type { DealKind } from './enums.js';
 
 /** Actions that have an endpoint today. */
 export const DEAL_ACTIONS = [
@@ -80,6 +82,20 @@ export interface DealActionsInput {
   paymentsOpen: boolean;
   /** DEAL_POSTING_MODE is open for the viewer (SPEC 19). Closed disables PUBLISH. */
   postingOpen: boolean;
+  /** The deal's kind; `PAID` when missing. */
+  kind?: DealKind;
+  /** BARTER_DEALS_MODE is open for the viewer. Closed disables editing, publishing and applying to a barter deal. */
+  barterOpen?: boolean;
+  /** The creator must have a UPI ID to apply: the deal has money for them. True when missing. */
+  needsPayout?: boolean;
+}
+
+function isBarter(input: DealActionsInput): boolean {
+  return input.kind !== undefined && input.kind !== 'PAID';
+}
+
+function barterClosed(input: DealActionsInput): boolean {
+  return isBarter(input) && input.barterOpen !== true;
 }
 
 /** The fee is paid, so only an admin can cancel (REPLACEMENT_PLAN 2.6). */
@@ -133,17 +149,15 @@ function brandActions(input: DealActionsInput): DealActionState[] {
   if (status === 'DRAFT') {
     let publish = on('PUBLISH');
     if (!input.postingOpen) publish = off('PUBLISH', POSTING_NOT_OPEN);
+    else if (barterClosed(input)) publish = off('PUBLISH', BARTER_NOT_OPEN);
     else if (!input.hasBilling) publish = off('PUBLISH', ADD_BILLING_TO_PUBLISH);
     else if (input.publishIssues[0] !== undefined) publish = off('PUBLISH', input.publishIssues[0]);
-    return [on('EDIT_DRAFT'), on('DELETE_DRAFT'), publish];
+    const edit = barterClosed(input) ? off('EDIT_DRAFT', BARTER_NOT_OPEN) : on('EDIT_DRAFT');
+    return [edit, on('DELETE_DRAFT'), publish];
   }
 
   const actions: DealActionState[] = [];
-  if (status === 'CONFIRMED') {
-    actions.push(
-      input.paymentsOpen ? on('PAY_COMMISSION') : off('PAY_COMMISSION', PAYMENTS_NOT_OPEN),
-    );
-  }
+  if (status === 'CONFIRMED') actions.push(feeAction(input));
   if (status === 'COMMISSION_PAID') actions.push(payAction('PAY_ADVANCE', input));
   if (status === 'APPROVED') actions.push(payAction('PAY_FINAL', input));
   if (status === 'CONTENT_UPLOADED') actions.push(on('SEND_FEEDBACK'), on('APPROVE'));
@@ -162,6 +176,12 @@ function brandActions(input: DealActionsInput): DealActionState[] {
   return actions;
 }
 
+/** A barter fee cannot be paid yet: the steps after the fee are not built (SPEC 9a). */
+function feeAction(input: DealActionsInput): DealActionState {
+  if (isBarter(input)) return off('PAY_COMMISSION', BARTER_NOT_OPEN);
+  return input.paymentsOpen ? on('PAY_COMMISSION') : off('PAY_COMMISSION', PAYMENTS_NOT_OPEN);
+}
+
 /** PAY_ADVANCE and PAY_FINAL mean "pay by UPI and record it" (REPLACEMENT_PLAN 2.1). */
 function payAction(action: 'PAY_ADVANCE' | 'PAY_FINAL', input: DealActionsInput): DealActionState {
   if (input.pendingRecord) return off(action, WAITING_FOR_CREATOR_TO_CONFIRM);
@@ -174,7 +194,8 @@ function creatorActions(input: DealActionsInput): DealActionState[] {
   if (input.status !== 'OPEN') return [];
   if (input.hasApplied) return [off('APPLY', ALREADY_APPLIED_MESSAGE)];
   if (!input.applicationsOpen) return [off('APPLY', APPLICATIONS_CLOSED)];
-  if (!input.payoutSet) return [off('APPLY', ADD_UPI_TO_APPLY)];
+  if (barterClosed(input)) return [off('APPLY', BARTER_NOT_OPEN)];
+  if (input.needsPayout !== false && !input.payoutSet) return [off('APPLY', ADD_UPI_TO_APPLY)];
   return [on('APPLY')];
 }
 

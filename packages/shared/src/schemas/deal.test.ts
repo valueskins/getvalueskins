@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_BUDGET_RUPEES,
   dealCreateSchema,
   dealMineQuerySchema,
   dealPublishSchema,
   dealUpdateSchema,
 } from './deal.js';
+import { MAX_BUDGET_RUPEES } from './common.js';
 
 describe('dealCreateSchema / dealUpdateSchema', () => {
   it('accepts an empty draft (all fields optional)', () => {
@@ -98,5 +98,13 @@ describe('dealPublishSchema', () => {
 
   it('rejects a non-empty body', () => {
     expect(dealPublishSchema.safeParse({ foo: 'bar' }).success).toBe(false);
+  });
+});
+
+describe('the guide tick on publish', () => {
+  it('takes guideAccepted as a boolean and nothing else', () => {
+    expect(dealPublishSchema.parse({ guideAccepted: true })).toEqual({ guideAccepted: true });
+    expect(dealPublishSchema.safeParse({ guideAccepted: false }).success).toBe(true);
+    expect(dealPublishSchema.safeParse({ guideAccepted: 'true' }).success).toBe(false);
   });
 });

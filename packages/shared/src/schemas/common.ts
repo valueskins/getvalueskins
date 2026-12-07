@@ -8,3 +8,9 @@ export const dateStringSchema = z
   .string()
   .regex(CALENDAR_DATE_REGEX, 'Expected a date in YYYY-MM-DD format')
   .refine(isValidCalendarDateString, { message: 'Not a valid calendar date' });
+
+/**
+ * Largest amount a brand can type, in whole rupees. A technical bound, not a business rule: it keeps
+ * `budgetPaise * COMMISSION_PERCENT_BPS` a safe integer in money.ts.
+ */
+export const MAX_BUDGET_RUPEES = 100_000_000_000;
