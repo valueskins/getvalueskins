@@ -3,11 +3,17 @@ import {
   type DealAction,
   type DealActionState,
   type DealDetail,
+  type DealKind,
   type DirectPaymentView,
   type MeResponse,
 } from '@valueskins/shared';
 
 export type Viewer = 'brand' | 'creator' | 'other';
+
+/** A deal without a kind is a paid one. */
+export function isBarter(deal: { kind?: DealKind }): boolean {
+  return (deal.kind ?? 'PAID') !== 'PAID';
+}
 
 /** How this person relates to the deal. Admin screens are W3; an admin here reads as "other". */
 export function viewerOf(deal: DealDetail, me: MeResponse): Viewer {
