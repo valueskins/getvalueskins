@@ -16,7 +16,8 @@ import {
 import { errorText } from '@/lib/api/errors';
 import { dealSteps } from '@/lib/dealStatus';
 import { formatDayTime, formatFullDayTime } from '@/lib/dealFormat';
-import { at } from '@/lib/dealView';
+import { at, isBarter } from '@/lib/dealView';
+import { BarterBadge } from '@/components/deal/BarterTerms';
 import { Badge } from '@/components/ui/Callout';
 import { Button, LinkButton } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
@@ -83,6 +84,7 @@ function Header({
           </h1>
           <div className="flex flex-wrap items-center gap-4">
             <StatusBadge status={deal.status} />
+            <BarterBadge kind={deal.kind} />
             <span className="t-mono t-small c-ink-3">{deal.shortId}</span>
             <span className="t-small c-ink-2">
               {deal.publishedAt
@@ -451,9 +453,11 @@ function AdminDealView({ detail }: { detail: AdminDealDetail }) {
   return (
     <div className="page">
       <Header deal={deal} parties={detail.parties} openDispute={openDispute} />
-      <section className="card card-pad mb-4" aria-label="Deal progress">
-        <DealSteps steps={dealSteps(deal)} />
-      </section>
+      {isBarter(deal) ? null : (
+        <section className="card card-pad mb-4" aria-label="Deal progress">
+          <DealSteps steps={dealSteps(deal)} />
+        </section>
+      )}
       <div className="admin-note mb-6">
         <Icon name="info" />
         <p>

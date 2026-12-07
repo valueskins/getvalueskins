@@ -10,6 +10,7 @@ import { Badge, Callout, type BadgeKind } from '@/components/ui/Callout';
 import { Money } from '@/components/ui/Money';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { UserChip } from '@/components/ui/Avatar';
+import { NO_MONEY_TEXT } from '@/components/deal/BarterTerms';
 import { useNow } from '@/components/deal/useNow';
 import { EmptyState } from '@/components/lists/EmptyState';
 import { ShowMore } from '@/components/lists/ShowMore';
@@ -143,7 +144,9 @@ export function ApplicationsPage() {
                       {formatFullDayTime(a.createdAt).split(',')[0]}
                     </p>
                     <p>
-                      {a.deal.creatorAmountPaise !== null ? (
+                      {a.deal.creatorAmountPaise === 0 ? (
+                        <span className="t-small c-ink-2">{NO_MONEY_TEXT}</span>
+                      ) : a.deal.creatorAmountPaise !== null ? (
                         <Money paise={a.deal.creatorAmountPaise} size="s" creator="total" />
                       ) : null}
                     </p>

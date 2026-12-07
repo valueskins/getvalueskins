@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { formatInr, type DealApplicationItem, type DealDetail } from '@valueskins/shared';
 import { Money } from '@/components/ui/Money';
 import { useConfirmApplicant, useDealApplications } from '@/lib/api/deals';
-import { at } from '@/lib/dealView';
+import { at, isBarter } from '@/lib/dealView';
 import { formatDayTime } from '@/lib/dealFormat';
 import { formatCount, formatPercent } from '@/lib/format';
 import { Avatar } from '@/components/ui/Avatar';
@@ -175,7 +175,7 @@ export function ApplicantsPanel({ deal }: { deal: DealDetail }) {
               <p className="money money-s">{formatInr(deal.commissionTotalPaise)}</p>
             </div>
           ) : null}
-          {deal.advancePaise !== null ? (
+          {deal.advancePaise ? (
             <div className="bd-row">
               <p className="t-small">Then to the creator by UPI, before work starts</p>
               <p>
@@ -183,9 +183,9 @@ export function ApplicantsPanel({ deal }: { deal: DealDetail }) {
               </p>
             </div>
           ) : null}
-          {deal.finalPaise !== null ? (
+          {deal.finalPaise ? (
             <div className="bd-row">
-              <p className="t-small">And by UPI, after you approve</p>
+              <p className="t-small">{isBarter(deal) ? 'Then' : 'And'} by UPI, after you approve</p>
               <p>
                 <Money paise={deal.finalPaise} size="s" creator="final" />
               </p>

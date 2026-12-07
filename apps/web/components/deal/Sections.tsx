@@ -13,7 +13,7 @@ import {
 } from '@valueskins/shared';
 import { parseBrief } from '@/lib/brief';
 import { formatDayTime, formatFullDayTime } from '@/lib/dealFormat';
-import { at, type Viewer } from '@/lib/dealView';
+import { at, isBarter, type Viewer } from '@/lib/dealView';
 import { longDate } from '@/lib/deadlines';
 import { errorText } from '@/lib/api/errors';
 import { Badge } from '@/components/ui/Callout';
@@ -161,7 +161,11 @@ export function PaymentsSection({ deal, viewer }: { deal: DealDetail; viewer: Vi
         <PaymentRecord key={r.id} record={r} viewer={viewer} />
       ))}
       {deal.directPayments.length === 0 ? (
-        <p className="sec-empty border-t border-border">No UPI payments recorded yet.</p>
+        <p className="sec-empty border-t border-border">
+          {isBarter(deal) && !deal.creatorAmountPaise
+            ? 'This barter deal has no money for the creator.'
+            : 'No UPI payments recorded yet.'}
+        </p>
       ) : null}
     </Section>
   );
@@ -176,9 +180,17 @@ const DOCS: Array<{ kind: DocumentKind; name: string; later: string }> = [
 
 export function DocumentsSection({ deal }: { deal: DealDetail }) {
   const cancelled = deal.status === 'CANCELLED';
+  // A barter deal has no advance, and a final payment only when it has money.
+  const listed = isBarter(deal)
+    ? DOCS.filter(
+        (d) =>
+          d.kind !== 'advance-payment-record' &&
+          (d.kind !== 'final-payment-record' || Boolean(deal.creatorAmountPaise)),
+      )
+    : DOCS;
   return (
     <Section title="Documents">
-      {DOCS.map((d) => {
+      {listed.map((d) => {
         const doc = deal.documents.find((x) => x.kind === d.kind);
         return (
           <div key={d.kind} className="doc-row">
