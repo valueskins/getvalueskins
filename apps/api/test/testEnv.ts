@@ -11,6 +11,7 @@ const BASE_RAW_ENV: NodeJS.ProcessEnv = {
   SESSION_COOKIE_NAME: 'vs_session_test',
   SESSION_SECRET: 'test-session-secret',
   TOKEN_ENCRYPTION_KEY: 'test-token-encryption-key',
+  SHIPPING_ADDRESS_ENCRYPTION_KEY: 'test-shipping-address-encryption-key',
   INSTAGRAM_APP_ID: 'test-ig-app-id',
   INSTAGRAM_APP_SECRET: 'test-ig-app-secret',
   INSTAGRAM_REDIRECT_URI: 'http://localhost:4000/api/auth/instagram/callback',

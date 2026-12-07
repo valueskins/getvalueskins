@@ -188,7 +188,12 @@ export function http(app: Express) {
       const req = request(app).get(path);
       return cookie ? req.set('Cookie', cookie) : req;
     },
-    send: (method: 'post' | 'patch' | 'delete', path: string, cookie?: string, body?: object) => {
+    send: (
+      method: 'post' | 'put' | 'patch' | 'delete',
+      path: string,
+      cookie?: string,
+      body?: object,
+    ) => {
       const req = request(app)[method](path).set('Origin', origin);
       const withCookie = cookie ? req.set('Cookie', cookie) : req;
       return body === undefined ? withCookie : withCookie.send(body);

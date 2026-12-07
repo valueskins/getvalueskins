@@ -399,3 +399,18 @@ describe('getStartupGuardViolations', () => {
     });
   });
 });
+
+describe('the shipping address key', () => {
+  const missing = (overrides: Parameters<typeof buildTestEnv>[0]) =>
+    getStartupGuardViolations(
+      buildTestEnv({ SHIPPING_ADDRESS_ENCRYPTION_KEY: '', ...overrides }),
+    ).some((v) => v.includes('SHIPPING_ADDRESS_ENCRYPTION_KEY'));
+
+  it('is required unless barter deals are off', () => {
+    expect(missing({ BARTER_DEALS_MODE: 'on' })).toBe(true);
+    expect(missing({ BARTER_DEALS_MODE: 'admins' })).toBe(true);
+    expect(missing({ BARTER_DEALS_MODE: 'on', SHIPPING_ADDRESS_ENCRYPTION_KEY: '  ' })).toBe(true);
+    expect(missing({ BARTER_DEALS_MODE: 'off' })).toBe(false);
+    expect(missing({ BARTER_DEALS_MODE: 'on', SHIPPING_ADDRESS_ENCRYPTION_KEY: 'k' })).toBe(false);
+  });
+});
