@@ -89,6 +89,7 @@ export const envSchema = z.object({
   ),
   PAYMENTS_MODE: launchMode,
   DEAL_POSTING_MODE: launchMode,
+  BARTER_DEALS_MODE: launchMode,
   // Blank counts as unset: z.coerce.number() would turn '' into 0 and silently drop the GST.
   GST_RATE_BPS: z.preprocess(
     (value) => (value === '' ? undefined : value),
@@ -99,11 +100,15 @@ export const envSchema = z.object({
 type ParsedEnv = z.infer<typeof envSchema>;
 
 /**
- * The validated environment. `DISPUTE_EMAIL` is always set: it falls back to `SUPPORT_EMAIL`. The two
+ * The validated environment. `DISPUTE_EMAIL` is always set: it falls back to `SUPPORT_EMAIL`. The three
  * launch modes are always set: `off` in production and `on` elsewhere unless the env var says otherwise.
  */
-export type Env = Omit<ParsedEnv, 'DISPUTE_EMAIL' | 'PAYMENTS_MODE' | 'DEAL_POSTING_MODE'> & {
+export type Env = Omit<
+  ParsedEnv,
+  'DISPUTE_EMAIL' | 'PAYMENTS_MODE' | 'DEAL_POSTING_MODE' | 'BARTER_DEALS_MODE'
+> & {
   DISPUTE_EMAIL: string;
   PAYMENTS_MODE: LaunchMode;
   DEAL_POSTING_MODE: LaunchMode;
+  BARTER_DEALS_MODE: LaunchMode;
 };

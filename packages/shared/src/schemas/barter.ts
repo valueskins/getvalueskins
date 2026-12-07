@@ -15,14 +15,13 @@ import {
   normalizeMobile,
 } from '../shippingAddress.js';
 import { UPI_NAME_MAX, UPI_NAME_MIN, UPI_NAME_REGEX } from '../payoutUpi.js';
-import { MAX_BUDGET_RUPEES } from './deal.js';
+import { MAX_BUDGET_RUPEES } from './common.js';
 
 /**
  * The barter fields of a deal draft (docs/BARTER_PLAN.md section 2). Like the paid draft fields, every one
  * is optional and `null` clears it: a draft is filled in step by step, the upper bounds stay (nothing
  * unbounded is stored) and the lower bounds are as loose as a paid draft's. The full rules are in
- * `validateDealForPublish`. Not yet part of `dealCreateSchema` or `dealUpdateSchema`: the API prompt merges
- * it in when the database can store these fields.
+ * `validateDealForPublish`. `dealCreateSchema` and `dealUpdateSchema` include these fields.
  */
 export const dealProductLineDraftSchema = z
   .object({

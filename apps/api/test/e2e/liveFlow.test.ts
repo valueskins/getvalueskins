@@ -135,7 +135,9 @@ describe('the whole live flow', () => {
     shortId = draft.body.deal.shortId;
     expect(draft.body.deal.status).toBe('DRAFT');
 
-    const published = await call.send('post', `/api/deals/${dealId}/publish`, brand.cookie, {});
+    const published = await call.send('post', `/api/deals/${dealId}/publish`, brand.cookie, {
+      guideAccepted: true,
+    });
     expect(published.status).toBe(200);
     expect(published.body.deal).toMatchObject({
       status: 'OPEN',

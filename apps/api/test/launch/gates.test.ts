@@ -69,7 +69,9 @@ describe('DEAL_POSTING_MODE: publish', () => {
       const brand = await brandWithBilling({ isAdmin });
       const id = (await call.send('post', '/api/deals', brand.cookie, READY_DRAFT)).body.deal.id;
 
-      const res = await call.send('post', `/api/deals/${id}/publish`, brand.cookie, {});
+      const res = await call.send('post', `/api/deals/${id}/publish`, brand.cookie, {
+        guideAccepted: true,
+      });
       const [row] = await db.select().from(deals).where(eq(deals.id, id));
       if (allowed) {
         expect(res.status).toBe(200);
@@ -136,11 +138,19 @@ describe('DEAL_POSTING_MODE: publish', () => {
       .id;
     for (let i = 0; i < 12; i++) {
       expect(
-        (await closed.call.send('post', `/api/deals/${id}/publish`, brand.cookie, {})).status,
+        (
+          await closed.call.send('post', `/api/deals/${id}/publish`, brand.cookie, {
+            guideAccepted: true,
+          })
+        ).status,
       ).toBe(403);
     }
     expect(
-      (await open.call.send('post', `/api/deals/${id}/publish`, brand.cookie, {})).status,
+      (
+        await open.call.send('post', `/api/deals/${id}/publish`, brand.cookie, {
+          guideAccepted: true,
+        })
+      ).status,
     ).toBe(200);
   });
 
@@ -149,7 +159,9 @@ describe('DEAL_POSTING_MODE: publish', () => {
     const owner = await brandWithBilling();
     const other = await brandWithBilling();
     const id = (await call.send('post', '/api/deals', owner.cookie, READY_DRAFT)).body.deal.id;
-    const res = await call.send('post', `/api/deals/${id}/publish`, other.cookie, {});
+    const res = await call.send('post', `/api/deals/${id}/publish`, other.cookie, {
+      guideAccepted: true,
+    });
     expect(res.status).toBe(404);
   });
 
@@ -157,9 +169,10 @@ describe('DEAL_POSTING_MODE: publish', () => {
     const { call } = appWith('off', 'on');
     const brand = await brandWithBilling();
     const id = (await call.send('post', '/api/deals', brand.cookie, READY_DRAFT)).body.deal.id;
-    expect((await call.send('post', `/api/deals/${id}/publish`, brand.cookie, {})).status).toBe(
-      200,
-    );
+    expect(
+      (await call.send('post', `/api/deals/${id}/publish`, brand.cookie, { guideAccepted: true }))
+        .status,
+    ).toBe(200);
   });
 });
 

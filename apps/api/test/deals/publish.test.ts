@@ -30,7 +30,9 @@ describe('POST /api/deals/:id/publish: messages use the names on the form', () =
   it('names the fields Apply by, Content due and Deal ends', async () => {
     const { cookie } = await brandWithBilling();
     const empty = await draft(cookie, {});
-    const res = await api.send('post', `/api/deals/${empty}/publish`, cookie, {});
+    const res = await api.send('post', `/api/deals/${empty}/publish`, cookie, {
+      guideAccepted: true,
+    });
     expect(res.status).toBe(400);
     const message = (path: string) =>
       res.body.error.details.find((d: { path: string }) => d.path === path)?.message;
@@ -43,7 +45,9 @@ describe('POST /api/deals/:id/publish: messages use the names on the form', () =
       applicationDeadline: '2026-10-20',
       contentUploadDeadline: '2026-10-15',
     });
-    const second = await api.send('post', `/api/deals/${reversed}/publish`, cookie, {});
+    const second = await api.send('post', `/api/deals/${reversed}/publish`, cookie, {
+      guideAccepted: true,
+    });
     const messages: string[] = second.body.error.details.map((d: { message: string }) => d.message);
     expect(messages).toContain('"Content due" must be after "Apply by"');
     expect(messages.join(' ')).not.toMatch(/application deadline|content upload deadline/i);
@@ -65,7 +69,7 @@ describe('POST /api/deals/:id/publish', () => {
     const { cookie, user } = await brandWithBilling();
     const id = await draft(cookie);
 
-    const res = await api.send('post', `/api/deals/${id}/publish`, cookie, {});
+    const res = await api.send('post', `/api/deals/${id}/publish`, cookie, { guideAccepted: true });
     expect(res.status).toBe(200);
 
     const expected = computeBreakdown(10_000_00, 0);
@@ -99,7 +103,9 @@ describe('POST /api/deals/:id/publish', () => {
     const { cookie } = await brandWithBilling();
     const id = await draft(cookie, { ...READY_DRAFT, budgetRupees: 2000 });
 
-    const res = await gstApi.send('post', `/api/deals/${id}/publish`, cookie, {});
+    const res = await gstApi.send('post', `/api/deals/${id}/publish`, cookie, {
+      guideAccepted: true,
+    });
     expect(res.status).toBe(200);
     expect(res.body.deal).toMatchObject({
       status: 'OPEN',
@@ -117,7 +123,9 @@ describe('POST /api/deals/:id/publish', () => {
     const { cookie } = await brandWithBilling();
     const id = await draft(cookie);
 
-    const published = (await gstApi.send('post', `/api/deals/${id}/publish`, cookie, {})).body.deal;
+    const published = (
+      await gstApi.send('post', `/api/deals/${id}/publish`, cookie, { guideAccepted: true })
+    ).body.deal;
     const withGst = computeBreakdown(10_000_00, 1800);
     expect(published).toMatchObject({
       commissionGstPaise: withGst.commissionGstPaise,
@@ -142,7 +150,9 @@ describe('POST /api/deals/:id/publish', () => {
     it('lists every missing field', async () => {
       const { cookie } = await brandWithBilling();
       const id = await draft(cookie, {});
-      const res = await api.send('post', `/api/deals/${id}/publish`, cookie, {});
+      const res = await api.send('post', `/api/deals/${id}/publish`, cookie, {
+        guideAccepted: true,
+      });
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
       expect(res.body.error.details.map((d: { path: string }) => d.path)).toEqual([
@@ -175,7 +185,9 @@ describe('POST /api/deals/:id/publish', () => {
     ])('rejects %s', async (_name, override, path) => {
       const { cookie } = await brandWithBilling();
       const id = await draft(cookie, { ...READY_DRAFT, ...override });
-      const res = await api.send('post', `/api/deals/${id}/publish`, cookie, {});
+      const res = await api.send('post', `/api/deals/${id}/publish`, cookie, {
+        guideAccepted: true,
+      });
       expect(res.status).toBe(400);
       expect(res.body.error.details.map((d: { path: string }) => d.path)).toEqual([path]);
       const [row] = await db.select().from(deals).where(eq(deals.id, id));
@@ -191,21 +203,29 @@ describe('POST /api/deals/:id/publish', () => {
         contentUploadDeadline: '2026-10-20',
         dealDeadline: '2026-10-20',
       });
-      expect((await api.send('post', `/api/deals/${id}/publish`, cookie, {})).status).toBe(200);
+      expect(
+        (await api.send('post', `/api/deals/${id}/publish`, cookie, { guideAccepted: true }))
+          .status,
+      ).toBe(200);
     });
 
     it('rejects today once the day is over in IST', async () => {
       const late = http(createApp(env, { now: () => new Date('2026-10-09T18:30:00Z') }));
       const { cookie } = await brandWithBilling();
       const id = await draft(cookie, { ...READY_DRAFT, applicationDeadline: '2026-10-09' });
-      expect((await late.send('post', `/api/deals/${id}/publish`, cookie, {})).status).toBe(400);
+      expect(
+        (await late.send('post', `/api/deals/${id}/publish`, cookie, { guideAccepted: true }))
+          .status,
+      ).toBe(400);
     });
 
     it('requires billing details', async () => {
       const { cookie, user } = await brandWithBilling();
       const id = await draft(cookie);
       await db.delete(brandBilling).where(eq(brandBilling.userId, user.id));
-      const res = await api.send('post', `/api/deals/${id}/publish`, cookie, {});
+      const res = await api.send('post', `/api/deals/${id}/publish`, cookie, {
+        guideAccepted: true,
+      });
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('BILLING_REQUIRED');
     });
@@ -213,7 +233,9 @@ describe('POST /api/deals/:id/publish', () => {
     it('only publishes a draft', async () => {
       const { cookie, user } = await brandWithBilling();
       const open = await insertDeal(user.id, 'OPEN');
-      const res = await api.send('post', `/api/deals/${open.id}/publish`, cookie, {});
+      const res = await api.send('post', `/api/deals/${open.id}/publish`, cookie, {
+        guideAccepted: true,
+      });
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('DEAL_NOT_DRAFT');
     });
@@ -231,10 +253,15 @@ describe('POST /api/deals/:id/publish', () => {
       const { cookie } = await brandWithBilling();
       for (let i = 0; i < 10; i++) {
         const id = await draft(cookie);
-        expect((await api.send('post', `/api/deals/${id}/publish`, cookie, {})).status).toBe(200);
+        expect(
+          (await api.send('post', `/api/deals/${id}/publish`, cookie, { guideAccepted: true }))
+            .status,
+        ).toBe(200);
       }
       const id = await draft(cookie);
-      const res = await api.send('post', `/api/deals/${id}/publish`, cookie, {});
+      const res = await api.send('post', `/api/deals/${id}/publish`, cookie, {
+        guideAccepted: true,
+      });
       expect(res.status).toBe(429);
       expect(res.body.error).toEqual({
         code: 'PUBLISH_LIMIT',
@@ -249,10 +276,16 @@ describe('POST /api/deals/:id/publish', () => {
       const { cookie } = await brandWithBilling();
       const bad = await draft(cookie, {});
       for (let i = 0; i < 12; i++) {
-        expect((await api.send('post', `/api/deals/${bad}/publish`, cookie, {})).status).toBe(400);
+        expect(
+          (await api.send('post', `/api/deals/${bad}/publish`, cookie, { guideAccepted: true }))
+            .status,
+        ).toBe(400);
       }
       const good = await draft(cookie);
-      expect((await api.send('post', `/api/deals/${good}/publish`, cookie, {})).status).toBe(200);
+      expect(
+        (await api.send('post', `/api/deals/${good}/publish`, cookie, { guideAccepted: true }))
+          .status,
+      ).toBe(200);
     });
 
     it('is per brand', async () => {
@@ -260,10 +293,13 @@ describe('POST /api/deals/:id/publish', () => {
       const b = await brandWithBilling();
       for (let i = 0; i < 10; i++) {
         const id = await draft(a.cookie);
-        await api.send('post', `/api/deals/${id}/publish`, a.cookie, {});
+        await api.send('post', `/api/deals/${id}/publish`, a.cookie, { guideAccepted: true });
       }
       const id = await draft(b.cookie);
-      expect((await api.send('post', `/api/deals/${id}/publish`, b.cookie, {})).status).toBe(200);
+      expect(
+        (await api.send('post', `/api/deals/${id}/publish`, b.cookie, { guideAccepted: true }))
+          .status,
+      ).toBe(200);
     });
   });
 
@@ -271,8 +307,8 @@ describe('POST /api/deals/:id/publish', () => {
     const { cookie } = await brandWithBilling();
     const id = await draft(cookie);
     const [a, b] = await Promise.all([
-      api.send('post', `/api/deals/${id}/publish`, cookie, {}),
-      api.send('post', `/api/deals/${id}/publish`, cookie, {}),
+      api.send('post', `/api/deals/${id}/publish`, cookie, { guideAccepted: true }),
+      api.send('post', `/api/deals/${id}/publish`, cookie, { guideAccepted: true }),
     ]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);
     expect(await db.select().from(dealEvents).where(eq(dealEvents.dealId, id))).toHaveLength(1);

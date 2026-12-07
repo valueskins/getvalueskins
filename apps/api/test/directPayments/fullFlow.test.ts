@@ -86,9 +86,13 @@ describe('the whole deal, with the real endpoints', () => {
     // Draft and publish.
     const draft = await call.send('post', '/api/deals', brand.cookie, READY_DRAFT);
     const dealId = draft.body.deal.id as string;
-    expect((await call.send('post', `/api/deals/${dealId}/publish`, brand.cookie, {})).status).toBe(
-      200,
-    );
+    expect(
+      (
+        await call.send('post', `/api/deals/${dealId}/publish`, brand.cookie, {
+          guideAccepted: true,
+        })
+      ).status,
+    ).toBe(200);
 
     // Apply and confirm.
     const applied = await call.send(

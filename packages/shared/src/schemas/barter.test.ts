@@ -75,8 +75,11 @@ describe('dealBarterDraftFieldsSchema', () => {
     expect(ok({ productDisposition: 'GIVE' })).toBe(false);
   });
 
-  it('is not part of the paid draft schemas yet', () => {
-    expect(dealCreateSchema.safeParse({ kind: 'BARTER_LOCATION' }).success).toBe(false);
+  it('is part of the draft create and update schemas', () => {
+    expect(dealCreateSchema.safeParse({ kind: 'BARTER_LOCATION', moneyRupees: 5 }).success).toBe(
+      true,
+    );
+    expect(dealCreateSchema.safeParse({ colour: 'red' }).success).toBe(false);
   });
 });
 

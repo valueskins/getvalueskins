@@ -30,7 +30,8 @@ describe('transitionDeal: every allowed transition', () => {
         actor: { role, id: role === 'SYSTEM' ? null : user.id },
         note: 'because',
         // The CHECK constraint wants the breakdown on anything past DRAFT.
-        patch: from === 'DRAFT' ? breakdownColumns() : undefined,
+        patch:
+          from === 'DRAFT' ? { guideAcceptedAt: new Date(), ...breakdownColumns() } : undefined,
       });
 
       expect(updated.status).toBe(to);
@@ -119,7 +120,7 @@ describe('transitionDeal: hooks', () => {
       actor: { role: 'BRAND', id: user.id },
       prepare: async (_tx, current) => {
         expect(current.status).toBe('DRAFT');
-        return { title: 'Prepared', ...breakdownColumns() };
+        return { title: 'Prepared', guideAcceptedAt: new Date(), ...breakdownColumns() };
       },
     });
     expect(updated).toMatchObject({ status: 'OPEN', title: 'Prepared' });

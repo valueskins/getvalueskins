@@ -28,7 +28,7 @@ export function dealRoutes(ctx: ApiContext): Router {
 
   router.post('/api/deals', ...brandOnly, async (req, res, next) => {
     try {
-      const deal = await createDraft(req.user!.id, dealCreateSchema.parse(req.body));
+      const deal = await createDraft(ctx, req.user!, dealCreateSchema.parse(req.body));
       res.status(201).json(await detail(req, deal));
     } catch (error) {
       next(error);
@@ -63,7 +63,8 @@ export function dealRoutes(ctx: ApiContext): Router {
 
   router.patch('/api/deals/:id', ...brandOnly, async (req, res, next) => {
     try {
-      const deal = await updateDraft(req.user!.id, req.params.id, dealUpdateSchema.parse(req.body));
+      const input = dealUpdateSchema.parse(req.body);
+      const deal = await updateDraft(ctx, req.user!, req.params.id, input);
       res.json(await detail(req, deal));
     } catch (error) {
       next(error);
@@ -81,8 +82,8 @@ export function dealRoutes(ctx: ApiContext): Router {
 
   router.post('/api/deals/:id/publish', ...brandOnly, async (req: Request, res: Response, next) => {
     try {
-      dealPublishSchema.parse(req.body ?? {});
-      const deal = await publishDeal(ctx, req.user!, req.params.id, res);
+      const { guideAccepted } = dealPublishSchema.parse(req.body ?? {});
+      const deal = await publishDeal(ctx, req.user!, req.params.id, guideAccepted === true, res);
       res.json(await detail(req, deal));
     } catch (error) {
       next(error);

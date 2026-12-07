@@ -64,7 +64,7 @@ const ROUTES: Route[] = [
     name: 'POST /api/deals/:id/publish',
     method: 'post',
     path: (ids) => `/api/deals/${ids.draft}/publish`,
-    body: {},
+    body: { guideAccepted: true },
     expect: { ...GUARDED_BRAND, owner: 'ok', otherBrand: 404 },
   },
   {
@@ -258,7 +258,11 @@ describe('authorization on every deals, applications, resume and config endpoint
     expect(res.body.deal.allowedActions).toEqual([]);
     expect((await api.send('delete', `/api/deals/${draft.id}`, admin.cookie)).status).toBe(404);
     expect(
-      (await api.send('post', `/api/deals/${draft.id}/publish`, admin.cookie, {})).status,
+      (
+        await api.send('post', `/api/deals/${draft.id}/publish`, admin.cookie, {
+          guideAccepted: true,
+        })
+      ).status,
     ).toBe(404);
   });
 });

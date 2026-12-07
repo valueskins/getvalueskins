@@ -23,6 +23,7 @@ describe('GET /api/config', () => {
       supportEmail: env.SUPPORT_EMAIL,
       paymentsOpen: true,
       postingOpen: true,
+      barterOpen: true,
     });
   });
 

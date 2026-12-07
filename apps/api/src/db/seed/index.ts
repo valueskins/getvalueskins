@@ -3,7 +3,7 @@ import { db } from '../client.js';
 import { brandBilling, users } from '../schema/index.js';
 import { BRAND_FIXTURES, CREATOR_FIXTURES } from './fixtures.js';
 import type { CompanyDetails } from '../../invoices/snapshot.js';
-import { insertDealAtCheckpoint, SEED_DEAL_STATUSES } from './dealMatrix.js';
+import { insertBarterSeedDeals, insertDealAtCheckpoint, SEED_DEAL_STATUSES } from './dealMatrix.js';
 
 /** Seller details for the seeded invoices when the caller gives none (the CLI passes the real ones from env). */
 export const DEFAULT_SEED_COMPANY: CompanyDetails = {
@@ -24,6 +24,7 @@ const TABLES_IN_DELETE_ORDER = [
   'payments',
   'content_uploads',
   'applications',
+  'deal_products',
   'deals',
   'sessions',
   'email_verification_tokens',
@@ -141,4 +142,14 @@ export async function seed(options: SeedOptions = {}): Promise<void> {
       company: options.company ?? DEFAULT_SEED_COMPANY,
     });
   }
+
+  const [barterBrandId] = brandIds;
+  if (!barterBrandId) throw new Error('brand fixtures missing');
+  await insertBarterSeedDeals(db, {
+    firstIndex: SEED_DEAL_STATUSES.length,
+    brandId: barterBrandId,
+    applicationDeadline: '2026-11-01',
+    contentUploadDeadline: '2026-11-10',
+    dealDeadline: '2026-11-20',
+  });
 }

@@ -21,7 +21,7 @@ describe('db:seed', () => {
     await seed();
 
     expect((await db.select().from(users)).length).toBe(6);
-    expect((await db.select().from(deals)).length).toBe(10);
+    expect((await db.select().from(deals)).length).toBe(14);
     expect((await db.select().from(applications)).length).toBe(9);
     expect((await db.select().from(payments)).length).toBe(6);
     // Six confirmed direct payments, and one earlier attempt the creator said did not arrive.
@@ -50,10 +50,22 @@ describe('db:seed', () => {
     expect(four).toMatchObject({ payoutVpa: null, payoutName: null, payoutVpaConsentAt: null });
   });
 
+  it('adds a draft and an open deal of each barter kind', async () => {
+    await seed();
+
+    const barter = (await db.select().from(deals)).filter((deal) => deal.kind !== 'PAID');
+    expect(barter.map((deal) => `${deal.kind} ${deal.status}`).sort()).toEqual([
+      'BARTER_LOCATION DRAFT',
+      'BARTER_LOCATION OPEN',
+      'BARTER_PRODUCTS DRAFT',
+      'BARTER_PRODUCTS OPEN',
+    ]);
+  });
+
   it('is safe to run twice in a row', async () => {
     await seed();
     await seed();
 
-    expect((await db.select().from(deals)).length).toBe(10);
+    expect((await db.select().from(deals)).length).toBe(14);
   });
 });

@@ -1,4 +1,5 @@
 import {
+  computeBarterBreakdown,
   computeBreakdown,
   DEAL_STATUSES,
   rupeesToPaise,
@@ -14,6 +15,7 @@ import {
   contentUploads,
   deals,
   dealEvents,
+  dealProducts,
   directPayments,
   payments,
 } from '../schema/index.js';
@@ -144,6 +146,7 @@ export async function insertDealAtCheckpoint(
       feedback: isRevisionRequested ? 'Please reshoot the intro scene.' : null,
       revisionCount: isRevisionRequested ? 1 : 0,
       publishedAt: isPublished ? now : null,
+      guideAcceptedAt: isPublished ? now : null,
       confirmedAt: isConfirmed ? now : null,
       commissionPaidAt: isCommissionPaid ? now : null,
       advancePaidAt: isAdvancePaid ? now : null,
@@ -305,6 +308,75 @@ export async function insertDealAtCheckpoint(
   }
   if (breakdown && isAdvancePaid) await seedDirectPayment('ADVANCE', breakdown.advancePaise);
   if (breakdown && isCompleted) await seedDirectPayment('FINAL', breakdown.finalPaise);
+}
+
+/** A draft and an open deal of each barter kind (docs/BARTER_PLAN.md section 2). */
+export async function insertBarterSeedDeals(
+  db: typeof Database,
+  input: {
+    firstIndex: number;
+    brandId: string;
+    applicationDeadline: string;
+    contentUploadDeadline: string;
+    dealDeadline: string;
+  },
+): Promise<void> {
+  const now = new Date();
+  let index = input.firstIndex;
+
+  for (const kind of ['BARTER_LOCATION', 'BARTER_PRODUCTS'] as const) {
+    for (const status of ['DRAFT', 'OPEN'] as const) {
+      const isOpen = status === 'OPEN';
+      const shipped = kind === 'BARTER_PRODUCTS';
+      // The location deal carries money and the products deal carries none.
+      const moneyPaise = shipped ? 0 : rupeesToPaise(1_000);
+      const breakdown = isOpen ? computeBarterBreakdown(moneyPaise) : null;
+      const dealId = uuidv7();
+
+      await db.insert(deals).values({
+        id: dealId,
+        shortId: `SEED${String(index++).padStart(4, '0')}`,
+        brandId: input.brandId,
+        kind,
+        title: `Seed ${shipped ? 'products' : 'location'} barter deal - ${status}`,
+        description: `Seed fixture: a barter deal frozen at status ${status}.`,
+        budgetPaise: breakdown?.budgetPaise ?? null,
+        commissionBasePaise: breakdown?.commissionBasePaise ?? null,
+        commissionGstPaise: breakdown?.commissionGstPaise ?? null,
+        commissionTotalPaise: breakdown?.commissionTotalPaise ?? null,
+        creatorAmountPaise: breakdown?.creatorAmountPaise ?? (moneyPaise || null),
+        advancePaise: breakdown?.advancePaise ?? null,
+        finalPaise: breakdown?.finalPaise ?? null,
+        applicationDeadline: input.applicationDeadline,
+        contentUploadDeadline: shipped ? null : input.contentUploadDeadline,
+        dealDeadline: shipped ? null : input.dealDeadline,
+        productValuePaise: shipped ? rupeesToPaise(1_500) : null,
+        productDisposition: shipped ? 'KEEP' : null,
+        courierPartner: shipped ? 'Delhivery' : null,
+        shipWithinDays: shipped ? 5 : null,
+        contentDueDays: shipped ? 14 : null,
+        status,
+        publishedAt: isOpen ? now : null,
+        guideAcceptedAt: isOpen ? now : null,
+      });
+      if (shipped) {
+        await db.insert(dealProducts).values([
+          { dealId, position: 0, name: 'Face wash', quantity: 1 },
+          { dealId, position: 1, name: 'Moisturiser', quantity: 2 },
+        ]);
+      }
+      if (isOpen) {
+        await db.insert(dealEvents).values({
+          dealId,
+          fromStatus: 'DRAFT',
+          toStatus: 'OPEN',
+          actorId: input.brandId,
+          actorType: 'USER',
+          note: null,
+        });
+      }
+    }
+  }
 }
 
 export const SEED_DEAL_STATUSES: readonly DealStatus[] = DEAL_STATUSES;

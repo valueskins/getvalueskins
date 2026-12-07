@@ -13,11 +13,15 @@ import {
   EMAIL_LOG_STATUSES,
   EMAIL_PROVIDERS,
   DISPUTE_STATUSES,
+  DEAL_KINDS,
+  PRODUCT_DISPOSITIONS,
 } from '@valueskins/shared';
 
 export const userRoleEnum = pgEnum('user_role', USER_ROLES);
 export const userGenderEnum = pgEnum('user_gender', USER_GENDERS);
 export const dealStatusEnum = pgEnum('deal_status', DEAL_STATUSES);
+export const dealKindEnum = pgEnum('deal_kind', DEAL_KINDS);
+export const productDispositionEnum = pgEnum('product_disposition', PRODUCT_DISPOSITIONS);
 export const cancelledByRoleEnum = pgEnum('cancelled_by_role', CANCELLED_BY_ROLES);
 export const applicationStatusEnum = pgEnum('application_status', APPLICATION_STATUSES);
 export const paymentTypeEnum = pgEnum('payment_type', PAYMENT_TYPES);

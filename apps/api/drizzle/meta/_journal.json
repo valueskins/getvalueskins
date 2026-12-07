@@ -127,6 +127,13 @@
       "when": 1796557638265,
       "tag": "0017_owner_users_role_created_at",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796618867672,
+      "tag": "0018_curly_pride",
+      "breakpoints": true
     }
   ]
 }

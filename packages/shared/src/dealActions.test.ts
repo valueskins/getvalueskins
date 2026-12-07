@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ADD_BILLING_TO_PUBLISH,
+  BARTER_NOT_OPEN,
   ALREADY_APPLIED_MESSAGE,
   APPLICATIONS_CLOSED,
   CANCELLATION_NOT_POSSIBLE_AFTER_FEE,
@@ -342,5 +343,50 @@ describe('RAISE_DISPUTE while a dispute is open', () => {
     expect(open.find((a) => a.action === 'RAISE_DISPUTE')?.enabled).toBe(true);
     const early = computeDealActions(input({ status: 'OPEN', hasOpenDispute: true }));
     expect(early.some((a) => a.action === 'RAISE_DISPUTE')).toBe(false);
+  });
+});
+
+describe('computeDealActions: barter deals', () => {
+  const closed = { kind: 'BARTER_LOCATION', barterOpen: false } as const;
+
+  it('a closed switch turns off editing and publishing, not deleting', () => {
+    expect(summary({ status: 'DRAFT', ...closed })).toEqual([
+      ['EDIT_DRAFT', false, BARTER_NOT_OPEN],
+      ['DELETE_DRAFT', true, null],
+      ['PUBLISH', false, BARTER_NOT_OPEN],
+    ]);
+    expect(summary({ status: 'DRAFT', ...closed, postingOpen: false })[2]).toEqual([
+      'PUBLISH',
+      false,
+      POSTING_NOT_OPEN,
+    ]);
+  });
+
+  it('a closed switch turns off applying, but never a paid deal', () => {
+    expect(summary({ viewer: 'CREATOR', ...closed })).toEqual([['APPLY', false, BARTER_NOT_OPEN]]);
+    expect(summary({ viewer: 'CREATOR', kind: 'PAID', barterOpen: false })).toEqual([
+      ['APPLY', true, null],
+    ]);
+  });
+
+  it('asks for a UPI ID only when there is money for the creator', () => {
+    const creator = {
+      viewer: 'CREATOR',
+      kind: 'BARTER_LOCATION',
+      barterOpen: true,
+      payoutSet: false,
+    } as const;
+    expect(summary({ ...creator, needsPayout: false })).toEqual([['APPLY', true, null]]);
+    expect(summary({ ...creator, needsPayout: true })).toEqual([
+      ['APPLY', false, ADD_UPI_TO_APPLY],
+    ]);
+  });
+
+  it('the fee cannot be paid yet, whatever the switch says', () => {
+    expect(summary({ status: 'CONFIRMED', kind: 'BARTER_PRODUCTS', barterOpen: true })[0]).toEqual([
+      'PAY_COMMISSION',
+      false,
+      BARTER_NOT_OPEN,
+    ]);
   });
 });

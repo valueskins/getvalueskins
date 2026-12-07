@@ -23,22 +23,14 @@ import {
 } from '../db/schema/index.js';
 import { iso, loadParties, toSummary } from './dealView.js';
 import { listDirectPaymentRows, toDirectPaymentView } from '../directPayments/view.js';
-import { hasPayoutDetails, loadPayoutStatuses } from './payoutDetails.js';
+import { hasPayoutDetails, loadPayoutStatuses, needsPayout } from './payoutDetails.js';
+import { loadDealProducts, type ProductLine } from './products.js';
+import { publishFields } from './publishFields.js';
 import type { Deal } from './stateMachine.js';
 
 /** What the draft form still needs before it can be published, as messages. */
-export function publishIssueMessages(deal: Deal, now: Date): string[] {
-  return validateDealForPublish(
-    {
-      title: deal.title,
-      description: deal.description,
-      budgetPaise: deal.budgetPaise,
-      applicationDeadline: deal.applicationDeadline,
-      contentUploadDeadline: deal.contentUploadDeadline,
-      dealDeadline: deal.dealDeadline,
-    },
-    now,
-  ).map((issue) => issue.message);
+export function publishIssueMessages(deal: Deal, products: ProductLine[], now: Date): string[] {
+  return validateDealForPublish(publishFields(deal, products), now).map((issue) => issue.message);
 }
 
 export async function hasBillingDetails(userId: string): Promise<boolean> {
@@ -122,7 +114,7 @@ export async function buildDealDetail(
   deal: Deal,
   viewer: AuthenticatedUser,
   now: Date,
-  env: Pick<Env, 'PAYMENTS_MODE' | 'DEAL_POSTING_MODE'>,
+  env: Pick<Env, 'PAYMENTS_MODE' | 'DEAL_POSTING_MODE' | 'BARTER_DEALS_MODE'>,
 ): Promise<DealDetail> {
   const isOwner = deal.brandId === viewer.id;
   const privileged = isOwner || viewer.isAdmin;
@@ -206,11 +198,14 @@ export async function buildDealDetail(
   const dealDisputes = seesDelivery ? await listDealDisputes(deal) : [];
 
   const hasBilling = viewerKind === 'BRAND_OWNER' ? await hasBillingDetails(viewer.id) : false;
+  const products = await loadDealProducts(deal.id);
   const publishIssues =
-    viewerKind === 'BRAND_OWNER' && deal.status === 'DRAFT' ? publishIssueMessages(deal, now) : [];
+    viewerKind === 'BRAND_OWNER' && deal.status === 'DRAFT'
+      ? publishIssueMessages(deal, products, now)
+      : [];
 
   return {
-    ...toSummary(deal, brand),
+    ...toSummary(deal, brand, products),
     commissionBasePaise: deal.commissionBasePaise,
     commissionGstPaise: deal.commissionGstPaise,
     commissionTotalPaise: deal.commissionTotalPaise,
@@ -253,6 +248,8 @@ export async function buildDealDetail(
       pendingRecord,
       hasBilling,
       publishIssues,
+      kind: deal.kind,
+      needsPayout: needsPayout(deal),
       ...launchAccessFor(env, viewer),
     }),
   };

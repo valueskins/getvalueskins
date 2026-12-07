@@ -250,12 +250,9 @@ export async function confirmedDeal(call: Call, actors: Actors) {
   const draft = await call.send('post', '/api/deals', actors.brand.cookie, READY_DRAFT);
   expect(draft.status, JSON.stringify(draft.body)).toBe(201);
   const dealId = draft.body.deal.id as string;
-  const published = await call.send(
-    'post',
-    `/api/deals/${dealId}/publish`,
-    actors.brand.cookie,
-    {},
-  );
+  const published = await call.send('post', `/api/deals/${dealId}/publish`, actors.brand.cookie, {
+    guideAccepted: true,
+  });
   expect(published.status, JSON.stringify(published.body)).toBe(200);
   const applied = await call.send(
     'post',

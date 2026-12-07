@@ -29,6 +29,7 @@ import { applications, deals, directPayments } from '../db/schema/index.js';
 import type { ApiContext } from '../context.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import { iso, loadParties, toSummary } from './dealView.js';
+import { loadProducts } from './products.js';
 import type { Deal } from './stateMachine.js';
 
 /**
@@ -63,8 +64,9 @@ export async function listFeed(
 
   const page = rows.slice(0, query.limit);
   const last = page[page.length - 1];
-  const [parties, appliedRows] = await Promise.all([
+  const [parties, products, appliedRows] = await Promise.all([
     loadParties(page.map((deal) => deal.brandId)),
+    loadProducts(page.map((deal) => deal.id)),
     page.length === 0
       ? []
       : db
@@ -84,7 +86,9 @@ export async function listFeed(
 
   const items = page.flatMap((deal) => {
     const brand = parties.get(deal.brandId);
-    return brand ? [{ ...toSummary(deal, brand), applied: applied.has(deal.id) }] : [];
+    return brand
+      ? [{ ...toSummary(deal, brand, products.get(deal.id)), applied: applied.has(deal.id) }]
+      : [];
   });
   const nextCursor =
     rows.length > query.limit && last
@@ -165,8 +169,9 @@ export async function listMine(
   const partyIds = page.flatMap((deal) =>
     isBrand && deal.creatorId ? [deal.brandId, deal.creatorId] : [deal.brandId],
   );
-  const [parties, awaiting, counts, received] = await Promise.all([
+  const [parties, products, awaiting, counts, received] = await Promise.all([
     loadParties(partyIds),
+    loadProducts(ids),
     awaitingRecords(ids),
     isBrand ? applicantCounts(ids) : new Map<string, number>(),
     isBrand ? new Map<string, number>() : receivedTotals(ids),
@@ -185,7 +190,7 @@ export async function listMine(
     });
     return [
       {
-        ...toSummary(deal, brand),
+        ...toSummary(deal, brand, products.get(deal.id)),
         yourTurn: isYourTurn(turn, isBrand ? 'BRAND' : 'CREATOR'),
         nextStep: turn.nextStep,
         applicantCount: isBrand ? applicantCount : null,

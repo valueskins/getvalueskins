@@ -51,7 +51,8 @@ export const dealNewPayloadSchema = z
     budgetPaise: z.number().int(),
     creatorAmountPaise: z.number().int(),
     applicationDeadline: z.string(),
-    contentUploadDeadline: z.string(),
+    /** Null on a products deal: its content deadline is set when the products are received. */
+    contentUploadDeadline: z.string().nullable(),
   })
   .strict();
 

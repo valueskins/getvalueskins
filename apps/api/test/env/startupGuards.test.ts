@@ -187,6 +187,20 @@ describe('getStartupGuardViolations', () => {
         expect([env.PAYMENTS_MODE, env.DEAL_POSTING_MODE]).toEqual(['admins', 'on']);
       });
 
+      it('BARTER_DEALS_MODE follows the same rules', () => {
+        expect(buildTestEnv(production).BARTER_DEALS_MODE).toBe('off');
+        expect(buildTestEnv({ ...production, BARTER_DEALS_MODE: ' ' }).BARTER_DEALS_MODE).toBe(
+          'off',
+        );
+        expect(buildTestEnv({ ...production, BARTER_DEALS_MODE: 'on' }).BARTER_DEALS_MODE).toBe(
+          'on',
+        );
+        const raw = buildRawTestEnv({ NODE_ENV: 'staging' });
+        delete raw.BARTER_DEALS_MODE;
+        expect(parseEnv(raw).BARTER_DEALS_MODE).toBe('on');
+        expect(() => buildTestEnv({ BARTER_DEALS_MODE: 'yes' })).toThrow();
+      });
+
       it.each(['ON', 'yes', 'true', 'closed'])('rejects "%s"', (value) => {
         expect(() => buildTestEnv({ PAYMENTS_MODE: value })).toThrow();
         expect(() => buildTestEnv({ DEAL_POSTING_MODE: value })).toThrow();

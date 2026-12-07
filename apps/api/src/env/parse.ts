@@ -28,5 +28,6 @@ export function parseEnv(raw: NodeJS.ProcessEnv): Env {
     DISPUTE_EMAIL: data.DISPUTE_EMAIL ?? data.SUPPORT_EMAIL,
     PAYMENTS_MODE: data.PAYMENTS_MODE ?? defaultMode,
     DEAL_POSTING_MODE: data.DEAL_POSTING_MODE ?? defaultMode,
+    BARTER_DEALS_MODE: data.BARTER_DEALS_MODE ?? defaultMode,
   };
 }
