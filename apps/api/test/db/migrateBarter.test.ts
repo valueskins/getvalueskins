@@ -54,7 +54,9 @@ describe('the barter migration over existing paid deals', () => {
     await dropEverything();
     oldFolder = migrationsBeforeBarter();
     await migrate(db, { migrationsFolder: oldFolder });
-    await db.insert(users).values({ id: BRAND_ID, username: 'old.brand', name: 'Old', role: 'BRAND' });
+    await db
+      .insert(users)
+      .values({ id: BRAND_ID, username: 'old.brand', name: 'Old', role: 'BRAND' });
     await insertOldDeal(OPEN_ID, 'OLDOPEN1', 'OPEN');
     await insertOldDeal(DRAFT_ID, 'OLDDRAF1', 'DRAFT');
     await insertOldDeal(DONE_ID, 'OLDDONE1', 'COMPLETED');
