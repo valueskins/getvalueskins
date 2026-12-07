@@ -35,6 +35,10 @@ export const NEXT_STEP_LABEL: Record<DealNextStep, { brand: string; creator: str
     brand: 'Waiting for the creator to confirm the payment',
     creator: 'Confirm the payment arrived',
   },
+  ENTER_ADDRESS: {
+    brand: 'Waiting for the shipping address',
+    creator: 'Add your shipping address',
+  },
   UPLOAD_CONTENT: { brand: 'Waiting for the content', creator: 'Share your content' },
   REVIEW_CONTENT: { brand: 'Review the content', creator: 'Waiting for the review' },
   PAY_FINAL: {

@@ -146,3 +146,39 @@ export const shipmentNotReceivedSchema = z
   .strict();
 
 export type ShipmentNotReceivedInput = z.infer<typeof shipmentNotReceivedSchema>;
+
+// ---- Reading the shipping address ----
+
+/** What everyone but the deal's brand sees: initials, city and state (see maskShippingAddress). */
+export const maskedShippingAddressSchema = z.object({
+  recipientInitials: z.string(),
+  city: z.string(),
+  state: z.string(),
+});
+
+/** On a products deal's detail: whether the creator has given an address, and its masked form. */
+export const dealShippingAddressSchema = z.object({
+  entered: z.boolean(),
+  masked: maskedShippingAddressSchema.nullable(),
+});
+
+/**
+ * GET and PUT /deals/:id/shipping-address. `address` is set only for the deal's brand, while the deal is
+ * neither completed nor cancelled.
+ */
+export const shippingAddressResponseSchema = dealShippingAddressSchema.extend({
+  address: z
+    .object({
+      recipientName: z.string(),
+      addressLine1: z.string(),
+      addressLine2: z.string().nullable(),
+      city: z.string(),
+      state: z.string(),
+      pinCode: z.string(),
+      mobile: z.string(),
+    })
+    .nullable(),
+});
+
+export type DealShippingAddress = z.infer<typeof dealShippingAddressSchema>;
+export type ShippingAddressResponse = z.infer<typeof shippingAddressResponseSchema>;

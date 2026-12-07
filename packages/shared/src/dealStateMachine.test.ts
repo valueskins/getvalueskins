@@ -3,6 +3,7 @@ import {
   ACTOR_ROLES,
   DEAL_STATUSES,
   DEAL_TRANSITIONS,
+  addCalendarDays,
   applicationsOpen,
   canTransition,
   contentOverdue,
@@ -250,5 +251,13 @@ describe('todayIST', () => {
     expect(todayIST(lastOpen) <= deadline).toBe(true);
     expect(applicationsOpen({ status: 'OPEN', applicationDeadline: deadline }, closed)).toBe(false);
     expect(todayIST(closed) <= deadline).toBe(false);
+  });
+});
+
+describe('addCalendarDays', () => {
+  it('crosses months, years and a leap day', () => {
+    expect(addCalendarDays('2026-10-09', 5)).toBe('2026-10-14');
+    expect(addCalendarDays('2026-12-28', 15)).toBe('2027-01-12');
+    expect(addCalendarDays('2028-02-28', 1)).toBe('2028-02-29');
   });
 });

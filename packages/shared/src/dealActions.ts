@@ -15,6 +15,7 @@ import {
   WAITING_FOR_CREATOR_TO_CONFIRM,
   UPLOAD_LIMIT_REACHED,
   UPLOAD_AFTER_PRODUCTS_RECEIVED,
+  ADDRESS_ALREADY_SAVED,
 } from './copy.js';
 import { MAX_CONTENT_UPLOADS_PER_DEAL } from './config.js';
 import { canTransition, type DealStatus } from './dealStateMachine.js';
@@ -33,6 +34,7 @@ export const DEAL_ACTIONS = [
   'PAY_ADVANCE',
   'PAY_FINAL',
   'CONFIRM_PAYMENT_RECEIVED',
+  'ENTER_ADDRESS',
   'UPLOAD_CONTENT',
   'SEND_FEEDBACK',
   'APPROVE',
@@ -90,6 +92,8 @@ export interface DealActionsInput {
   barterOpen?: boolean;
   /** The deal has money for the creator, who needs a UPI ID to apply. True when missing. */
   needsPayout?: boolean;
+  /** Products deal: the creator has given a shipping address. False when missing. */
+  hasAddress?: boolean;
 }
 
 function isBarter(input: DealActionsInput): boolean {
@@ -224,7 +228,10 @@ function confirmedCreatorActions(input: DealActionsInput): DealActionState[] {
     ];
   }
   if (input.status === 'COMMISSION_PAID' && input.kind === 'BARTER_PRODUCTS') {
-    return [off('UPLOAD_CONTENT', UPLOAD_AFTER_PRODUCTS_RECEIVED)];
+    return [
+      input.hasAddress ? off('ENTER_ADDRESS', ADDRESS_ALREADY_SAVED) : on('ENTER_ADDRESS'),
+      off('UPLOAD_CONTENT', UPLOAD_AFTER_PRODUCTS_RECEIVED),
+    ];
   }
   return [];
 }

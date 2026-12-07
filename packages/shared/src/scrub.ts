@@ -5,8 +5,12 @@
  * redacts keys that name a secret. Pure, no dependencies.
  */
 
-/** Keys whose value is never kept, at any depth (`vpa`, `upi` and `payout` keep UPI details out). */
-export const SENSITIVE_KEY_PATTERN = /(secret|token|pan|account|code|vpa|upi|payout)/i;
+/**
+ * Keys whose value is never kept, at any depth. `vpa`, `upi` and `payout` keep UPI details out; the last
+ * seven keep a shipping address and phone number out. `pin` is not matched inside "shipping" or "opinion".
+ */
+export const SENSITIVE_KEY_PATTERN =
+  /(secret|token|pan|account|code|vpa|upi|payout|address|line1|line2|pin(?![gi])|mobile|phone|recipient)/i;
 
 /** Keys that hold request material and are removed from Sentry events whole. */
 const REQUEST_KEYS_TO_DROP = ['cookies', 'headers', 'data', 'query_string', 'env'] as const;

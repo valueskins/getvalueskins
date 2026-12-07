@@ -5,6 +5,7 @@ import { DEAL_NEXT_STEPS, computeDealTurn, dueStageFor, isYourTurn } from './dea
 import { DEAL_STATUSES, type DealStatus } from './dealStateMachine.js';
 
 const DOING = new Set([
+  'ENTER_ADDRESS',
   'PUBLISH',
   'CONFIRM_CREATOR',
   'PAY_COMMISSION',
@@ -208,5 +209,21 @@ describe('barter deals: the turn is in step with the actions', () => {
       enabled: false,
       reason: UPLOAD_AFTER_PRODUCTS_RECEIVED,
     });
+  });
+});
+
+describe('the shipping address on a products deal', () => {
+  const at = (hasAddress: boolean) =>
+    computeDealTurn({
+      status: 'COMMISSION_PAID',
+      kind: 'BARTER_PRODUCTS',
+      applicantCount: 1,
+      pendingRecord: false,
+      hasAddress,
+    });
+
+  it('is the creator turn until it is given, then nobody has to act', () => {
+    expect(at(false)).toEqual({ nextStep: 'ENTER_ADDRESS', actor: 'CREATOR' });
+    expect(at(true)).toEqual({ nextStep: null, actor: null });
   });
 });

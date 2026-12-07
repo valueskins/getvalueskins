@@ -15,6 +15,7 @@ import {
   ADD_UPI_TO_APPLY,
   PAYMENTS_NOT_OPEN,
   POSTING_NOT_OPEN,
+  ADDRESS_ALREADY_SAVED,
 } from './copy.js';
 import { computeDealActions, disputeAllowed, type DealActionsInput } from './dealActions.js';
 import { DEAL_STATUSES, type DealStatus } from './dealStateMachine.js';
@@ -388,5 +389,30 @@ describe('computeDealActions: barter deals', () => {
       false,
       BARTER_NOT_OPEN,
     ]);
+  });
+});
+
+describe('ENTER_ADDRESS', () => {
+  const creator = (overrides: Partial<DealActionsInput>) =>
+    summary({
+      status: 'COMMISSION_PAID',
+      viewer: 'CONFIRMED_CREATOR',
+      kind: 'BARTER_PRODUCTS',
+      ...overrides,
+    }).find(([action]) => action === 'ENTER_ADDRESS');
+
+  it('is on until the address is saved, then says why it is off', () => {
+    expect(creator({})).toEqual(['ENTER_ADDRESS', true, null]);
+    expect(creator({ hasAddress: true })).toEqual(['ENTER_ADDRESS', false, ADDRESS_ALREADY_SAVED]);
+  });
+
+  it('is listed only for the confirmed creator of a products deal after the fee', () => {
+    expect(creator({ viewer: 'BRAND_OWNER' })).toBeUndefined();
+    expect(creator({ viewer: 'CREATOR' })).toBeUndefined();
+    expect(creator({ kind: 'BARTER_LOCATION' })).toBeUndefined();
+    expect(creator({ kind: 'PAID' })).toBeUndefined();
+    for (const status of DEAL_STATUSES.filter((s) => s !== 'COMMISSION_PAID')) {
+      expect(creator({ status })).toBeUndefined();
+    }
   });
 });

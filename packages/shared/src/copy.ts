@@ -290,3 +290,14 @@ export const BARTER_PRODUCTS_DESCRIPTION_TEMPLATE = [
   '',
   'Additional notes:',
 ].join('\n');
+
+// ---- The shipping address on a products deal (docs/BARTER_PLAN.md sections 4 and 8) ----
+
+export const ADDRESS_NOT_NEEDED = 'This deal does not need a shipping address.';
+export const ADDRESS_NOT_ALLOWED_NOW =
+  'You can add your address only after the brand pays the ValueSkins fee and before the products are shipped.';
+export const ADDRESS_LOCKED_BY_SHIPMENT =
+  'The brand has recorded a shipment, so the address cannot be changed.';
+export const ADDRESS_ALREADY_SAVED =
+  'Your address is saved. You can change it until the brand ships the products.';
+export const ADDRESS_CANNOT_BE_SAVED = 'Addresses cannot be saved right now. Please try later.';
