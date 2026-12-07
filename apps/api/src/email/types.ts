@@ -1,3 +1,5 @@
+import type { BarterTerms } from './templates/barterTerms.js';
+
 export interface EmailContent {
   subject: string;
   text: string;
@@ -8,9 +10,24 @@ export interface EmailContent {
  * template needs (SPEC 8 + the V0_LAUNCH 2.1 sign-in code). */
 export interface EmailTemplateDataMap {
   VERIFY_EMAIL: { verifyUrl: string };
-  DEAL_PUBLISHED: { dealShortId: string; dealTitle: string; applicationDeadline: string };
-  NEW_APPLICATION: { dealShortId: string; dealTitle: string; creatorUsername: string };
-  YOU_WERE_SELECTED: { dealShortId: string; dealTitle: string; brandName: string };
+  DEAL_PUBLISHED: {
+    dealShortId: string;
+    dealTitle: string;
+    applicationDeadline: string;
+    barter?: BarterTerms | null;
+  };
+  NEW_APPLICATION: {
+    dealShortId: string;
+    dealTitle: string;
+    creatorUsername: string;
+    barter?: BarterTerms | null;
+  };
+  YOU_WERE_SELECTED: {
+    dealShortId: string;
+    dealTitle: string;
+    brandName: string;
+    barter?: BarterTerms | null;
+  };
   APPLICATION_NOT_SELECTED: { dealShortId: string; dealTitle: string };
   COMMISSION_PAID_BRAND: { dealShortId: string; dealTitle: string; commissionTotalPaise: number };
   COMMISSION_PAID_CREATOR: { dealShortId: string; dealTitle: string };

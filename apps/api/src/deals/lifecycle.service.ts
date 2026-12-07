@@ -16,6 +16,7 @@ import { send } from '../email/send.js';
 import { AppError } from '../errors/AppError.js';
 import { barterOpenFor, postingOpenFor } from '../launch/access.js';
 import { consumePublishDealLimit } from '../rateLimit/limiters.js';
+import { barterTermsFor } from './barterTerms.js';
 import { loadOwnedDeal } from './access.js';
 import { hasBillingDetails } from './dealDetail.js';
 import { loadDealProducts, type ProductLine } from './products.js';
@@ -113,6 +114,7 @@ export async function publishDeal(
             dealShortId: published.shortId,
             dealTitle: published.title ?? '',
             applicationDeadline: published.applicationDeadline ?? '',
+            barter: barterTermsFor(published, await loadDealProducts(published.id)),
           },
           ctx.env,
           { dealId: published.id, userId: user.id },

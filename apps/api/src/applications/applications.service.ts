@@ -30,6 +30,8 @@ import { consumeApplyLimit } from '../rateLimit/limiters.js';
 import { findDeal, loadOwnedDeal, notFound, parseId } from '../deals/access.js';
 import { decodeCursor, encodeCursor } from '../deals/cursor.js';
 import { DELETED_USER_NAME, loadParties, toParty } from '../deals/dealView.js';
+import { barterTermsFor } from '../deals/barterTerms.js';
+import { loadDealProducts } from '../deals/products.js';
 import { hasPayoutDetails, loadPayoutStatuses, needsPayout } from '../deals/payoutDetails.js';
 import { barterOpenFor } from '../launch/access.js';
 import { transitionDeal, type Deal, type AfterCommitTask } from '../deals/stateMachine.js';
@@ -155,6 +157,7 @@ export async function applyToDeal(
           dealShortId: created.deal.shortId,
           dealTitle: created.deal.title ?? '',
           creatorUsername: user.username,
+          barter: barterTermsFor(created.deal, await loadDealProducts(created.deal.id)),
         },
         ctx.env,
         { dealId, userId: created.deal.brandId },
@@ -270,6 +273,7 @@ export async function confirmApplication(
               dealShortId: updated.shortId,
               dealTitle: updated.title ?? '',
               brandName,
+              barter: barterTermsFor(updated, await loadDealProducts(updated.id)),
             },
             ctx.env,
             { dealId: updated.id, userId: application.creatorId },
