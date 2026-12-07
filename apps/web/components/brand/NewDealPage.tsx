@@ -59,10 +59,10 @@ function Choices({ question, choices }: { question: string; choices: Choice[] })
           <li key={c.type} className="flex">
             <Link
               href={`/campaigns/new?type=${c.type}`}
-              className="card card-pad flex w-full flex-col gap-1.5"
+              className="card card-pad w-full no-underline"
             >
-              <span className="t-h3">{c.label}</span>
-              <span className="t-small c-ink-2">{c.text}</span>
+              <span className="t-h3 block">{c.label}</span>
+              <span className="t-small c-ink-2 mt-1.5 block">{c.text}</span>
             </Link>
           </li>
         ))}

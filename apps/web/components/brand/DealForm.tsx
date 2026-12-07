@@ -260,7 +260,7 @@ function Preview({
     <aside className="flex flex-col gap-4" aria-label="How creators see it">
       <p className="t-label c-ink-2">How creators see it in their feed</p>
       <div className="card flex flex-col gap-3.5 px-5 py-5" aria-hidden="true">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="chip">
             <Avatar name={brand} size={32} />
             <span className="chip-name">@{brand}</span>
