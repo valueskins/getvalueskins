@@ -5,6 +5,7 @@ import { formatShortDateTime } from '@/lib/dealFormat';
 import {
   actionOf,
   at,
+  isBarter,
   lastNotReceived,
   pendingRecord,
   reasonOf,
@@ -14,6 +15,7 @@ import { countdown, longDate } from '@/lib/deadlines';
 import { Badge, type BadgeKind } from '@/components/ui/Callout';
 import { Button } from '@/components/ui/Button';
 import { Money } from '@/components/ui/Money';
+import { contentDueText, NO_MONEY_TEXT } from './BarterTerms';
 import { useNow } from './useNow';
 
 type Mark = [string, BadgeKind] | null;
@@ -87,6 +89,61 @@ function Row({
   );
 }
 
+/** A barter deal: the fee, and the money for the creator after approval if there is any. */
+function BarterRows({ deal, viewer }: { deal: DealDetail; viewer: PanelViewer }) {
+  const U = deal.creator ? at(deal.creator.username) : 'the creator';
+  const brandSide = viewer === 'brand' || viewer === 'admin';
+  const live = viewer !== 'other';
+  const money = deal.creatorAmountPaise ?? 0;
+  const fee = (
+    <Row
+      label="ValueSkins fee"
+      paise={deal.commissionTotalPaise}
+      sub={
+        brandSide
+          ? `${formatInr(deal.commissionBasePaise ?? 0)} + GST ${formatInr(deal.commissionGstPaise ?? 0)}, through Razorpay`
+          : 'Paid by the brand through Razorpay'
+      }
+      mark={live ? feeMark(deal, viewer) : null}
+    />
+  );
+  const pay =
+    money > 0 ? (
+      <Row
+        label={brandSide ? `To ${U}` : 'After approval'}
+        paise={money}
+        creator="final"
+        sub={
+          brandSide
+            ? viewer === 'admin'
+              ? 'By UPI, after approval'
+              : 'By UPI, after you approve'
+            : `From ${at(deal.brand.username)} by UPI`
+        }
+        mark={live ? stageMark(deal, viewer, 'FINAL') : null}
+      />
+    ) : (
+      <p className="t-small c-ink-2 py-2">{NO_MONEY_TEXT}</p>
+    );
+  return brandSide ? (
+    <>
+      <Row
+        label="Total"
+        paise={deal.budgetPaise}
+        sub={viewer === 'admin' ? 'What the brand pays in total' : 'What you pay in total'}
+        strong
+      />
+      {fee}
+      {pay}
+    </>
+  ) : (
+    <>
+      {pay}
+      {fee}
+    </>
+  );
+}
+
 export function Amounts({ deal, viewer }: { deal: DealDetail; viewer: PanelViewer }) {
   const U = deal.creator ? at(deal.creator.username) : 'the creator';
   const BU = at(deal.brand.username);
@@ -106,14 +163,16 @@ export function Amounts({ deal, viewer }: { deal: DealDetail; viewer: PanelViewe
         <span className="t-small c-ink-3">Fixed at publish</span>
       </div>
       <div className="hr" />
-      {isCreator && deal.creatorAmountPaise !== null ? (
+      {isCreator && deal.creatorAmountPaise !== null && deal.creatorAmountPaise > 0 ? (
         <div className="px-5 pt-3.5">
           <p className="t-small c-ink-2">You receive</p>
           <Money paise={deal.creatorAmountPaise} size="l" creator="total" />
         </div>
       ) : null}
       <div className="px-5 pb-2 pt-1">
-        {brandSide ? (
+        {isBarter(deal) ? (
+          <BarterRows deal={deal} viewer={viewer} />
+        ) : brandSide ? (
           <>
             <Row
               label="Budget"
@@ -207,13 +266,22 @@ function deadlineMark(
   return [c.text, c.overdue ? 'error' : c.soon ? 'wait' : 'draft'];
 }
 
-export function Deadlines({ deal }: { deal: DealDetail }) {
+export function Deadlines({
+  deal,
+  reader = 'brand',
+}: {
+  deal: DealDetail;
+  reader?: 'creator' | 'brand';
+}) {
   const now = useNow();
-  const rows: Array<[string, string | null, 'apply' | 'due' | 'end']> = [
+  // A products deal has only the apply-by date until the products are received.
+  const shipped = deal.kind === 'BARTER_PRODUCTS';
+  const all: Array<[string, string | null, 'apply' | 'due' | 'end']> = [
     ['Apply by', deal.applicationDeadline, 'apply'],
     ['Content due', deal.contentUploadDeadline, 'due'],
     ['Deal ends', deal.dealDeadline, 'end'],
   ];
+  const rows = shipped ? all.slice(0, 1) : all;
   return (
     <section className="card" aria-labelledby="dl-h">
       <div className="panel-head">
@@ -236,6 +304,9 @@ export function Deadlines({ deal }: { deal: DealDetail }) {
             </div>
           );
         })}
+        {shipped && deal.contentDueDays ? (
+          <p className="t-small py-2">{contentDueText(deal.contentDueDays, reader)}</p>
+        ) : null}
       </div>
     </section>
   );
@@ -257,7 +328,7 @@ export function SidePanel({
   return (
     <aside className="flex flex-col gap-4" aria-label="Amounts, deadlines and help">
       <Amounts deal={deal} viewer={viewer} />
-      <Deadlines deal={deal} />
+      <Deadlines deal={deal} reader={viewer === 'brand' ? 'brand' : 'creator'} />
       {cancel ? (
         cancel.enabled ? (
           <section className="card card-pad flex flex-col gap-2.5">

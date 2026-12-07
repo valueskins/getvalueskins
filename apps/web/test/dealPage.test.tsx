@@ -436,3 +436,44 @@ describe('deal page: side panel and errors', () => {
     expect(await screen.findByText('404 page')).toBeInTheDocument();
   });
 });
+
+describe('deal page: barter', () => {
+  const barter = {
+    kind: 'BARTER_PRODUCTS' as const,
+    budgetPaise: 88_500,
+    creatorAmountPaise: 0,
+    advancePaise: 0,
+    finalPaise: 0,
+    products: [{ name: 'Cotton kurta', quantity: 2 }],
+    productValuePaise: 300_000,
+    productDisposition: 'RETURN' as const,
+    courierPartner: 'Test Courier',
+    shipWithinDays: 5,
+    contentDueDays: 14,
+    contentUploadDeadline: null,
+    dealDeadline: null,
+  };
+
+  it('shows the terms with no step bar and no advance', async () => {
+    renderDeal(makeDeal('OPEN', { ...barter, allowedActions: [act('APPLY')] }), 'other');
+    const terms = await screen.findByLabelText('Barter deal terms');
+    expect(terms).toHaveTextContent('Cotton kurta x 2');
+    expect(terms).toHaveTextContent('Return the products');
+    expect(terms).toHaveTextContent('Test Courier');
+    expect(terms).toHaveTextContent('5 days');
+    expect(screen.getByText('Barter: Products shipped')).toBeInTheDocument();
+    expect(document.querySelector('[aria-label="Deal progress"]')).toBeNull();
+    expect(document.body).not.toHaveTextContent(/advance/i);
+    expect(document.body).not.toHaveTextContent('30%');
+  });
+
+  it('lets a creator apply to a no-money deal, saying when content is due', async () => {
+    renderDeal(makeDeal('OPEN', { ...barter, allowedActions: [act('APPLY')] }), 'other');
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'the content is due 14 days after you receive the products',
+    );
+    expect(screen.queryByRole('link', { name: 'Add UPI ID' })).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('₹0.00');
+  });
+});

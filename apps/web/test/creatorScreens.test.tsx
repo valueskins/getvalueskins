@@ -118,6 +118,40 @@ describe('the deals feed', () => {
   });
 });
 
+describe('barter in the feed', () => {
+  it('shows the badge, the products and their price, keep or return, and when content is due', async () => {
+    mockApi({
+      'GET /deals/feed': {
+        items: [
+          feedItem({
+            kind: 'BARTER_PRODUCTS',
+            creatorAmountPaise: 0,
+            advancePaise: 0,
+            finalPaise: 0,
+            products: [{ name: 'Cotton kurta', quantity: 2 }],
+            productValuePaise: 300_000,
+            productDisposition: 'KEEP',
+            contentDueDays: 14,
+            contentUploadDeadline: null,
+            dealDeadline: null,
+          }),
+        ],
+        nextCursor: null,
+      },
+    });
+    renderWithProviders(<FeedPage />);
+    const card = (await screen.findByRole('link', { name: 'Test kurta reel' })).closest('article')!;
+    expect(card).toHaveTextContent('Barter: Products shipped');
+    expect(card).toHaveTextContent('Cotton kurta x 2');
+    expect(card).toHaveTextContent('₹3,000.00');
+    expect(card).toHaveTextContent('Keep the products');
+    expect(card).toHaveTextContent('No money, barter');
+    expect(card).toHaveTextContent('Content due 14 days after you receive the products');
+    // The retail price is information, not the creator's money.
+    expect(card.querySelectorAll('.money-creator')).toHaveLength(0);
+  });
+});
+
 describe('applications', () => {
   const app = (
     over: Partial<MyApplicationItem> = {},

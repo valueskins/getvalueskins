@@ -1,14 +1,22 @@
 import { act as rtlAct, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DealMineItem } from '@valueskins/shared';
-import { DEAL_DESCRIPTION_TEMPLATE } from '@valueskins/shared';
+import {
+  BARTER_LOCATION_DESCRIPTION_TEMPLATE,
+  BARTER_PRODUCTS_DESCRIPTION_TEMPLATE,
+  DEAL_DESCRIPTION_TEMPLATE,
+  GUIDE_NOT_TICKED_MESSAGE,
+  GUIDE_TICK_LABEL,
+  type DealKind,
+} from '@valueskins/shared';
 import { CampaignsPage } from '@/components/brand/CampaignsPage';
 import { DealForm } from '@/components/brand/DealForm';
+import { NewDealPage } from '@/components/brand/NewDealPage';
 import { AUTOSAVE_MS } from '@/lib/draftStore';
 import { apiError, json, mockApi } from './helpers/api';
-import { BRAND, CREATOR, DEAL_ID, makeDeal } from './helpers/deals';
+import { act, BRAND, CREATOR, DEAL_ID, makeDeal } from './helpers/deals';
 import { CONFIG } from './helpers/fixtures';
-import { nav } from './helpers/nav';
+import { nav, setSearch } from './helpers/nav';
 import { meAs } from './helpers/dealPage';
 import { renderWithProviders } from './helpers/render';
 
@@ -84,6 +92,28 @@ describe('campaigns', () => {
     expect(screen.getByRole('heading', { name: /^Open/ })).toBeInTheDocument();
   });
 
+  it('marks a barter draft and checks it with its own rules', async () => {
+    mockApi({
+      'GET /deals/mine': {
+        items: [
+          item('DRAFT', {
+            title: 'My barter draft',
+            description: 'Visit our test cafe',
+            kind: 'BARTER_LOCATION',
+            budgetPaise: null,
+            creatorAmountPaise: 0,
+          }),
+        ],
+        nextCursor: null,
+      },
+    });
+    renderWithProviders(<CampaignsPage />);
+    expect(await screen.findByText('Barter: At a location')).toBeInTheDocument();
+    expect(screen.getByText('No money, barter')).toBeInTheDocument();
+    expect(screen.queryByText('Add a budget')).not.toBeInTheDocument();
+    expect(screen.queryByText('No budget yet')).not.toBeInTheDocument();
+  });
+
   it('deletes a draft after a confirm', async () => {
     const api = mockApi({
       'GET /deals/mine': { items: [item('DRAFT', { title: 'My draft' })], nextCursor: null },
@@ -109,11 +139,14 @@ describe('campaigns', () => {
 function renderForm(
   routes: Record<string, unknown> = {},
   draft = null as ReturnType<typeof makeDeal> | null,
+  kind?: DealKind,
 ) {
   const api = mockApi({ 'GET /me': meAs('brand'), 'GET /config': CONFIG, ...routes });
-  const view = renderWithProviders(<DealForm draft={draft} />);
+  const view = renderWithProviders(<DealForm draft={draft} kind={kind} />);
   return { api, ...view };
 }
+
+const tick = () => fireEvent.click(screen.getByRole('checkbox', { name: GUIDE_TICK_LABEL }));
 
 /** Puts dates the shared check accepts (all in the future, in order) straight into the form via its calendar. */
 function pickDate(id: string, steps: number) {
@@ -130,6 +163,7 @@ async function fillValid() {
   pickDate('f-applicationDeadline', 1);
   pickDate('f-contentUploadDeadline', 2);
   pickDate('f-dealDeadline', 3);
+  tick();
 }
 
 describe('post a deal', () => {
@@ -186,6 +220,7 @@ describe('post a deal', () => {
     fireEvent.change(await screen.findByLabelText('Budget in rupees'), {
       target: { value: '100' },
     });
+    tick();
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
     const summary = screen.getByRole('alert');
     expect(within(summary).getByRole('link', { name: 'Add a title' })).toHaveAttribute(
@@ -223,6 +258,7 @@ describe('post a deal', () => {
       description: DEAL_DESCRIPTION_TEMPLATE,
     });
     expect(api.called(`POST /deals/${DEAL_ID}/publish`)).toHaveLength(1);
+    expect(api.called(`POST /deals/${DEAL_ID}/publish`)[0]!.body).toEqual({ guideAccepted: true });
   });
 
   it('puts the server’s publish problems under the fields, and words the daily limit', async () => {
@@ -285,6 +321,158 @@ describe('post a deal', () => {
     expect(await screen.findByRole('link', { name: 'Add billing details' })).toHaveAttribute(
       'href',
       '/settings#billing',
+    );
+  });
+});
+
+describe('the Guide for brands', () => {
+  it('is open in the form, with the support address, and Publish waits for the tick', async () => {
+    renderForm();
+    expect(await screen.findByRole('link', { name: CONFIG.supportEmail })).toBeInTheDocument();
+    expect(screen.getByText(/A\. The amount you post is final\./)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('{supportEmail}');
+    const publish = screen.getByRole('button', { name: 'Publish' });
+    expect(publish).toBeDisabled();
+    expect(publish).toHaveAccessibleDescription(GUIDE_NOT_TICKED_MESSAGE);
+    tick();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
+  });
+});
+
+describe('choosing the kind of deal', () => {
+  const open = (barterOpen: boolean) => {
+    mockApi({ 'GET /me': meAs('brand'), 'GET /config': { ...CONFIG, barterOpen } });
+    return renderWithProviders(<NewDealPage />);
+  };
+
+  it('asks normal or barter first, then where the barter happens', async () => {
+    const first = open(true);
+    expect(await screen.findByRole('link', { name: /Normal deal/ })).toHaveAttribute(
+      'href',
+      '/campaigns/new?type=normal',
+    );
+    expect(screen.getByRole('link', { name: /Barter deal/ })).toHaveAttribute(
+      'href',
+      '/campaigns/new?type=barter',
+    );
+    first.unmount();
+    setSearch('type=barter');
+    open(true);
+    expect(await screen.findByRole('link', { name: /At a location/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Products shipped/ })).toBeInTheDocument();
+  });
+
+  it('hides the choice while barter is closed, whatever the address says', async () => {
+    setSearch('type=products');
+    open(false);
+    expect(await screen.findByLabelText('Budget in rupees')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Barter deal/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Courier partner')).not.toBeInTheDocument();
+  });
+});
+
+describe('post a barter deal', () => {
+  const config = { 'GET /config': { ...CONFIG, barterOpen: true } };
+
+  it('at a location: template, the fee on top of the money, three dates, and its own fields', async () => {
+    const { api } = renderForm(
+      { ...config, 'POST /deals': json(201, { deal: makeDeal('DRAFT') }) },
+      null,
+      'BARTER_LOCATION',
+    );
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Cafe visit' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Insert template' }));
+    expect(screen.getByLabelText('Description')).toHaveValue(BARTER_LOCATION_DESCRIPTION_TEMPLATE);
+    expect(
+      screen.getByText(/You pay the ValueSkins fee ₹885\.00 plus this amount\./),
+    ).toBeInTheDocument();
+    const money = screen.getByLabelText(/Money for the creator/, { selector: 'input' });
+    fireEvent.change(money, { target: { value: '5000' } });
+    expect(screen.getByLabelText('Payment breakdown')).toHaveTextContent('₹5,885.00');
+    expect(screen.queryByLabelText('Budget in rupees')).not.toBeInTheDocument();
+    pickDate('f-applicationDeadline', 1);
+    pickDate('f-contentUploadDeadline', 2);
+    pickDate('f-dealDeadline', 3);
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(api.called('POST /deals')).toHaveLength(1));
+    const body = api.called('POST /deals')[0]!.body as Record<string, unknown>;
+    expect(body).toMatchObject({ kind: 'BARTER_LOCATION', moneyRupees: 5000 });
+    expect(Object.keys(body).sort()).toEqual([
+      'applicationDeadline',
+      'contentUploadDeadline',
+      'dealDeadline',
+      'description',
+      'kind',
+      'moneyRupees',
+      'title',
+    ]);
+  });
+
+  it('products shipped: product lines come and go, and only Apply by is a date', async () => {
+    const { api } = renderForm(
+      { ...config, 'POST /deals': json(201, { deal: makeDeal('DRAFT') }) },
+      null,
+      'BARTER_PRODUCTS',
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Insert template' }));
+    expect(screen.getByLabelText('Description')).toHaveValue(BARTER_PRODUCTS_DESCRIPTION_TEMPLATE);
+    expect(screen.getByRole('button', { name: 'Remove product 1' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Product 1'), { target: { value: 'Cotton kurta' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a product' }));
+    fireEvent.change(screen.getByLabelText('Product 2'), { target: { value: 'Dupatta' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a product' }));
+    fireEvent.change(screen.getByLabelText('Product 3'), { target: { value: 'Bag' } });
+    fireEvent.change(screen.getByLabelText('Quantity of product 3'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove product 2' }));
+    fireEvent.change(screen.getByLabelText('Total retail price'), { target: { value: '3000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Return the products' }));
+    fireEvent.change(screen.getByLabelText('Courier partner'), {
+      target: { value: 'Test Courier' },
+    });
+    fireEvent.change(screen.getByLabelText('Ship within (days)'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Content due (days)'), { target: { value: '14' } });
+    expect(document.getElementById('f-applicationDeadline')).not.toBeNull();
+    expect(document.getElementById('f-contentUploadDeadline')).toBeNull();
+    expect(document.getElementById('f-dealDeadline')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(api.called('POST /deals')).toHaveLength(1));
+    const body = api.called('POST /deals')[0]!.body as Record<string, unknown>;
+    expect(body).toMatchObject({
+      kind: 'BARTER_PRODUCTS',
+      moneyRupees: null,
+      products: [
+        { name: 'Cotton kurta', quantity: 1 },
+        { name: 'Bag', quantity: 2 },
+      ],
+      productValueRupees: 3000,
+      productDisposition: 'RETURN',
+      courierPartner: 'Test Courier',
+      shipWithinDays: 5,
+      contentDueDays: 14,
+    });
+    expect(body).not.toHaveProperty('contentUploadDeadline');
+    expect(body).not.toHaveProperty('dealDeadline');
+    expect(body).not.toHaveProperty('budgetRupees');
+  });
+
+  it('opens a draft in the form for its kind', async () => {
+    const draft = makeDeal('DRAFT', {
+      kind: 'BARTER_PRODUCTS',
+      creatorAmountPaise: 150_000,
+      products: [{ name: 'Cotton kurta', quantity: 3 }],
+      productValuePaise: 300_000,
+      productDisposition: 'KEEP',
+      courierPartner: 'Test Courier',
+      shipWithinDays: 5,
+      contentDueDays: 14,
+      allowedActions: [act('EDIT_DRAFT'), act('PUBLISH')],
+    });
+    renderForm(config, draft);
+    expect(await screen.findByText('Barter deal: Products shipped')).toBeInTheDocument();
+    expect(screen.getByLabelText('Product 1')).toHaveValue('Cotton kurta');
+    expect(screen.getByLabelText('Quantity of product 1')).toHaveValue('3');
+    expect(screen.getByLabelText(/Money for the creator/, { selector: 'input' })).toHaveValue(
+      '1,500',
     );
   });
 });

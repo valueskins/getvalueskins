@@ -8,9 +8,10 @@ import { formatInr, type DealDetail } from '@valueskins/shared';
  */
 export function CreatorAmounts({ text, deal }: { text: string; deal: DealDetail }) {
   const known: Array<[string, string]> = [];
-  if (deal.advancePaise !== null)
+  // A zero is not money for the creator: a barter deal has no advance.
+  if (deal.advancePaise)
     known.push([formatInr(deal.advancePaise), 'money money-creator money-creator-soft']);
-  if (deal.finalPaise !== null) known.push([formatInr(deal.finalPaise), 'money money-creator']);
+  if (deal.finalPaise) known.push([formatInr(deal.finalPaise), 'money money-creator']);
   if (known.length === 0) return <>{text}</>;
   const escaped = known.map(([amount]) => amount.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const pattern = new RegExp(`(?<![\\d,])(${escaped.join('|')})(?![\\d,])`, 'g');

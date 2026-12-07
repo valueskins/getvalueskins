@@ -14,6 +14,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { UserChip } from '@/components/ui/Avatar';
 import { StatusBadge } from '@/components/deal/StatusBadge';
 import { useNow } from '@/components/deal/useNow';
+import { BarterBadge, contentDueText, NO_MONEY_TEXT } from '@/components/deal/BarterTerms';
+import { isBarter } from '@/lib/dealView';
 import { EmptyState } from '@/components/lists/EmptyState';
 import { ShowMore } from '@/components/lists/ShowMore';
 import { Tabs } from '@/components/lists/Tabs';
@@ -53,24 +55,30 @@ function ActiveCard({ deal }: { deal: DealMineItem }) {
             </Link>
           </h2>
           <UserChip username={deal.brand.username} src={deal.brand.profilePictureUrl} />
+          <div>
+            <BarterBadge kind={deal.kind} />
+          </div>
         </div>
         <StatusBadge status={deal.status} />
       </div>
-      <div className="steps-compact" aria-label={`Step ${n} of 9`}>
-        <div className="seg" aria-hidden="true">
-          {steps.map((s) => (
-            <span
-              key={s.label}
-              className={
-                s.state === 'done' ? 'done' : s.state === 'current' ? 'current' : undefined
-              }
-            />
-          ))}
+      {/* No step bar on a barter deal until the steps after the fee are built. */}
+      {isBarter(deal) ? null : (
+        <div className="steps-compact" aria-label={`Step ${n} of 9`}>
+          <div className="seg" aria-hidden="true">
+            {steps.map((s) => (
+              <span
+                key={s.label}
+                className={
+                  s.state === 'done' ? 'done' : s.state === 'current' ? 'current' : undefined
+                }
+              />
+            ))}
+          </div>
+          <p className="t-label c-ink-2">
+            Step {n} of 9: {steps[n - 1]?.label}
+          </p>
         </div>
-        <p className="t-label c-ink-2">
-          Step {n} of 9: {steps[n - 1]?.label}
-        </p>
-      </div>
+      )}
       {deal.yourTurn && next ? (
         <div className="callout callout-wait">
           <div>
@@ -88,7 +96,12 @@ function ActiveCard({ deal }: { deal: DealMineItem }) {
             <span className={c.overdue ? 'text-danger' : 'c-ink-3'}>{c.text}</span>
           </p>
         ) : null}
-        {deal.creatorAmountPaise !== null ? (
+        {!due && deal.contentDueDays ? (
+          <p>{contentDueText(deal.contentDueDays, 'creator')}</p>
+        ) : null}
+        {deal.creatorAmountPaise === 0 ? (
+          <p>{NO_MONEY_TEXT}</p>
+        ) : deal.creatorAmountPaise !== null ? (
           <p>
             You receive <Money paise={deal.creatorAmountPaise} size="s" creator="total" />
           </p>

@@ -9,7 +9,7 @@ import { useConfig } from '@/lib/api/queries';
 import { countdown, shortDate } from '@/lib/deadlines';
 import { currentStepNumber, NEXT_STEP_LABEL } from '@/lib/dealStatus';
 import { formatFullDayTime } from '@/lib/dealFormat';
-import { at } from '@/lib/dealView';
+import { at, isBarter } from '@/lib/dealView';
 import { Button } from '@/components/ui/Button';
 import { Badge, Callout } from '@/components/ui/Callout';
 import { Icon } from '@/components/ui/Icon';
@@ -20,6 +20,7 @@ import { useToast } from '@/components/ui/Toast';
 import { cx } from '@/components/ui/cx';
 import { StatusBadge } from '@/components/deal/StatusBadge';
 import { useNow } from '@/components/deal/useNow';
+import { BarterBadge, NO_MONEY_TEXT } from '@/components/deal/BarterTerms';
 import { EmptyState } from '@/components/lists/EmptyState';
 import { ShowMore } from '@/components/lists/ShowMore';
 import { listSteps } from '@/components/creator/MyDealsPage';
@@ -57,6 +58,14 @@ const GROUPS: Array<{ id: Group; label: string; note: string }> = [
 function missing(d: DealMineItem, now: Date, minBudgetPaise?: number): string {
   const issues = validateDealForPublish(
     {
+      kind: d.kind,
+      moneyPaise: d.creatorAmountPaise,
+      products: d.products,
+      productValuePaise: d.productValuePaise,
+      productDisposition: d.productDisposition,
+      courierPartner: d.courierPartner,
+      shipWithinDays: d.shipWithinDays,
+      contentDueDays: d.contentDueDays,
       title: d.title,
       description: d.description,
       budgetPaise: d.budgetPaise,
@@ -70,6 +79,18 @@ function missing(d: DealMineItem, now: Date, minBudgetPaise?: number): string {
   return issues.length ? issues[0]!.message : 'Ready to publish';
 }
 
+/** A paid deal's budget. On a barter deal, the money for the creator, which is what differs. */
+function Amount({ d }: { d: DealMineItem }) {
+  if (!isBarter(d)) {
+    return d.budgetPaise !== null ? <Money paise={d.budgetPaise} size="s" /> : null;
+  }
+  return d.creatorAmountPaise ? (
+    <Money paise={d.creatorAmountPaise} size="s" creator="total" />
+  ) : (
+    <span className="t-small c-ink-2">{NO_MONEY_TEXT}</span>
+  );
+}
+
 function DraftRow({ d, onDelete }: { d: DealMineItem; onDelete: (d: DealMineItem) => void }) {
   const now = useNow();
   const config = useConfig();
@@ -80,10 +101,13 @@ function DraftRow({ d, onDelete }: { d: DealMineItem; onDelete: (d: DealMineItem
           {d.title ?? 'Untitled draft'}
         </Link>
         <p className="t-small c-ink-2">Created {formatFullDayTime(d.createdAt).split(',')[0]}</p>
+        <div>
+          <BarterBadge kind={d.kind} />
+        </div>
       </div>
       <p>
-        {d.budgetPaise !== null ? (
-          <Money paise={d.budgetPaise} size="s" />
+        {isBarter(d) || d.budgetPaise !== null ? (
+          <Amount d={d} />
         ) : (
           <span className="t-small c-ink-3">No budget yet</span>
         )}
@@ -121,8 +145,13 @@ function OpenRow({ d }: { d: DealMineItem }) {
           <span className="t-mono c-ink-3">{d.shortId}</span>
           {d.publishedAt ? ` Posted ${formatFullDayTime(d.publishedAt).split(',')[0]}` : ''}
         </p>
+        <div>
+          <BarterBadge kind={d.kind} />
+        </div>
       </div>
-      <p>{d.budgetPaise !== null ? <Money paise={d.budgetPaise} size="s" /> : null}</p>
+      <p>
+        <Amount d={d} />
+      </p>
       <p className="t-small">
         <span className="t-mono">{d.applicantCount ?? 0}</span> applied
       </p>
@@ -162,24 +191,30 @@ function ProgressCard({ d }: { d: DealMineItem }) {
             </Link>
           </h3>
           {d.creator ? <p className="t-small c-ink-2">with {at(d.creator.username)}</p> : null}
+          <div>
+            <BarterBadge kind={d.kind} />
+          </div>
         </div>
         <StatusBadge status={d.status} />
       </div>
-      <div className="steps-compact" aria-label={`Step ${n} of 9`}>
-        <div className="seg" aria-hidden="true">
-          {steps.map((s) => (
-            <span
-              key={s.label}
-              className={
-                s.state === 'done' ? 'done' : s.state === 'current' ? 'current' : undefined
-              }
-            />
-          ))}
+      {/* No step bar on a barter deal until the steps after the fee are built. */}
+      {isBarter(d) ? null : (
+        <div className="steps-compact" aria-label={`Step ${n} of 9`}>
+          <div className="seg" aria-hidden="true">
+            {steps.map((s) => (
+              <span
+                key={s.label}
+                className={
+                  s.state === 'done' ? 'done' : s.state === 'current' ? 'current' : undefined
+                }
+              />
+            ))}
+          </div>
+          <p className="t-label c-ink-2">
+            Step {n} of 9: {steps[n - 1]?.label}
+          </p>
         </div>
-        <p className="t-label c-ink-2">
-          Step {n} of 9: {steps[n - 1]?.label}
-        </p>
-      </div>
+      )}
       {d.yourTurn && next ? (
         <div className="callout callout-wait">
           <div>
@@ -204,9 +239,14 @@ function ClosedRow({ d }: { d: DealMineItem }) {
           {d.title}
         </Link>
         {d.creator ? <p className="t-small c-ink-2">with {at(d.creator.username)}</p> : null}
+        <div>
+          <BarterBadge kind={d.kind} />
+        </div>
       </div>
       <p className="t-small c-ink-2">{when ? formatFullDayTime(when).split(',')[0] : ''}</p>
-      <p>{d.budgetPaise !== null ? <Money paise={d.budgetPaise} size="s" /> : null}</p>
+      <p>
+        <Amount d={d} />
+      </p>
       <div className="flex flex-col items-start gap-1">
         <StatusBadge status={d.status} />
         {cancelled && d.cancellationReason ? (

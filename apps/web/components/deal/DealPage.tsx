@@ -9,12 +9,13 @@ import { useDeal, useDealEmails, useDealEvents } from '@/lib/api/deals';
 import { useMe } from '@/lib/api/queries';
 import { dealSteps } from '@/lib/dealStatus';
 import { formatFullDayTime } from '@/lib/dealFormat';
-import { viewerOf, type Viewer } from '@/lib/dealView';
+import { isBarter, viewerOf, type Viewer } from '@/lib/dealView';
 import { LoadError } from '@/components/ui/LoadError';
 import { Icon } from '@/components/ui/Icon';
 import { PageSkeleton } from '@/components/ui/Skeleton';
 import { ResumeCard } from '@/components/resume/ResumeCard';
 import { useDealRoom } from '@/components/realtime/RealtimeProvider';
+import { BarterBadge, BarterTerms } from './BarterTerms';
 import { DealSteps } from './DealSteps';
 import { CancelModal, DisputeModal } from './DealModals';
 import { NextStep } from './NextStep';
@@ -53,6 +54,7 @@ function Header({ deal, viewer }: { deal: DealDetail; viewer: Viewer }) {
           </h1>
           <div className="flex flex-wrap items-center gap-4">
             <StatusBadge status={deal.status} />
+            <BarterBadge kind={deal.kind} />
             <span className="t-mono t-small c-ink-3">{deal.shortId}</span>
             {deal.publishedAt ? (
               <span className="t-small c-ink-2">Posted {formatFullDayTime(deal.publishedAt)}</span>
@@ -104,12 +106,23 @@ function DealView({ deal, me }: { deal: DealDetail; me: MeResponse }) {
   return (
     <div className="page">
       <Header deal={deal} viewer={viewer} />
-      <section className="card card-pad mb-6" aria-label="Deal progress">
-        <DealSteps steps={dealSteps(deal)} />
-      </section>
+      {/* No step bar on a barter deal until the steps after the fee are built. */}
+      {isBarter(deal) ? null : (
+        <section className="card card-pad mb-6" aria-label="Deal progress">
+          <DealSteps steps={dealSteps(deal)} />
+        </section>
+      )}
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
           <NextStep deal={deal} viewer={viewer} onDispute={() => setDisputeOpen(true)} />
+          {isBarter(deal) ? (
+            <section className="card card-pad flex flex-col gap-3" aria-labelledby="barter-h">
+              <h2 id="barter-h" className="t-h3">
+                Barter terms
+              </h2>
+              <BarterTerms deal={deal} reader={viewer === 'brand' ? 'brand' : 'creator'} full />
+            </section>
+          ) : null}
           <BriefSection deal={deal} defaultOpen={viewer === 'other' || deal.status === 'OPEN'} />
           {party ? (
             <>

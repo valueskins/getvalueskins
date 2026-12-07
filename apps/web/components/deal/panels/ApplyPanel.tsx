@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ADD_UPI_TO_APPLY, type DealDetail } from '@valueskins/shared';
 import { useApply } from '@/lib/api/deals';
 import { actionOf, at, reasonOf } from '@/lib/dealView';
+import { dayCount, NO_MONEY_TEXT } from '../BarterTerms';
 import { longDate } from '@/lib/deadlines';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
@@ -24,6 +25,13 @@ export function ApplyPanel({ deal }: { deal: DealDetail }) {
   const [open, setOpen] = useState(false);
   const mutation = useApply(deal.id);
   const run = useDealAction(deal.id);
+
+  const due =
+    deal.kind === 'BARTER_PRODUCTS' && deal.contentDueDays
+      ? `${dayCount(deal.contentDueDays)} after you receive the products`
+      : deal.contentUploadDeadline
+        ? longDate(deal.contentUploadDeadline)
+        : 'on the date in the brief';
 
   if (!apply) return null;
   const confirm = async () => {
@@ -46,12 +54,16 @@ export function ApplyPanel({ deal }: { deal: DealDetail }) {
 
   return (
     <div className="flex flex-col gap-3.5">
-      <div>
-        <p className="t-small c-ink-2">You receive</p>
-        {deal.creatorAmountPaise !== null ? (
-          <Money paise={deal.creatorAmountPaise} size="l" creator="total" />
-        ) : null}
-      </div>
+      {deal.creatorAmountPaise === 0 ? (
+        <p className="t-body c-ink-2">{NO_MONEY_TEXT}</p>
+      ) : (
+        <div>
+          <p className="t-small c-ink-2">You receive</p>
+          {deal.creatorAmountPaise !== null ? (
+            <Money paise={deal.creatorAmountPaise} size="l" creator="total" />
+          ) : null}
+        </div>
+      )}
       {button}
       {applied ? (
         <p className="t-small c-ink-2">We email you when the brand picks a creator.</p>
@@ -82,11 +94,7 @@ export function ApplyPanel({ deal }: { deal: DealDetail }) {
       >
         <p>
           You cannot withdraw an application. If {at(deal.brand.username)} confirms you, the content
-          is due{' '}
-          {deal.contentUploadDeadline
-            ? longDate(deal.contentUploadDeadline)
-            : 'on the date in the brief'}
-          .
+          is due {due}.
         </p>
         <p className="mt-3">
           They will see your profile, followers, engagement, past deals and contact email.

@@ -4,8 +4,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
+  BARTER_LOCATION_DESCRIPTION_TEMPLATE,
+  BARTER_NOT_OPEN,
+  BARTER_PRODUCTS_DESCRIPTION_TEMPLATE,
   computeBreakdown,
   DEAL_DESCRIPTION_TEMPLATE,
+  DEAL_KIND_LABELS,
+  GUIDE_NOT_TICKED_MESSAGE,
   formatInr,
   GST_RATE_BPS,
   MAX_TITLE_LENGTH,
@@ -14,6 +19,7 @@ import {
   POSTING_NOT_OPEN,
   validateDealForPublish,
   type DealDetail,
+  type DealKind,
 } from '@valueskins/shared';
 import { ApiError } from '@/lib/api/client';
 import { errorText, fieldErrors } from '@/lib/api/errors';
@@ -28,6 +34,7 @@ import { useConfig, useMe } from '@/lib/api/queries';
 import {
   AUTOSAVE_MS,
   clearDraft,
+  emptyFields,
   groupRupees,
   readDraft,
   sameFields,
@@ -37,6 +44,7 @@ import {
 } from '@/lib/draftStore';
 import { formatTime } from '@/lib/format';
 import { longDate, shortDate } from '@/lib/deadlines';
+import { actionOf, reasonOf } from '@/lib/dealView';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Badge, Callout, ErrorSummary } from '@/components/ui/Callout';
@@ -44,16 +52,11 @@ import { describedBy, Field, Input, MoneyInput, Textarea } from '@/components/ui
 import { Money } from '@/components/ui/Money';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
+import { BarterBadge, BarterTerms, contentDueText } from '@/components/deal/BarterTerms';
+import { BarterBreakdown } from './BarterBreakdown';
+import { MoneyField, ProductFields } from './BarterFields';
+import { GuideForBrands } from './GuideForBrands';
 import { DateField } from './DateField';
-
-const EMPTY: DraftFields = {
-  title: '',
-  description: '',
-  budget: '',
-  applicationDeadline: null,
-  contentUploadDeadline: null,
-  dealDeadline: null,
-};
 
 const DATE_FIELDS = [
   {
@@ -80,27 +83,97 @@ const FIELD_IDS: Record<string, string> = {
   applicationDeadline: 'f-applicationDeadline',
   contentUploadDeadline: 'f-contentUploadDeadline',
   dealDeadline: 'f-dealDeadline',
+  moneyRupees: 'f-money',
+  products: 'f-product-0-name',
+  productValueRupees: 'f-value',
+  productDisposition: 'f-disposition',
+  courierPartner: 'f-courier',
+  shipWithinDays: 'f-ship',
+  contentDueDays: 'f-content-days',
+  guideAccepted: 'f-guide',
 };
 
+/** `products.1.name` is the input `f-product-1-name`. */
+function fieldId(path: string): string {
+  const line = /^products\.(\d+)\.(name|quantity)$/.exec(path);
+  return line ? `f-product-${line[1]}-${line[2]}` : (FIELD_IDS[path] ?? path);
+}
+
+/** The error path of each form field. */
+const ERROR_PATHS: Partial<Record<keyof DraftFields, string>> = {
+  budget: 'budgetRupees',
+  money: 'moneyRupees',
+  productValue: 'productValueRupees',
+};
+
+const TEMPLATES: Record<DealKind, string> = {
+  PAID: DEAL_DESCRIPTION_TEMPLATE,
+  BARTER_LOCATION: BARTER_LOCATION_DESCRIPTION_TEMPLATE,
+  BARTER_PRODUCTS: BARTER_PRODUCTS_DESCRIPTION_TEMPLATE,
+};
+
+const INTRO: Record<DealKind, string> = {
+  PAID: 'One brief, one fixed amount, three dates. You see the full breakdown before you publish.',
+  BARTER_LOCATION:
+    'One brief and three dates. Money for the creator is optional. You see what you pay before you publish.',
+  BARTER_PRODUCTS:
+    'One brief, the products and an apply-by date. Money for the creator is optional. You see what you pay before you publish.',
+};
+
+const rupees = (paise: number | null | undefined) =>
+  paise === null || paise === undefined ? '' : String(Math.floor(paise / 100));
+
 export function fieldsFromDeal(deal: DealDetail): DraftFields {
+  const kind = deal.kind ?? 'PAID';
+  const empty = emptyFields(kind);
   return {
+    ...empty,
     title: deal.title ?? '',
     description: deal.description ?? '',
-    budget: deal.budgetPaise !== null ? String(Math.floor(deal.budgetPaise / 100)) : '',
+    budget: kind === 'PAID' ? rupees(deal.budgetPaise) : '',
     applicationDeadline: deal.applicationDeadline,
     contentUploadDeadline: deal.contentUploadDeadline,
     dealDeadline: deal.dealDeadline,
+    // A barter draft keeps the money for the creator as the creator amount.
+    money: kind === 'PAID' ? '' : rupees(deal.creatorAmountPaise),
+    products: deal.products?.length
+      ? deal.products.map((p) => ({ name: p.name, quantity: String(p.quantity) }))
+      : empty.products,
+    productValue: rupees(deal.productValuePaise),
+    productDisposition: deal.productDisposition ?? null,
+    courierPartner: deal.courierPartner ?? '',
+    shipWithinDays: deal.shipWithinDays ? String(deal.shipWithinDays) : '',
+    contentDueDays: deal.contentDueDays ? String(deal.contentDueDays) : '',
   };
 }
 
+const num = (digits: string) => (digits ? Number(digits) : null);
+
+/** The API refuses a field the kind does not have, so each kind sends only its own. */
 function toInput(f: DraftFields): DraftInput {
-  return {
+  const brief = {
     title: f.title.trim() || null,
     description: f.description.trim() ? f.description : null,
-    budgetRupees: f.budget ? Number(f.budget) : null,
     applicationDeadline: f.applicationDeadline,
+  };
+  const dates = {
     contentUploadDeadline: f.contentUploadDeadline,
     dealDeadline: f.dealDeadline,
+  };
+  if (f.kind === 'PAID') return { ...brief, ...dates, budgetRupees: num(f.budget) };
+  const barter = { ...brief, kind: f.kind, moneyRupees: num(f.money) };
+  if (f.kind === 'BARTER_LOCATION') return { ...barter, ...dates };
+  return {
+    ...barter,
+    // A line with no name yet is not saved.
+    products: f.products
+      .filter((p) => p.name.trim())
+      .map((p) => ({ name: p.name.trim(), quantity: Number(p.quantity || '1') })),
+    productValueRupees: num(f.productValue),
+    productDisposition: f.productDisposition,
+    courierPartner: f.courierPartner.trim() || null,
+    shipWithinDays: num(f.shipWithinDays),
+    contentDueDays: num(f.contentDueDays),
   };
 }
 
@@ -179,25 +252,44 @@ function Preview({
   min: number;
   brand: string;
 }) {
+  const barter = f.kind !== 'PAID';
+  const shipped = f.kind === 'BARTER_PRODUCTS';
   const ok = paise !== null && paise >= min;
   const b = ok ? computeBreakdown(paise, gst) : null;
   return (
     <aside className="flex flex-col gap-4" aria-label="How creators see it">
       <p className="t-label c-ink-2">How creators see it in their feed</p>
       <div className="card flex flex-col gap-3.5 px-5 py-5" aria-hidden="true">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="chip">
             <Avatar name={brand} size={32} />
             <span className="chip-name">@{brand}</span>
           </span>
-          <Badge kind="new">New</Badge>
+          <div className="flex flex-wrap justify-end gap-1.5">
+            <BarterBadge kind={f.kind} />
+            <Badge kind="new">New</Badge>
+          </div>
         </div>
         <p className="t-h3">{f.title.trim() || 'Your title'}</p>
         <p className="t-small c-ink-2 line-clamp-2">
           {f.description.trim() || 'The first lines of your description.'}
         </p>
         <div className="hr" />
-        {b ? (
+        {barter ? (
+          <BarterTerms
+            reader="creator"
+            deal={{
+              kind: f.kind,
+              creatorAmountPaise: budgetPaise(f.money) ?? 0,
+              products: f.products
+                .filter((p) => p.name.trim())
+                .map((p) => ({ name: p.name.trim(), quantity: Number(p.quantity || '1') })),
+              productValuePaise: budgetPaise(f.productValue),
+              productDisposition: f.productDisposition,
+              contentDueDays: num(f.contentDueDays),
+            }}
+          />
+        ) : b ? (
           <div className="flex flex-col gap-1.5">
             <div className="flex justify-between">
               <p className="t-small c-ink-2">Budget</p>
@@ -221,9 +313,11 @@ function Preview({
         )}
         <div className="t-small c-ink-2 flex flex-wrap gap-4">
           <span>Apply by {f.applicationDeadline ? shortDate(f.applicationDeadline) : '...'}</span>
-          <span>
-            Content due {f.contentUploadDeadline ? shortDate(f.contentUploadDeadline) : '...'}
-          </span>
+          {shipped ? null : (
+            <span>
+              Content due {f.contentUploadDeadline ? shortDate(f.contentUploadDeadline) : '...'}
+            </span>
+          )}
         </div>
       </div>
       <div className="card card-pad">
@@ -235,8 +329,25 @@ function Preview({
           </li>
           <li>You confirm one creator. The others are told they were not selected.</li>
           <li>You pay the ValueSkins fee through Razorpay. Until then you can cancel for free.</li>
-          <li>You pay the creator 30% by UPI, and they make the content.</li>
-          <li>You approve it and pay the other 70% by UPI.</li>
+          {!barter ? (
+            <>
+              <li>You pay the creator 30% by UPI, and they make the content.</li>
+              <li>You approve it and pay the other 70% by UPI.</li>
+            </>
+          ) : (
+            <>
+              <li>
+                {shipped
+                  ? 'The creator gives you their address, you ship the products, and they make the content.'
+                  : 'The creator comes to your place and makes the content.'}
+              </li>
+              <li>
+                {budgetPaise(f.money)
+                  ? 'You approve it and pay the money by UPI.'
+                  : 'You approve it.'}
+              </li>
+            </>
+          )}
         </ol>
       </div>
     </aside>
@@ -244,7 +355,18 @@ function Preview({
 }
 
 /** `/campaigns/new` and `/campaigns/[id]/edit` (BrPost, BrPostErrors, BrPublish). */
-export function DealForm({ draft }: { draft: DealDetail | null }) {
+export function DealForm({
+  draft,
+  kind: newKind = 'PAID',
+}: {
+  draft: DealDetail | null;
+  /** The kind chosen for a new deal. A draft keeps its own. */
+  kind?: DealKind;
+}) {
+  const kind = draft ? (draft.kind ?? 'PAID') : newKind;
+  const barter = kind !== 'PAID';
+  const shipped = kind === 'BARTER_PRODUCTS';
+  const dateFields = shipped ? DATE_FIELDS.slice(0, 1) : DATE_FIELDS;
   const router = useRouter();
   const toast = useToast();
   const me = useMe();
@@ -255,7 +377,18 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
   // The API decides the minimum; the shared constant is only the fallback while /api/config loads.
   const min = config.data?.minBudgetPaise ?? MIN_BUDGET_PAISE;
   const draftId = draft?.id ?? null;
-  const serverFields = useMemo(() => (draft ? fieldsFromDeal(draft) : EMPTY), [draft]);
+  const serverFields = useMemo(
+    () => (draft ? fieldsFromDeal(draft) : emptyFields(kind)),
+    [draft, kind],
+  );
+  // The API says why a barter draft cannot be changed (BARTER_DEALS_MODE closed).
+  const editReason = barter
+    ? draft
+      ? (reasonOf(actionOf(draft, 'EDIT_DRAFT')) ?? undefined)
+      : config.data?.barterOpen === false
+        ? BARTER_NOT_OPEN
+        : undefined
+    : undefined;
 
   const [f, setF] = useState<DraftFields>(serverFields);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -265,6 +398,10 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
   const [restore, setRestore] = useState<StoredDraft | null>(null);
   const [publishOpen, setPublishOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // Ticked again each time the form opens: it is never kept with the draft.
+  const [ticked, setTicked] = useState(false);
+  const publishReason =
+    postingReason ?? editReason ?? (ticked ? undefined : GUIDE_NOT_TICKED_MESSAGE);
   const latest = useRef(f);
   latest.current = f;
   const lastStored = useRef<DraftFields | null>(null);
@@ -276,9 +413,9 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
 
   // Offer what this device kept, when it differs from what the server has.
   useEffect(() => {
-    const stored = readDraft(draftId);
+    const stored = readDraft(draftId, kind);
     if (stored && !sameFields(stored.fields, serverFields)) setRestore(stored);
-  }, [draftId, serverFields]);
+  }, [draftId, kind, serverFields]);
 
   const saveLocal = useCallback(() => {
     const current = latest.current;
@@ -302,10 +439,11 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
   const set = <K extends keyof DraftFields>(key: K, value: DraftFields[K]) => {
     setF((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => {
-      const path = key === 'budget' ? 'budgetRupees' : key;
-      if (!(path in prev)) return prev;
+      const path = ERROR_PATHS[key] ?? key;
+      const stale = Object.keys(prev).filter((k) => k === path || k.startsWith(`${path}.`));
+      if (stale.length === 0) return prev;
       const next = { ...prev };
-      delete next[path];
+      for (const k of stale) delete next[k];
       return next;
     });
   };
@@ -315,6 +453,14 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
   const issues = () =>
     validateDealForPublish(
       {
+        kind,
+        moneyPaise: budgetPaise(f.money),
+        products: f.products.map((p) => ({ name: p.name, quantity: Number(p.quantity) })),
+        productValuePaise: budgetPaise(f.productValue),
+        productDisposition: f.productDisposition,
+        courierPartner: f.courierPartner,
+        shipWithinDays: num(f.shipWithinDays),
+        contentDueDays: num(f.contentDueDays),
         title: f.title || null,
         description: f.description.trim() ? f.description : null,
         budgetPaise: paise,
@@ -333,8 +479,8 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
       const deal = draftId
         ? (await update.mutateAsync({ id: draftId, input: toInput(f) })).deal
         : (await create.mutateAsync(toInput(f))).deal;
-      clearDraft(draftId);
-      clearDraft(deal.id);
+      clearDraft(draftId, kind);
+      clearDraft(deal.id, kind);
       setSavedServer(new Date().toISOString());
       return deal.id;
     } catch (err) {
@@ -353,6 +499,7 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
 
   function onPublishClick(event: FormEvent) {
     event.preventDefault();
+    if (publishReason) return;
     const found = issues();
     if (found.length) {
       setErrors(fieldErrors(found));
@@ -373,8 +520,8 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
     }
     try {
       const { deal } = await publish.mutateAsync(id);
-      clearDraft(null);
-      clearDraft(id);
+      clearDraft(null, kind);
+      clearDraft(id, kind);
       toast.show({
         tone: 'ok',
         title: 'Deal published',
@@ -403,7 +550,7 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
     if (!draftId) return;
     try {
       await remove.mutateAsync(draftId);
-      clearDraft(draftId);
+      clearDraft(draftId, kind);
       toast.show({ tone: 'info', title: 'Draft deleted' });
       router.replace('/campaigns');
     } catch (err) {
@@ -413,7 +560,7 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
   }
 
   const summary = Object.entries(errors).map(([path, message]) => ({
-    id: FIELD_IDS[path] ?? path,
+    id: fieldId(path),
     message,
   }));
   const saving = create.isPending || update.isPending;
@@ -422,7 +569,8 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
     : savedLocal
       ? `Saved on this device at ${formatTime(savedLocal)}`
       : null;
-  const breakdown = paise !== null && paise >= min ? computeBreakdown(paise, gst) : null;
+  const breakdown = !barter && paise !== null && paise >= min ? computeBreakdown(paise, gst) : null;
+  const money = budgetPaise(f.money) ?? 0;
 
   return (
     <div className="page">
@@ -434,9 +582,8 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
       <div className="page-head">
         <div className="flex flex-col gap-1.5">
           <h1 className="t-h1">{draft ? 'Edit draft' : 'Post a deal'}</h1>
-          <p className="t-body c-ink-2">
-            One brief, one fixed amount, three dates. You see the full breakdown before you publish.
-          </p>
+          {barter ? <p className="t-small c-ink-2">Barter deal: {DEAL_KIND_LABELS[kind]}</p> : null}
+          <p className="t-body c-ink-2">{INTRO[kind]}</p>
         </div>
         {status ? (
           <p className="t-small c-ink-2" role="status">
@@ -466,7 +613,7 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
               size="sm"
               variant="text"
               onClick={() => {
-                clearDraft(draftId);
+                clearDraft(draftId, kind);
                 setRestore(null);
               }}
             >
@@ -534,8 +681,8 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
                       set(
                         'description',
                         f.description.trim()
-                          ? `${f.description}\n\n${DEAL_DESCRIPTION_TEMPLATE}`
-                          : DEAL_DESCRIPTION_TEMPLATE,
+                          ? `${f.description}\n\n${TEMPLATES[kind]}`
+                          : TEMPLATES[kind],
                       )
                     }
                   >
@@ -548,7 +695,7 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
                   className="min-h-[420px] text-[15px]"
                   value={f.description}
                   invalid={Boolean(errors.description)}
-                  placeholder={DEAL_DESCRIPTION_TEMPLATE}
+                  placeholder={TEMPLATES[kind]}
                   aria-describedby={describedBy('f-desc', true, errors.description)}
                   onChange={(e) => set('description', e.target.value)}
                 />
@@ -556,38 +703,72 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
             </div>
           </section>
 
-          <section className="card" aria-labelledby="s-budget">
-            <div className="flex items-baseline justify-between gap-3 px-6 py-4">
-              <h2 id="s-budget" className="t-h3">
-                Budget
-              </h2>
-              <p className="t-small c-ink-3">Everything you pay, in one number</p>
-            </div>
-            <div className="hr" />
-            <div className="flex flex-col gap-5 px-4 pb-6 pt-5 md:px-6">
-              <Field
-                id="f-budget"
-                label="Budget in rupees"
-                help={`Whole rupees. The minimum is ${formatInr(min)}.`}
-                error={errors.budgetRupees}
-                className="max-w-[320px]"
-              >
-                <MoneyInput
+          {shipped ? (
+            <section className="card" aria-labelledby="s-products">
+              <div className="flex items-baseline justify-between gap-3 px-6 py-4">
+                <h2 id="s-products" className="t-h3">
+                  Products
+                </h2>
+                <p className="t-small c-ink-3">What you send</p>
+              </div>
+              <div className="hr" />
+              <div className="px-4 pb-6 pt-5 md:px-6">
+                <ProductFields f={f} set={set} errors={errors} />
+              </div>
+            </section>
+          ) : null}
+
+          {barter ? (
+            <section className="card" aria-labelledby="s-money">
+              <div className="flex items-baseline justify-between gap-3 px-6 py-4">
+                <h2 id="s-money" className="t-h3">
+                  Money
+                </h2>
+                <p className="t-small c-ink-3">The fee is paid on top</p>
+              </div>
+              <div className="hr" />
+              <div className="flex flex-col gap-5 px-4 pb-6 pt-5 md:px-6">
+                <MoneyField f={f} set={set} errors={errors} gst={gst} />
+                <BarterBreakdown moneyPaise={money} gst={gst} />
+              </div>
+            </section>
+          ) : (
+            <section className="card" aria-labelledby="s-budget">
+              <div className="flex items-baseline justify-between gap-3 px-6 py-4">
+                <h2 id="s-budget" className="t-h3">
+                  Budget
+                </h2>
+                <p className="t-small c-ink-3">Everything you pay, in one number</p>
+              </div>
+              <div className="hr" />
+              <div className="flex flex-col gap-5 px-4 pb-6 pt-5 md:px-6">
+                <Field
                   id="f-budget"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="10,000"
-                  value={groupRupees(f.budget)}
-                  invalid={Boolean(errors.budgetRupees)}
-                  aria-describedby={describedBy('f-budget', true, errors.budgetRupees)}
-                  onChange={(e) =>
-                    set('budget', e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 11))
-                  }
-                />
-              </Field>
-              <Breakdown paise={paise} gst={gst} min={min} />
-            </div>
-          </section>
+                  label="Budget in rupees"
+                  help={`Whole rupees. The minimum is ${formatInr(min)}.`}
+                  error={errors.budgetRupees}
+                  className="max-w-[320px]"
+                >
+                  <MoneyInput
+                    id="f-budget"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="10,000"
+                    value={groupRupees(f.budget)}
+                    invalid={Boolean(errors.budgetRupees)}
+                    aria-describedby={describedBy('f-budget', true, errors.budgetRupees)}
+                    onChange={(e) =>
+                      set(
+                        'budget',
+                        e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 11),
+                      )
+                    }
+                  />
+                </Field>
+                <Breakdown paise={paise} gst={gst} min={min} />
+              </div>
+            </section>
+          )}
 
           <section className="card" aria-labelledby="s-dates">
             <div className="flex items-baseline justify-between gap-3 px-6 py-4">
@@ -598,14 +779,14 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
             </div>
             <div className="hr" />
             <div className="grid items-start gap-5 px-4 pb-6 pt-5 md:grid-cols-3 md:px-6">
-              {DATE_FIELDS.map((d) => (
+              {dateFields.map((d) => (
                 <DateField
                   key={d.key}
                   id={`f-${d.key}`}
                   label={d.label}
                   value={f[d.key]}
                   today={today}
-                  marks={DATE_FIELDS.filter((o) => o.key !== d.key).map((o) => f[o.key])}
+                  marks={dateFields.filter((o) => o.key !== d.key).map((o) => f[o.key])}
                   help={d.help}
                   error={errors[d.key]}
                   onChange={(v) => set(d.key, v)}
@@ -613,6 +794,8 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
               ))}
             </div>
           </section>
+
+          <GuideForBrands ticked={ticked} onTick={setTicked} />
 
           <div className="form-bar -mx-4 md:-mx-8">
             <div className="form-bar-in flex-wrap px-4 md:px-8">
@@ -628,11 +811,12 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
                 <Button
                   variant="secondary"
                   loading={saving && !publishOpen}
+                  disabledReason={editReason}
                   onClick={() => void onSaveDraft()}
                 >
                   Save draft
                 </Button>
-                <Button type="submit" disabledReason={postingReason}>
+                <Button type="submit" disabledReason={publishReason}>
                   Publish
                 </Button>
               </div>
@@ -654,7 +838,7 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
             <Button
               onClick={() => void confirmPublish()}
               loading={saving || publish.isPending}
-              disabledReason={postingReason}
+              disabledReason={publishReason}
             >
               Publish
             </Button>
@@ -662,14 +846,31 @@ export function DealForm({ draft }: { draft: DealDetail | null }) {
         }
       >
         <p>
-          You cannot edit a deal once it is published. Check the brief, the budget and the dates
-          now.
+          You cannot edit a deal once it is published. Check the brief,{' '}
+          {barter ? 'the terms' : 'the budget'} and the dates now.
         </p>
         <p className="mt-3">
           You can cancel it for free until you pay the ValueSkins fee. Once the fee is paid, it
           cannot be cancelled.
         </p>
-        {breakdown ? (
+        {barter ? (
+          <div className="mt-4 flex flex-col gap-3">
+            <BarterBreakdown moneyPaise={money} gst={gst} />
+            <div className="breakdown">
+              {dateFields.map((d) =>
+                f[d.key] ? (
+                  <div key={d.key} className="bd-row">
+                    <p className="t-small">{d.label}</p>
+                    <p className="t-small">{longDate(f[d.key]!)}, 11:59 pm IST</p>
+                  </div>
+                ) : null,
+              )}
+            </div>
+            {shipped && f.contentDueDays ? (
+              <p className="t-small">{contentDueText(Number(f.contentDueDays), 'brand')}.</p>
+            ) : null}
+          </div>
+        ) : breakdown ? (
           <div className="breakdown mt-4">
             <div className="bd-row">
               <p className="t-small">Budget</p>

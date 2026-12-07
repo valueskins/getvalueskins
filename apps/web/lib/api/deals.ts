@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-query';
 import type {
   DealApplicationListResponse,
+  DealCreateInput,
   DealDetail,
   DealDetailResponse,
   DealEmailListResponse,
@@ -39,14 +40,7 @@ export const dealKeys = {
 };
 
 /** The body of a draft save. Every field may be cleared with null. */
-export interface DraftInput {
-  title?: string | null;
-  description?: string | null;
-  budgetRupees?: number | null;
-  applicationDeadline?: string | null;
-  contentUploadDeadline?: string | null;
-  dealDeadline?: string | null;
-}
+export type DraftInput = DealCreateInput;
 
 export interface DisputeInput {
   subject: string;
@@ -203,7 +197,9 @@ export function useDeleteDraft() {
 export function usePublish() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api<DealDetailResponse>('POST', `/deals/${id}/publish`, {}),
+    // The form calls this only once the Guide for brands is ticked.
+    mutationFn: (id: string) =>
+      api<DealDetailResponse>('POST', `/deals/${id}/publish`, { guideAccepted: true }),
     onSuccess: (data) => storeDeal(client, data.deal),
   });
 }

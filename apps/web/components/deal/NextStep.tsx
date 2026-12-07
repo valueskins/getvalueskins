@@ -4,6 +4,7 @@ import { formatInr, type DealDetail } from '@valueskins/shared';
 import {
   actionOf,
   at,
+  isBarter,
   lastNotReceived,
   pendingRecord,
   reasonOf,
@@ -106,8 +107,16 @@ function texts(deal: DealDetail, key: PanelKey): [string, string] {
   const changes = deal.status === 'REVISION_REQUESTED';
   const late = deal.contentOverdue;
   const due = deal.contentUploadDeadline ? longDate(deal.contentUploadDeadline) : 'the due date';
+  const barter = isBarter(deal);
+  const money = deal.creatorAmountPaise ?? 0;
   switch (key) {
     case 'apply':
+      if (barter) {
+        return [
+          'Apply to this deal',
+          'The brand sets the terms. Read the brief, then apply if it suits you.',
+        ];
+      }
       return [
         'Apply to this deal',
         'The amount is fixed by the brand. Read the brief, then apply if it suits you.',
@@ -123,6 +132,13 @@ function texts(deal: DealDetail, key: PanelKey): [string, string] {
       ];
     }
     case 'payFee':
+      if (barter) {
+        const later =
+          money > 0
+            ? ` You pay them ${formatInr(money)} by UPI after you approve the content.`
+            : '';
+        return ['Pay the ValueSkins fee to start the deal', `${U} is confirmed.${later}`];
+      }
       return [
         'Pay the ValueSkins fee to start the deal',
         `${U} is confirmed. After the fee, you pay them ${advance} by UPI before work starts.`,
@@ -162,6 +178,14 @@ function texts(deal: DealDetail, key: PanelKey): [string, string] {
     case 'waitPick':
       return [`Waiting for ${BU} to pick a creator`, 'We email you when they decide.'];
     case 'waitFee':
+      if (barter) {
+        return [
+          `Waiting for ${BU} to pay the ValueSkins fee`,
+          money > 0
+            ? `Your ${formatInr(money)} comes by UPI after they approve your content.`
+            : 'This barter deal has no money. We email you as it moves on.',
+        ];
+      }
       return [
         `Waiting for ${BU} to pay the ValueSkins fee`,
         `Then they pay your ${advance} advance by UPI. You share content once you confirm it arrived.`,

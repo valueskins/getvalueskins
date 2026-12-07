@@ -1,12 +1,16 @@
 'use client';
 
+import { Suspense } from 'react';
 import { RolePage } from '@/components/shell/RolePage';
-import { DealForm } from '@/components/brand/DealForm';
+import { NewDealPage } from '@/components/brand/NewDealPage';
+import { PageSkeleton } from '@/components/ui/Skeleton';
 
 export default function Page() {
   return (
     <RolePage role="BRAND">
-      <DealForm draft={null} />
+      <Suspense fallback={<PageSkeleton />}>
+        <NewDealPage />
+      </Suspense>
     </RolePage>
   );
 }
