@@ -6,6 +6,7 @@ export * from './money.js';
 export * from './dealStateMachine.js';
 export * from './dealPublish.js';
 export * from './dealActions.js';
+export * from './barterOutstanding.js';
 export * from './dealTurn.js';
 export * from './dealSteps.js';
 export * from './adminActions.js';

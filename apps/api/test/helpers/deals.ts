@@ -1,4 +1,9 @@
-import { computeBreakdown, type DealStatus } from '@valueskins/shared';
+import {
+  computeBarterBreakdown,
+  computeBreakdown,
+  type DealKind,
+  type DealStatus,
+} from '@valueskins/shared';
 import type { Express } from 'express';
 import request from 'supertest';
 import { db } from '../../src/db/client.js';
@@ -126,6 +131,39 @@ export async function insertDeal(
     })
     .returning();
   return deal!;
+}
+
+/** Inserts a barter deal at any status past DRAFT, with ₹`moneyRupees` for the creator (0 is none). */
+export function insertBarterDeal(
+  brandId: string,
+  kind: Exclude<DealKind, 'PAID'>,
+  status: DealStatus,
+  moneyRupees = 0,
+  overrides: Partial<typeof deals.$inferInsert> = {},
+) {
+  const b = computeBarterBreakdown(moneyRupees * 100, 0);
+  return insertDeal(brandId, status, {
+    kind,
+    budgetPaise: b.budgetPaise,
+    commissionBasePaise: b.commissionBasePaise,
+    commissionGstPaise: b.commissionGstPaise,
+    commissionTotalPaise: b.commissionTotalPaise,
+    creatorAmountPaise: b.creatorAmountPaise,
+    advancePaise: b.advancePaise,
+    finalPaise: b.finalPaise,
+    ...(kind === 'BARTER_PRODUCTS'
+      ? {
+          contentUploadDeadline: null,
+          dealDeadline: null,
+          productValuePaise: 1_500_00,
+          productDisposition: 'KEEP' as const,
+          courierPartner: 'Delhivery',
+          shipWithinDays: 5,
+          contentDueDays: 14,
+        }
+      : {}),
+    ...overrides,
+  });
 }
 
 export async function insertApplication(

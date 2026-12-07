@@ -23,6 +23,7 @@ describe('SPEC section 15 enums', () => {
       'CONFIRMED',
       'COMMISSION_PAID',
       'ADVANCE_PAID',
+      'PRODUCT_RECEIVED',
       'CONTENT_UPLOADED',
       'REVISION_REQUESTED',
       'APPROVED',

@@ -1,5 +1,5 @@
 import type { DealStatus } from './dealStateMachine.js';
-import type { DirectPaymentStage } from './enums.js';
+import type { DealKind, DirectPaymentStage } from './enums.js';
 
 /**
  * What has to happen next on a deal, whoever the viewer is. `WAIT_FOR_APPLICANTS` has no actor:
@@ -26,8 +26,13 @@ export const DUE_STAGE_BY_STATUS: Partial<Record<DealStatus, DirectPaymentStage>
   APPROVED: 'FINAL',
 };
 
-export function dueStageFor(status: DealStatus): DirectPaymentStage | null {
-  return DUE_STAGE_BY_STATUS[status] ?? null;
+/** A barter deal never owes an advance (docs/BARTER_PLAN.md section 1). `PAID` when the kind is missing. */
+export function dueStageFor(
+  status: DealStatus,
+  kind: DealKind = 'PAID',
+): DirectPaymentStage | null {
+  const stage = DUE_STAGE_BY_STATUS[status] ?? null;
+  return stage === 'ADVANCE' && kind !== 'PAID' ? null : stage;
 }
 
 export interface DealTurnInput {
@@ -36,6 +41,10 @@ export interface DealTurnInput {
   applicantCount: number;
   /** A direct payment for the due stage is recorded and waits for the creator. */
   pendingRecord: boolean;
+  /** `PAID` when missing. */
+  kind?: DealKind;
+  /** The deal has money for the creator. True when missing. */
+  hasMoney?: boolean;
 }
 
 export interface DealTurn {
@@ -60,15 +69,29 @@ export function computeDealTurn(input: DealTurnInput): DealTurn {
     case 'CONFIRMED':
       return { nextStep: 'PAY_FEE', actor: 'BRAND' };
     case 'COMMISSION_PAID':
+      if (input.kind === 'BARTER_LOCATION') return { nextStep: 'UPLOAD_CONTENT', actor: 'CREATOR' };
+      // The address and shipping steps are not built yet (SPEC 9a), so nobody has to act.
+      if (input.kind === 'BARTER_PRODUCTS') return { nextStep: null, actor: null };
       return input.pendingRecord
         ? { nextStep: 'CONFIRM_PAYMENT', actor: 'CREATOR' }
         : { nextStep: 'PAY_ADVANCE', actor: 'BRAND' };
+    case 'PRODUCT_RECEIVED':
+      // Only a products deal is ever here.
+      return input.kind === 'BARTER_PRODUCTS'
+        ? { nextStep: 'UPLOAD_CONTENT', actor: 'CREATOR' }
+        : { nextStep: null, actor: null };
     case 'ADVANCE_PAID':
+      // Only a paid deal is ever here.
+      return (input.kind ?? 'PAID') === 'PAID'
+        ? { nextStep: 'UPLOAD_CONTENT', actor: 'CREATOR' }
+        : { nextStep: null, actor: null };
     case 'REVISION_REQUESTED':
       return { nextStep: 'UPLOAD_CONTENT', actor: 'CREATOR' };
     case 'CONTENT_UPLOADED':
       return { nextStep: 'REVIEW_CONTENT', actor: 'BRAND' };
     case 'APPROVED':
+      // A barter deal with no money owes no payment.
+      if (input.hasMoney === false) return { nextStep: null, actor: null };
       return input.pendingRecord
         ? { nextStep: 'CONFIRM_PAYMENT', actor: 'CREATOR' }
         : { nextStep: 'PAY_FINAL', actor: 'BRAND' };

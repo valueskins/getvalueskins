@@ -14,9 +14,11 @@ import {
   NO_PAYMENT_RECORDED_YET,
   WAITING_FOR_CREATOR_TO_CONFIRM,
   UPLOAD_LIMIT_REACHED,
+  UPLOAD_AFTER_PRODUCTS_RECEIVED,
 } from './copy.js';
 import { MAX_CONTENT_UPLOADS_PER_DEAL } from './config.js';
-import type { DealStatus } from './dealStateMachine.js';
+import { canTransition, type DealStatus } from './dealStateMachine.js';
+import { dueStageFor } from './dealTurn.js';
 import type { DealKind } from './enums.js';
 
 /** Actions that have an endpoint today. */
@@ -86,7 +88,7 @@ export interface DealActionsInput {
   kind?: DealKind;
   /** BARTER_DEALS_MODE is open for the viewer. Closed disables editing, publishing and applying to a barter deal. */
   barterOpen?: boolean;
-  /** The creator must have a UPI ID to apply: the deal has money for them. True when missing. */
+  /** The deal has money for the creator, who needs a UPI ID to apply. True when missing. */
   needsPayout?: boolean;
 }
 
@@ -102,6 +104,7 @@ function barterClosed(input: DealActionsInput): boolean {
 const FEE_PAID_STATUSES: readonly DealStatus[] = [
   'COMMISSION_PAID',
   'ADVANCE_PAID',
+  'PRODUCT_RECEIVED',
   'CONTENT_UPLOADED',
   'REVISION_REQUESTED',
   'APPROVED',
@@ -158,8 +161,8 @@ function brandActions(input: DealActionsInput): DealActionState[] {
 
   const actions: DealActionState[] = [];
   if (status === 'CONFIRMED') actions.push(feeAction(input));
-  if (status === 'COMMISSION_PAID') actions.push(payAction('PAY_ADVANCE', input));
-  if (status === 'APPROVED') actions.push(payAction('PAY_FINAL', input));
+  const stage = dueStage(input);
+  if (stage) actions.push(payAction(stage === 'ADVANCE' ? 'PAY_ADVANCE' : 'PAY_FINAL', input));
   if (status === 'CONTENT_UPLOADED') actions.push(on('SEND_FEEDBACK'), on('APPROVE'));
   if (status === 'OPEN') {
     actions.push(
@@ -174,6 +177,12 @@ function brandActions(input: DealActionsInput): DealActionState[] {
     actions.push(off('CANCEL', CANCELLATION_NOT_POSSIBLE_AFTER_FEE));
   }
   return actions;
+}
+
+/** The direct payment the deal is waiting for: none on a barter deal with no money. */
+function dueStage(input: DealActionsInput) {
+  if (isBarter(input) && input.needsPayout === false) return null;
+  return dueStageFor(input.status, input.kind);
 }
 
 /** A barter fee cannot be paid yet: the steps after the fee are not built (SPEC 9a). */
@@ -200,19 +209,22 @@ function creatorActions(input: DealActionsInput): DealActionState[] {
 }
 
 function confirmedCreatorActions(input: DealActionsInput): DealActionState[] {
-  if (input.status === 'COMMISSION_PAID' || input.status === 'APPROVED') {
+  if (dueStage(input)) {
     return [
       input.pendingRecord
         ? on('CONFIRM_PAYMENT_RECEIVED')
         : off('CONFIRM_PAYMENT_RECEIVED', NO_PAYMENT_RECORDED_YET),
     ];
   }
-  if (input.status === 'ADVANCE_PAID' || input.status === 'REVISION_REQUESTED') {
+  if (canTransition(input.status, 'CONTENT_UPLOADED', 'CREATOR', input.kind)) {
     return [
       input.uploadCount >= MAX_CONTENT_UPLOADS_PER_DEAL
         ? off('UPLOAD_CONTENT', UPLOAD_LIMIT_REACHED)
         : on('UPLOAD_CONTENT'),
     ];
+  }
+  if (input.status === 'COMMISSION_PAID' && input.kind === 'BARTER_PRODUCTS') {
+    return [off('UPLOAD_CONTENT', UPLOAD_AFTER_PRODUCTS_RECEIVED)];
   }
   return [];
 }

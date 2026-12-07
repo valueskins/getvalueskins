@@ -10,6 +10,7 @@ export const DEAL_STATUS_LABEL: Record<DealStatus, string> = {
   CONFIRMED: 'Confirmed',
   COMMISSION_PAID: 'Fee paid',
   ADVANCE_PAID: 'Advance confirmed',
+  PRODUCT_RECEIVED: 'Products received',
   CONTENT_UPLOADED: 'Content shared',
   REVISION_REQUESTED: 'Changes requested',
   APPROVED: 'Approved',

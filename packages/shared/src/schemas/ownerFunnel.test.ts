@@ -66,13 +66,14 @@ describe('the funnel and leaderboard queries', () => {
 });
 
 describe('the stage lists', () => {
-  it('name nine funnel stages and eight cancelled-from lines, in order, without dashes', () => {
+  it('name nine funnel stages and nine cancelled-from lines, in order, without dashes', () => {
     expect(OWNER_FUNNEL_STAGES).toHaveLength(9);
     expect(OWNER_CANCELLED_FROM.map((s) => s.key)).toEqual([
       'OPEN',
       'CONFIRMED',
       'COMMISSION_PAID',
       'ADVANCE_PAID',
+      'PRODUCT_RECEIVED',
       'CONTENT_UPLOADED',
       'REVISION_REQUESTED',
       'APPROVED',

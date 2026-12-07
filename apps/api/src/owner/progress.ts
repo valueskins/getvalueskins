@@ -2,6 +2,7 @@ import {
   OWNER_PROGRESS_DEALS_SHOWN,
   OWNER_PROGRESS_GROUPS,
   owedPaise,
+  type DealKind,
   type DealStatus,
   type OwnerInProgressResponse,
   type OwnerProgressDeal,
@@ -23,6 +24,9 @@ const creator = alias(users, 'progress_creator');
 /** What decides a deal's group and when it entered it (SPEC 12a). */
 export interface ProgressInput {
   status: DealStatus;
+  /** `PAID` when missing. */
+  kind?: DealKind;
+  productReceivedAt?: Date | null;
   commissionPaidAt: Date;
   advancePaidAt: Date | null;
   contentUploadedAt: Date | null;
@@ -48,11 +52,17 @@ export function classifyProgress(
   if (input.openDisputeAt) return { group: 'DISPUTED', since: input.openDisputeAt };
   switch (input.status) {
     case 'COMMISSION_PAID':
+      // A barter deal has no advance: after the fee it is already waiting for the content.
+      if (input.kind && input.kind !== 'PAID') {
+        return { group: 'CONTENT', since: input.commissionPaidAt };
+      }
       return input.unconfirmedAdvanceRecordedAt
         ? { group: 'ADVANCE_RECORDED', since: input.unconfirmedAdvanceRecordedAt }
         : { group: 'ADVANCE_DUE', since: input.commissionPaidAt };
     case 'ADVANCE_PAID':
       return { group: 'ADVANCE_PAID', since: input.advancePaidAt ?? input.commissionPaidAt };
+    case 'PRODUCT_RECEIVED':
+      return { group: 'CONTENT', since: input.productReceivedAt ?? input.commissionPaidAt };
     case 'CONTENT_UPLOADED':
       return { group: 'CONTENT', since: input.contentUploadedAt ?? input.commissionPaidAt };
     case 'REVISION_REQUESTED':
@@ -98,6 +108,8 @@ export async function loadProgressBuckets(now: Date): Promise<ProgressBuckets> {
       shortId: deals.shortId,
       title: deals.title,
       status: deals.status,
+      kind: deals.kind,
+      productReceivedAt: deals.productReceivedAt,
       creatorAmountPaise: deals.creatorAmountPaise,
       commissionPaidAt: deals.commissionPaidAt,
       advancePaidAt: deals.advancePaidAt,
@@ -174,8 +186,12 @@ export async function loadProgressBuckets(now: Date): Promise<ProgressBuckets> {
   );
   for (const r of rows) {
     if (!r.commissionPaidAt) continue;
+    // A barter deal with no money owes the creator nothing.
+    if (r.kind !== 'PAID' && !r.creatorAmountPaise) continue;
     const placed = classifyProgress({
       status: r.status,
+      kind: r.kind,
+      productReceivedAt: r.productReceivedAt,
       commissionPaidAt: r.commissionPaidAt,
       advancePaidAt: r.advancePaidAt,
       contentUploadedAt: r.contentUploadedAt,

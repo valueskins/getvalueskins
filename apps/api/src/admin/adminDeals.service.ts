@@ -28,6 +28,7 @@ import { AppError } from '../errors/AppError.js';
 const ADMIN_CANCELLABLE: readonly DealStatus[] = [
   'COMMISSION_PAID',
   'ADVANCE_PAID',
+  'PRODUCT_RECEIVED',
   'CONTENT_UPLOADED',
   'REVISION_REQUESTED',
   'APPROVED',
@@ -107,6 +108,7 @@ export async function listAdminDeals(
         contentOverdue: contentOverdue(
           {
             status: deal.status,
+            kind: deal.kind,
             contentUploadDeadline: deal.contentUploadDeadline ?? '9999-12-31',
           },
           now,
@@ -152,6 +154,7 @@ export async function getAdminDealDetail(
     deal: detail,
     adminActions: computeAdminDealActions({
       status: deal.status,
+      kind: deal.kind,
       emailCount: activity.emails.length,
     }),
     parties: {

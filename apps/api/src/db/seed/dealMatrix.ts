@@ -60,8 +60,11 @@ const TO_CANCELLED: TransitionStep[] = [
   { from: 'CONFIRMED', to: 'CANCELLED', actorRole: 'BRAND' },
 ];
 
+/** The matrix seeds paid deals, which never reach PRODUCT_RECEIVED. */
+type SeedStatus = Exclude<DealStatus, 'PRODUCT_RECEIVED'>;
+
 /** The shortest valid path (per DEAL_TRANSITIONS) from DRAFT to each checkpoint status. */
-const PATH_BY_STATUS: Record<DealStatus, TransitionStep[]> = {
+const PATH_BY_STATUS: Record<SeedStatus, TransitionStep[]> = {
   DRAFT: [],
   OPEN: TO_OPEN,
   CONFIRMED: TO_CONFIRMED,
@@ -79,7 +82,7 @@ function includesEdge(path: TransitionStep[], from: DealStatus, to: DealStatus):
 }
 
 export interface DealCheckpointInput {
-  status: DealStatus;
+  status: SeedStatus;
   index: number;
   brandId: string;
   confirmedCreatorId: string;
@@ -379,4 +382,6 @@ export async function insertBarterSeedDeals(
   }
 }
 
-export const SEED_DEAL_STATUSES: readonly DealStatus[] = DEAL_STATUSES;
+export const SEED_DEAL_STATUSES: readonly SeedStatus[] = DEAL_STATUSES.filter(
+  (status): status is SeedStatus => status !== 'PRODUCT_RECEIVED',
+);

@@ -134,6 +134,13 @@
       "when": 1796618867672,
       "tag": "0018_curly_pride",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796624573789,
+      "tag": "0019_jittery_imperial_guard",
+      "breakpoints": true
     }
   ]
 }

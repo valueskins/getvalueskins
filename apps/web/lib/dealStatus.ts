@@ -10,6 +10,7 @@ export const STATUS_BADGE: Record<DealStatus, BadgeKind> = {
   CONFIRMED: 'progress',
   COMMISSION_PAID: 'progress',
   ADVANCE_PAID: 'progress',
+  PRODUCT_RECEIVED: 'progress',
   CONTENT_UPLOADED: 'progress',
   REVISION_REQUESTED: 'wait',
   APPROVED: 'ok',

@@ -29,6 +29,7 @@ import { applications, deals, directPayments } from '../db/schema/index.js';
 import type { ApiContext } from '../context.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import { iso, loadParties, toSummary } from './dealView.js';
+import { needsPayout } from './payoutDetails.js';
 import { loadProducts } from './products.js';
 import type { Deal } from './stateMachine.js';
 
@@ -181,10 +182,12 @@ export async function listMine(
   const items = page.flatMap((deal: Deal): DealMineItem[] => {
     const brand = parties.get(deal.brandId);
     if (!brand) return [];
-    const dueStage = dueStageFor(deal.status);
+    const dueStage = dueStageFor(deal.status, deal.kind);
     const applicantCount = counts.get(deal.id) ?? 0;
     const turn = computeDealTurn({
       status: deal.status,
+      kind: deal.kind,
+      hasMoney: needsPayout(deal),
       applicantCount,
       pendingRecord: dueStage !== null && awaiting.has(`${deal.id}:${dueStage}`),
     });
