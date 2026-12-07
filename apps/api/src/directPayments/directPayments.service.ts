@@ -1,5 +1,6 @@
 import {
   APPLICANT_HAS_NO_UPI,
+  BARTER_HAS_NO_ADVANCE,
   CREATOR_HAS_NO_UPI,
   CREATOR_NOT_AGREED_TO_SHARE_UPI,
   DIRECT_PAYMENT_ALREADY_RECORDED,
@@ -49,11 +50,15 @@ const NEXT_STATUS: Partial<Record<DealStatus, DealStatus>> = {
   APPROVED: 'COMPLETED',
 };
 
-/** The stage that is due in a status: the advance after the fee, the final after approval. */
-function dueOf(status: DealStatus): DueStage | undefined {
-  const stage = dueStageFor(status);
-  const to = NEXT_STATUS[status];
-  return stage && to ? { stage, from: status, to } : undefined;
+/**
+ * The stage that is due: the advance after the fee, the final after approval. A barter deal has
+ * no advance, and one with no money owes no payment.
+ */
+function dueOf(deal: Pick<Deal, 'status' | 'kind' | 'finalPaise'>): DueStage | undefined {
+  const stage = dueStageFor(deal.status, deal.kind);
+  const to = NEXT_STATUS[deal.status];
+  if (deal.kind !== 'PAID' && !deal.finalPaise) return undefined;
+  return stage && to ? { stage, from: deal.status, to } : undefined;
 }
 
 function amountOf(deal: Deal, stage: DirectPaymentStage): number {
@@ -85,7 +90,7 @@ export async function getDirectPaymentInfo(
 ): Promise<DirectPaymentInfo> {
   const deal = await loadOwnedDeal(rawDealId, user.id);
   if (!deal.creatorId) return blocked('no_creator');
-  const due = dueOf(deal.status);
+  const due = dueOf(deal);
   if (!due) return blocked('not_due');
 
   const payout = await readPayoutForPayment(deal.creatorId);
@@ -126,7 +131,10 @@ export async function recordDirectPayment(
   input: DirectPaymentRecordInput,
 ): Promise<DirectPaymentView> {
   const loaded = await loadOwnedDeal(rawDealId, user.id);
-  const due = dueOf(loaded.status);
+  if (loaded.kind !== 'PAID' && input.stage === 'ADVANCE') {
+    throw new AppError('WRONG_DEAL_STATUS', 409, BARTER_HAS_NO_ADVANCE);
+  }
+  const due = dueOf(loaded);
   if (!due || due.stage !== input.stage) {
     throw new AppError('WRONG_DEAL_STATUS', 409, paymentNotDueYet(input.stage));
   }
@@ -225,14 +233,15 @@ export async function confirmDirectPayment(
   rawId: unknown,
 ): Promise<{ directPayment: DirectPaymentView; deal: Deal }> {
   const { row } = await loadRecordForCreator(rawId, user);
-  const due = dueOf(row.stage === 'ADVANCE' ? 'COMMISSION_PAID' : 'APPROVED') as DueStage;
+  // The record's stage says where the deal must be. transitionDeal checks it for the deal's kind.
+  const from: DealStatus = row.stage === 'ADVANCE' ? 'COMMISSION_PAID' : 'APPROVED';
   const now = ctx.now();
   let confirmed: DirectPaymentRow | undefined;
 
   const moved = await transitionDeal({
     dealId: row.dealId,
-    from: due.from,
-    to: due.to,
+    from,
+    to: NEXT_STATUS[from] as DealStatus,
     actor: { role: 'CREATOR', id: user.id },
     patch: row.stage === 'ADVANCE' ? { advancePaidAt: now } : { completedAt: now },
     // Ids only: the UPI ID and the reference never go into the event metadata.

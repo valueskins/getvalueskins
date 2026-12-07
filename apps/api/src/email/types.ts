@@ -50,8 +50,14 @@ export interface EmailTemplateDataMap {
   };
   CONTENT_UPLOADED: { dealShortId: string; dealTitle: string; contentLink: string };
   CHANGES_REQUESTED: { dealShortId: string; dealTitle: string; feedback: string };
-  CONTENT_APPROVED: { dealShortId: string; dealTitle: string };
-  FINAL_PAYMENT_DONE: { dealShortId: string; dealTitle: string; finalPaise: number };
+  /** `barter` is set on barter deals only. */
+  CONTENT_APPROVED: { dealShortId: string; dealTitle: string; barter?: 'COMPLETE' | 'PAYMENT_DUE' };
+  FINAL_PAYMENT_DONE: {
+    dealShortId: string;
+    dealTitle: string;
+    finalPaise: number;
+    barter?: boolean;
+  };
   DEAL_REPORT_READY: { dealShortId: string; dealTitle: string };
   DEAL_CANCELLED: {
     dealShortId: string;
