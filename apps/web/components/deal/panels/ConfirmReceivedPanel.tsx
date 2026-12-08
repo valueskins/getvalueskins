@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { type DealDetail } from '@valueskins/shared';
 import { Money } from '@/components/ui/Money';
 import { useConfirmPayment, useNotReceived } from '@/lib/api/deals';
-import { actionOf, pendingRecord, reasonOf } from '@/lib/dealView';
+import { actionOf, isBarter, pendingRecord, reasonOf } from '@/lib/dealView';
 import { formatDayTime } from '@/lib/dealFormat';
 import { Button } from '@/components/ui/Button';
 import { describedBy, Field, Textarea } from '@/components/ui/Field';
@@ -125,8 +125,8 @@ export function ConfirmReceivedPanel({ deal }: { deal: DealDetail }) {
             </Button>
           </div>
           <p className="t-small c-ink-2">
-            Confirm only when the money is in your account. It moves the deal on and cannot be
-            undone.
+            Confirm only when the money is in your account.{' '}
+            {isBarter(deal) ? 'It cannot be undone.' : 'It moves the deal on and cannot be undone.'}
           </p>
         </>
       )}

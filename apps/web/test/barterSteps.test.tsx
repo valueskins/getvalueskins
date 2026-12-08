@@ -7,6 +7,7 @@ import {
 } from '@valueskins/shared';
 import { act, DEAL_ID, makeDeal, record } from './helpers/deals';
 import { renderDeal } from './helpers/dealPage';
+import { nextStepLabel } from '@/lib/dealStatus';
 
 const MASKED = { recipientInitials: 'T. C.', city: 'Testpur', state: 'Karnataka' };
 const SAVED = { entered: true, masked: MASKED };
@@ -359,5 +360,33 @@ describe('barter: after approval', () => {
     expect(await screen.findByText('This deal is complete')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('₹0.00');
     noAdvance();
+  });
+});
+
+describe('barter: wording', () => {
+  it('has no advance or share wording in the list labels', () => {
+    expect(nextStepLabel('PAY_FINAL', 'brand', 'BARTER_LOCATION')).toBe('Pay the creator');
+    expect(nextStepLabel('CONFIRM_PAYMENT', 'creator', 'BARTER_PRODUCTS')).toBe(
+      'Confirm payment received',
+    );
+    expect(nextStepLabel('PAY_FINAL', 'brand')).toBe('Pay the final 70% by UPI');
+  });
+
+  it('says what approval leads to when money and a return are owed', async () => {
+    renderDeal(
+      barter('CONTENT_UPLOADED', {
+        contentUploads: [
+          { link: 'https://drive.google.com/file/d/cut-1', uploadedAt: '2026-10-08T14:15:00.000Z' },
+        ],
+        allowedActions: [act('APPROVE'), act('SEND_FEEDBACK')],
+      }),
+      'brand',
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(
+      'You will then pay ₹500.00 to the creator by UPI and get the products back.',
+    );
+    expect(dialog).not.toHaveTextContent(/final/i);
   });
 });

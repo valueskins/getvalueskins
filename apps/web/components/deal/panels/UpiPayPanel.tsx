@@ -61,8 +61,10 @@ function RecordForm({ deal, info }: { deal: DealDetail; info: DirectPaymentInfo 
       <div className="flex flex-col gap-1">
         <h3 className="t-h3">Record the payment</h3>
         <p className="t-small c-ink-2">
-          After you pay, tell us the UPI reference. {creator} gets an email to check it arrived. The
-          deal moves on only when they confirm it.
+          After you pay, tell us the UPI reference. {creator} gets an email to check it arrived.{' '}
+          {isBarter(deal)
+            ? 'The payment counts only when they confirm it.'
+            : 'The deal moves on only when they confirm it.'}
         </p>
       </div>
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
