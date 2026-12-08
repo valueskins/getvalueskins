@@ -1,5 +1,5 @@
 import { PAYMENT_RECORD_DISCLAIMER, formatInr } from '@valueskins/shared';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import PDFDocument from 'pdfkit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -398,7 +398,10 @@ describe('the deal report covers every section of SPEC 17', () => {
 
   it('shows what is missing instead of failing, for a deal that has not got far', async () => {
     await seed({ company: COMPANY });
-    const [deal] = await db.select().from(deals).where(eq(deals.status, 'OPEN'));
+    const [deal] = await db
+      .select()
+      .from(deals)
+      .where(and(eq(deals.status, 'OPEN'), eq(deals.kind, 'PAID')));
     const text = textOf(adpBlocks(await loadAdpData(deal!.id), new Date('2026-10-10T08:00:00Z')));
     expect(text).toEqual(
       expect.arrayContaining([
