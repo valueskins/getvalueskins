@@ -43,6 +43,26 @@ describe('GET /api/admin/deals', () => {
     expect((await api.get('/api/admin/deals?status=LOST', admin.cookie)).status).toBe(400);
   });
 
+  it('filters by deal type', async () => {
+    const admin = await adminUser();
+    const brand = await brandWithBilling();
+    await insertDeal(brand.user.id, 'OPEN');
+    const barter = await insertDeal(brand.user.id, 'OPEN', {
+      kind: 'BARTER_LOCATION',
+      budgetPaise: 750_00,
+      commissionBasePaise: 750_00,
+      commissionGstPaise: 0,
+      commissionTotalPaise: 750_00,
+      creatorAmountPaise: 0,
+      advancePaise: 0,
+      finalPaise: 0,
+    });
+    const res = await api.get('/api/admin/deals?kind=BARTER_LOCATION', admin.cookie);
+    expect(res.body.items.map((d: { id: string }) => d.id)).toEqual([barter.id]);
+    expect(res.body.total).toBe(1);
+    expect((await api.get('/api/admin/deals?kind=GIFT', admin.cookie)).status).toBe(400);
+  });
+
   it('searches by short id: exact, prefix, any case, no wildcards', async () => {
     const admin = await adminUser();
     const brand = await brandWithBilling();

@@ -16,6 +16,7 @@ import type {
   AdminEmail as SharedAdminEmail,
   AdminPayment as SharedAdminPayment,
   DealDetail,
+  DealKind,
   DealStatus,
   DisputeResponse,
   DisputeStatus,
@@ -38,6 +39,7 @@ export type ResendResult = ResendEmailResponse;
 
 export interface AdminDealFilter {
   status: DealStatus | '';
+  kind: DealKind | '';
   q: string;
 }
 
@@ -46,7 +48,7 @@ export const ADMIN_PAGE = 20;
 export const adminKeys = {
   all: ['admin'] as const,
   deals: (filter: AdminDealFilter, cursor: string | null) =>
-    ['admin', 'deals', filter.status, filter.q, cursor] as const,
+    ['admin', 'deals', filter.status, filter.kind, filter.q, cursor] as const,
   deal: (id: string) => ['admin', 'deal', id] as const,
   disputes: (status: DisputeStatus, cursor: string | null) =>
     ['admin', 'disputes', status, cursor] as const,
@@ -70,6 +72,7 @@ export function useAdminDeals(filter: AdminDealFilter, cursor: string | null) {
         'GET',
         `/admin/deals${query({
           status: filter.status,
+          kind: filter.kind,
           q: filter.q.trim(),
           limit: String(ADMIN_PAGE),
           cursor,

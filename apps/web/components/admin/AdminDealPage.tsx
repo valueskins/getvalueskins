@@ -27,6 +27,7 @@ import { PageSkeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { ResumeCard } from '@/components/resume/ResumeCard';
 import { DeliverySections } from '@/components/deal/DeliverySections';
+import { MaskedAddressSection } from '@/components/deal/MaskedAddressSection';
 import { DealSteps } from '@/components/deal/DealSteps';
 import { PaymentRecord } from '@/components/deal/PaymentRecord';
 import { Section } from '@/components/deal/Section';
@@ -473,6 +474,7 @@ function AdminDealView({ detail }: { detail: AdminDealDetail }) {
           <FeeSection payments={detail.payments} />
           <UpiSection detail={detail} />
           <EmailsSection emails={detail.emails} />
+          <MaskedAddressSection address={deal.shippingAddress} />
           <DeliverySections deal={deal} />
           <LinksSection deal={deal} />
           <FeedbackSection deal={deal} />

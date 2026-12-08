@@ -136,6 +136,7 @@ function disputeDetail(
       id: deal.id,
       shortId: deal.shortId,
       title: deal.title,
+      kind: 'PAID' as const,
       status: deal.status,
       brand: BRAND,
       creator: CREATOR,
@@ -234,6 +235,33 @@ describe('admin deals list', () => {
     expect(screen.getByRole('link', { name: 'Untitled draft' })).toBeInTheDocument();
     expect(screen.getByText('₹10,000.00')).toBeInTheDocument();
     expect(screen.getByText('Page 1. 2 deals on this page, 2 in all.')).toBeInTheDocument();
+  });
+
+  it('marks a barter deal and shipping past its date', async () => {
+    mockApi({
+      'GET /admin/deals': {
+        items: [item({ kind: 'BARTER_PRODUCTS', shippingOverdue: true })],
+        nextCursor: null,
+        total: 1,
+      },
+    });
+    renderWithProviders(<AdminDealsPage />);
+    expect(await screen.findByText('Shipping overdue')).toBeInTheDocument();
+    expect(
+      screen.getByText('Barter: Products shipped', { selector: '.badge' }),
+    ).toBeInTheDocument();
+  });
+
+  it('filters by deal type from the address', async () => {
+    setSearch('kind=BARTER_LOCATION');
+    const api = mockApi({ 'GET /admin/deals': { items: [], nextCursor: null, total: 0 } });
+    renderWithProviders(<AdminDealsPage />);
+    expect(await screen.findByText('No deals match these filters')).toBeInTheDocument();
+    expect(urlsOf(api.fetchMock, '/admin/deals')[0]!.searchParams.get('kind')).toBe(
+      'BARTER_LOCATION',
+    );
+    fireEvent.change(screen.getByLabelText('Deal type'), { target: { value: 'PAID' } });
+    expect(nav.replace).toHaveBeenLastCalledWith('/admin/deals?kind=PAID');
   });
 
   it('sends the status and short id from the address, and updates the address', async () => {
@@ -566,4 +594,40 @@ describe('admin disputes', () => {
     expect(await screen.findByText('This dispute was already resolved')).toBeInTheDocument();
     expect(await screen.findByText('Settled by another admin.')).toBeInTheDocument();
   });
+});
+
+describe('admin pages on barter deals', () => {
+  it('shows the creator address masked on the deal page', async () => {
+    const deal = makeDeal('COMMISSION_PAID', {
+      kind: 'BARTER_PRODUCTS',
+      shippingAddress: {
+        entered: true,
+        masked: { recipientInitials: 'A. K.', city: 'Pune', state: 'Maharashtra' },
+      },
+    });
+    mockApi({ [`GET /admin/deals/${DEAL_ID}`]: detail({ deal }) });
+    renderWithProviders(<AdminDealPage id={DEAL_ID} />);
+    expect(await screen.findByText('A. K., Pune, Maharashtra')).toBeInTheDocument();
+  });
+
+  it.each([
+    [0, false],
+    [50_000, true],
+  ])(
+    'shows no advance on a dispute, and money %i only when there is some',
+    async (paise, shown) => {
+      const body = disputeDetail(dispute());
+      mockApi({
+        [`GET /admin/disputes/${DISPUTE_ID}`]: {
+          ...body,
+          deal: { ...body.deal, kind: 'BARTER_LOCATION', advancePaise: 0, finalPaise: paise },
+        },
+      });
+      renderWithProviders(<AdminDisputePage id={DISPUTE_ID} />);
+      const card = (await screen.findByText('The deal')).closest('section')!;
+      expect(within(card).queryByText('Advance')).not.toBeInTheDocument();
+      expect(within(card).queryByText('Final')).not.toBeInTheDocument();
+      expect(within(card).queryByText('Money') !== null).toBe(shown);
+    },
+  );
 });
