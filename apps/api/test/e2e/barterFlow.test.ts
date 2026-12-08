@@ -212,7 +212,7 @@ async function expectCompleted(id: string) {
   const text = await recordText(id);
   expect(await recordText(id)).toBe(text);
   const [first, second] = [await renderAdp(id, NOW), await renderAdp(id, NOW)];
-  expect(second.content.length).toBe(first.content.length);
+  expect(second.content.equals(first.content)).toBe(true);
   for (const secret of [...PRIVATE, CREATOR_VPA]) expect(text).not.toContain(secret);
   expect(text).not.toContain('Advance payment record');
   return text;
