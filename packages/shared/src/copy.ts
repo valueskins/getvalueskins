@@ -251,6 +251,17 @@ export const PRODUCT_DISPOSITION_LABELS: Record<ProductDisposition, string> = {
 export const SHIPPING_ADDRESS_CONSENT_TEXT =
   'I agree my address and phone number are shown to the brand on this deal so it can ship the products. ValueSkins deletes them when the deal ends.';
 
+/** The labels of the shipping address form and of the address the brand reads. */
+export const SHIPPING_ADDRESS_LABELS = {
+  recipientName: 'Recipient name',
+  addressLine1: 'Address line 1',
+  addressLine2: 'Address line 2',
+  city: 'City',
+  state: 'State or union territory',
+  pinCode: 'PIN code',
+  mobile: 'Mobile number',
+} as const;
+
 /**
  * The description template for a barter deal at a location (SPEC 9): placeholder text and an
  * "Insert template" button in the create form, in the style of `DEAL_DESCRIPTION_TEMPLATE`.
@@ -298,8 +309,6 @@ export const ADDRESS_NOT_ALLOWED_NOW =
   'You can add your address only after the brand pays the ValueSkins fee and before the products are shipped.';
 export const ADDRESS_LOCKED_BY_SHIPMENT =
   'The brand has recorded a shipment, so the address cannot be changed.';
-export const ADDRESS_ALREADY_SAVED =
-  'Your address is saved. You can change it until the brand ships the products.';
 export const ADDRESS_CANNOT_BE_SAVED = 'Addresses cannot be saved right now. Please try later.';
 
 // Shipments on a products deal (docs/BARTER_PLAN.md section 4).

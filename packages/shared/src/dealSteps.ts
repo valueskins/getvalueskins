@@ -1,9 +1,17 @@
+import { mustReturnProducts } from './barterOutstanding.js';
 import type { DealStatus } from './dealStateMachine.js';
+import type {
+  DealKind,
+  DirectPaymentStage,
+  ProductDisposition,
+  ReturnStatus,
+  ShipmentStatus,
+} from './enums.js';
 
 /**
- * The 9-step bar shown on every deal (SPEC 18, DESIGN_HANDOFF). One place maps a status to a step,
- * so the web, and later the PDFs and emails, can never disagree. Steps never move back: Changes
- * requested stays on Review.
+ * The step bar shown on every deal (SPEC 18). One place decides the steps, so the web, and later the
+ * PDFs and emails, can never disagree. A paid deal has the 9 steps below; a barter deal has its own
+ * (`barterSteps`). Steps never move back: Changes requested stays on Review.
  */
 export const STEP_LABELS = [
   'Posted',
@@ -18,10 +26,16 @@ export const STEP_LABELS = [
 ] as const;
 
 export type StepLabel = (typeof STEP_LABELS)[number];
+export type BarterStepLabel =
+  | 'Address added'
+  | 'Products shipped'
+  | 'Products received'
+  | 'Payment confirmed'
+  | 'Products returned';
 export type StepState = 'done' | 'current' | 'todo' | 'stopped' | 'void';
 
 export interface DealStep {
-  label: StepLabel;
+  label: StepLabel | BarterStepLabel;
   state: StepState;
   /** When the step was finished, if the deal records it. */
   at: string | null;
@@ -60,6 +74,19 @@ export interface StepDates {
   contentUploadedAt: string | null;
   approvedAt: string | null;
   completedAt: string | null;
+  /** `PAID` when missing. The fields below are read on a barter deal only. */
+  kind?: DealKind;
+  productDisposition?: ProductDisposition | null;
+  creatorAmountPaise?: number | null;
+  shippingAddress?: { entered: boolean } | null;
+  shipments?: ReadonlyArray<{ status: ShipmentStatus; recordedAt: string }>;
+  productReceivedAt?: string | null;
+  directPayments?: ReadonlyArray<{
+    stage: DirectPaymentStage;
+    status: string;
+    confirmedAt: string | null;
+  }>;
+  returns?: ReadonlyArray<{ status: ReturnStatus; returnedAt: string | null }>;
 }
 
 /** For a cancelled deal: how far it got, read from the timestamps it collected. */
@@ -75,6 +102,7 @@ function doneBeforeCancel(d: StepDates): number {
 
 /** The whole bar: finished steps with their dates, the current one, and the rest. */
 export function dealSteps(d: StepDates): DealStep[] {
+  if (d.kind !== undefined && d.kind !== 'PAID') return barterSteps(d);
   const dates = [
     d.publishedAt,
     d.confirmedAt,
@@ -97,7 +125,67 @@ export function dealSteps(d: StepDates): DealStep[] {
   });
 }
 
-/** 1-based number of the current (or stopped) step, 9 when completed, for the compact bar. */
+interface Fact {
+  label: DealStep['label'];
+  done: boolean;
+  at: string | null;
+}
+
+/**
+ * The bar of a barter deal (docs/BARTER_PLAN.md sections 4 to 7). Each step is done from its own
+ * fact. Up to the review they happen in order, so a later one also finishes the ones before it. The
+ * payment and the return come after approval in either order.
+ */
+function barterSteps(d: StepDates): DealStep[] {
+  const completed = d.status === 'COMPLETED';
+  const fact = (label: Fact['label'], at: string | null | undefined, done?: boolean): Fact => ({
+    label,
+    done: done ?? Boolean(at),
+    at: at ?? null,
+  });
+  const shipment = d.shipments?.find((s) => s.status !== 'NOT_RECEIVED');
+
+  const inOrder: Fact[] = [
+    fact('Posted', d.publishedAt),
+    fact('Creator confirmed', d.confirmedAt),
+    fact('Fee paid', d.commissionPaidAt),
+    ...(d.kind === 'BARTER_PRODUCTS'
+      ? [
+          fact('Address added', null, d.shippingAddress?.entered === true),
+          fact('Products shipped', shipment?.recordedAt),
+          fact('Products received', d.productReceivedAt),
+        ]
+      : []),
+    fact('Content shared', d.contentUploadedAt),
+    fact('Review', d.approvedAt),
+  ];
+  for (let i = inOrder.length - 2; i >= 0; i--) {
+    if (inOrder[i + 1]!.done) inOrder[i]!.done = true;
+  }
+
+  const facts = [...inOrder];
+  if ((d.creatorAmountPaise ?? 0) > 0) {
+    const paid = d.directPayments?.find((p) => p.stage === 'FINAL' && p.status === 'CONFIRMED');
+    facts.push(fact('Payment confirmed', paid?.confirmedAt, completed || paid !== undefined));
+  }
+  if (mustReturnProducts({ kind: d.kind!, productDisposition: d.productDisposition ?? null })) {
+    const back = d.returns?.find((r) => r.status === 'RETURNED');
+    facts.push(fact('Products returned', back?.returnedAt, completed || back !== undefined));
+  }
+  facts.push(fact('Completed', d.completedAt, completed));
+
+  const cancelled = d.status === 'CANCELLED';
+  const next = facts.findIndex((f) => !f.done);
+  return facts.map((f, i) => {
+    let state: StepState;
+    if (f.done) state = 'done';
+    else if (i === next) state = cancelled ? 'stopped' : 'current';
+    else state = cancelled ? 'void' : 'todo';
+    return { label: f.label, state, at: f.done ? f.at : null };
+  });
+}
+
+/** 1-based number of the current (or stopped) step, the last one when completed. */
 export function currentStepNumber(steps: DealStep[]): number {
   const i = steps.findIndex((s) => s.state === 'current' || s.state === 'stopped');
   return i === -1 ? steps.length : i + 1;
