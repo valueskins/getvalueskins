@@ -366,6 +366,19 @@ All of this uses the home page's tokens. Where the home page has no example it i
 
 - The deal steps use ink segments for done, an accent segment for the current step and `--hm-line` for to come. The onboarding steps mark done with an ink check and the current step with an accent ring and `--hm-accent-soft`. On phones the onboarding rail becomes "Step 2 of 4" with a thin bar.
 
+A barter deal's step rail has 6 to 11 steps, so its columns follow the number of steps, on the desktop bar and the phone segment bar.
+
+### 5.9a Barter delivery panels (`apps/web/components/deal`)
+
+They sit in the Next step panel and use the existing form, quote, callout and record styles; there are no new colours.
+
+- Address form: one column, with city, state, PIN code and mobile number in two columns from the tablet width. A grey +91 sits inside the mobile field (`.input.has-code`).
+- Ship to: a card with the address and the mobile number in mono, each with a small secondary copy button.
+- Courier form: courier name and tracking ID side by side. A problem is reported with the same reason box and counter as a payment that did not arrive.
+- One primary button per step; the "not received" choice is secondary.
+- Shipments and Returns are record rows with a badge: waiting "On the way", ok "Received" or "Returned", error "Not received" with the reason.
+- When an approved deal owes both the money and the return, the two blocks are stacked with an `.t-h3` heading each and a rule between them.
+
 ### 5.10 Money display
 
 - Format `₹10,000.00`, `en-IN` grouping, from `Money` and `computeBreakdown`. Tabular figures (`.hm-num`). Paise one shade lighter (`--hm-ink-3`) in large amounts.
