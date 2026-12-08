@@ -21,7 +21,7 @@ describe('pnpm job', () => {
     expect(result.stdout).toContain('fee-reminder');
     expect(result.stdout).toContain('webhook-sweeper');
     expect(result.stdout).toContain('0 */6 * * *');
-    expect(result.stdout.trim().split('\n')).toHaveLength(10);
+    expect(result.stdout.trim().split('\n')).toHaveLength(11);
   });
 
   it('refuses an unknown job with exit 1 and the list of names', () => {

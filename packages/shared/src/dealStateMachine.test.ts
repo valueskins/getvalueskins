@@ -8,6 +8,7 @@ import {
   canTransition,
   contentOverdue,
   endOfDayIST,
+  shippingOverdue,
   todayIST,
   type ActorRole,
   type DealStatus,
@@ -160,6 +161,37 @@ describe('contentOverdue by kind (docs/BARTER_PLAN.md sections 4 and 5)', () => 
     expect(overdueStatuses('PAID')).toEqual(['ADVANCE_PAID', 'REVISION_REQUESTED']);
     expect(overdueStatuses('BARTER_LOCATION')).toEqual(['COMMISSION_PAID', 'REVISION_REQUESTED']);
     expect(overdueStatuses('BARTER_PRODUCTS')).toEqual(['PRODUCT_RECEIVED', 'REVISION_REQUESTED']);
+  });
+});
+
+describe('shippingOverdue (docs/BARTER_PLAN.md section 4)', () => {
+  const deal = {
+    status: 'COMMISSION_PAID',
+    kind: 'BARTER_PRODUCTS',
+    shipByDate: '2026-01-15',
+  } as const;
+  const before = new Date('2026-01-15T18:29:59Z');
+  const after = new Date('2026-01-15T18:30:00Z');
+
+  it('starts after the end of the ship-by date in India', () => {
+    expect(shippingOverdue(deal, before)).toBe(false);
+    expect(shippingOverdue(deal, after)).toBe(true);
+  });
+
+  it('is not overdue while a shipment waits or was received, and is again after a refusal', () => {
+    expect(shippingOverdue({ ...deal, latestShipment: 'AWAITING_CONFIRMATION' }, after)).toBe(
+      false,
+    );
+    expect(shippingOverdue({ ...deal, latestShipment: 'RECEIVED' }, after)).toBe(false);
+    expect(shippingOverdue({ ...deal, latestShipment: 'NOT_RECEIVED' }, after)).toBe(true);
+  });
+
+  it('needs a ship-by date, a products deal and the fee-paid status', () => {
+    expect(shippingOverdue({ ...deal, shipByDate: null }, after)).toBe(false);
+    expect(shippingOverdue({ ...deal, kind: 'BARTER_LOCATION' }, after)).toBe(false);
+    expect(shippingOverdue({ ...deal, kind: 'PAID' }, after)).toBe(false);
+    expect(shippingOverdue({ ...deal, status: 'PRODUCT_RECEIVED' }, after)).toBe(false);
+    expect(shippingOverdue({ ...deal, status: 'CANCELLED' }, after)).toBe(false);
   });
 });
 

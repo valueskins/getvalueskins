@@ -3,10 +3,10 @@ import {
   type DealShippingAddress,
   type ShippingAddressResponse,
 } from '@valueskins/shared';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { dealShippingAddresses } from '../db/schema/index.js';
-import type { Deal } from '../deals/stateMachine.js';
+import type { Deal, Tx } from '../deals/stateMachine.js';
 import { logger } from '../logging/logger.js';
 import { captureError } from '../observability/sentry.js';
 import { decryptAddressField, shippingKey, type ShippingKeyEnv } from './encryption.js';
@@ -20,6 +20,16 @@ async function findAddress(dealId: string): Promise<AddressRow | null> {
     .where(eq(dealShippingAddresses.dealId, dealId))
     .limit(1);
   return row ?? null;
+}
+
+/** Whether the deal has an address that was not deleted: what a shipment can be sent to. */
+export async function hasSavedAddress(tx: Tx, dealId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: dealShippingAddresses.id })
+    .from(dealShippingAddresses)
+    .where(and(eq(dealShippingAddresses.dealId, dealId), isNull(dealShippingAddresses.deletedAt)))
+    .limit(1);
+  return row !== undefined;
 }
 
 /** The recipient name, or '' when it is deleted or cannot be read, which masks as dots. */

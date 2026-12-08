@@ -155,3 +155,32 @@ describe('who may touch deal_shipping_addresses', () => {
     ]);
   });
 });
+
+/**
+ * docs/BARTER_PLAN.md section 4: like a direct payment, a decided shipment is never edited or deleted.
+ * So only the shipments service and the seed write the table, and every update is of an undecided row.
+ */
+describe('who may write deal_shipments', () => {
+  const writers = (pattern: RegExp) =>
+    sourceFiles(SRC)
+      .filter((file) => pattern.test(readFileSync(file, 'utf8')))
+      .map((file) => relative(SRC, file))
+      .sort();
+
+  it('only the shipments service and the seed write the table, and nothing deletes from it', () => {
+    expect(writers(/\.(insert|update)\(dealShipments\)/)).toEqual([
+      'db/seed/dealMatrix.ts',
+      'shipping/shipments.ts',
+    ]);
+    expect(writers(/\.delete\(dealShipments\)/)).toEqual([]);
+  });
+
+  it('the service updates only a shipment that is still undecided', () => {
+    const source = readFileSync(join(SRC, 'shipping/shipments.ts'), 'utf8');
+    const updates = source.split('.update(dealShipments)').slice(1);
+    expect(updates).toHaveLength(2);
+    for (const update of updates) {
+      expect(update.slice(0, 200)).toContain('.where(undecided(row.id))');
+    }
+  });
+});

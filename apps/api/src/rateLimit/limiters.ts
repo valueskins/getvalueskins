@@ -143,3 +143,19 @@ export const directPaymentDecisionLimiter = createRateLimiter({
   keyPrefix: 'direct-payment-decision',
   keyFn: (req: Request) => req.user?.id ?? `ip:${req.ip}`,
 });
+
+/** SPEC 13: recording a shipment, 10 per hour per brand. */
+export const shipmentRecordLimiter = createRateLimiter({
+  points: 10,
+  duration: 60 * 60,
+  keyPrefix: 'shipment-record',
+  keyFn: (req: Request) => req.user?.id ?? `ip:${req.ip}`,
+});
+
+/** SPEC 13: confirming a shipment or saying it did not arrive, 20 per hour per creator. */
+export const shipmentDecisionLimiter = createRateLimiter({
+  points: 20,
+  duration: 60 * 60,
+  keyPrefix: 'shipment-decision',
+  keyFn: (req: Request) => req.user?.id ?? `ip:${req.ip}`,
+});

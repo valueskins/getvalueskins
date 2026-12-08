@@ -5,6 +5,7 @@ import {
   computeDealActions,
   contentOverdue,
   dueStageFor,
+  shippingOverdue,
   validateDealForPublish,
   type DealDetail,
 } from '@valueskins/shared';
@@ -27,6 +28,7 @@ import { hasPayoutDetails, loadPayoutStatuses, needsPayout } from './payoutDetai
 import { loadDealProducts, type ProductLine } from './products.js';
 import { publishFields } from './publishFields.js';
 import type { Deal } from './stateMachine.js';
+import { latestShipmentStatus, listShipments } from '../shipping/shipmentView.js';
 import { shippingSummary } from '../shipping/view.js';
 
 /** What the draft form still needs before it can be published, as messages. */
@@ -207,6 +209,10 @@ export async function buildDealDetail(
 
   const shippingAddress = seesDelivery ? await shippingSummary(env, deal) : null;
 
+  const shipments =
+    seesDelivery && deal.kind === 'BARTER_PRODUCTS' ? await listShipments(deal.id) : null;
+  const latestShipment = latestShipmentStatus(shipments ?? []);
+
   const hasBilling = viewerKind === 'BRAND_OWNER' ? await hasBillingDetails(viewer.id) : false;
   const products = await loadDealProducts(deal.id);
   const publishIssues =
@@ -245,8 +251,23 @@ export async function buildDealDetail(
     contentOverdue: overdue,
     applied,
     shippingAddress,
+    ...(shipments === null
+      ? {}
+      : {
+          shipments,
+          shippingOverdue: shippingOverdue(
+            {
+              status: deal.status,
+              kind: deal.kind,
+              shipByDate: deal.shipByDate,
+              latestShipment,
+            },
+            now,
+          ),
+        }),
     allowedActions: computeDealActions({
       hasAddress: shippingAddress?.entered === true,
+      latestShipment,
       status: deal.status,
       viewer: viewerKind,
       applicationsOpen: open,

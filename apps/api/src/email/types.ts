@@ -101,6 +101,22 @@ export interface EmailTemplateDataMap {
   SHIPPING_ADDRESS_REMINDER: { dealShortId: string; dealTitle: string };
   /** Never carries any part of the address. */
   SHIPPING_ADDRESS_ADDED: { dealShortId: string; dealTitle: string; shipBy: string };
+  /** Never carries any part of the address. */
+  PRODUCTS_SHIPPED: {
+    dealShortId: string;
+    dealTitle: string;
+    courierName: string;
+    trackingId: string;
+  };
+  PRODUCTS_RECEIVED: { dealShortId: string; dealTitle: string; contentDueBy: string };
+  PRODUCTS_NOT_RECEIVED: {
+    dealShortId: string;
+    dealTitle: string;
+    courierName: string;
+    trackingId: string;
+    reason: string;
+  };
+  SHIPPING_OVERDUE_REMINDER: { dealShortId: string; dealTitle: string; shipBy: string };
   ADMIN_ALERT: { subjectLine: string; details: string };
   SIGN_IN_CODE: { code: string; expiresInMinutes: number };
   OWNER_LOGIN_CODE: { code: string; expiresInMinutes: number };

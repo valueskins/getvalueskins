@@ -48,6 +48,7 @@ export const adminDealListItemSchema = dealSummarySchema.extend({
   awaitingConfirmation: z.boolean(),
   /** From the deal's dates and the clock, never stored. */
   contentOverdue: z.boolean(),
+  shippingOverdue: z.boolean().optional(),
   updatedAt: z.string(),
 });
 

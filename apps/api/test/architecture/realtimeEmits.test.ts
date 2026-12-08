@@ -43,6 +43,7 @@ describe('who may send realtime events', () => {
       'payments/markPaymentCaptured.ts',
       'realtime/events.ts',
       'shipping/service.ts',
+      'shipping/shipments.ts',
     ]);
     expect(using(/emitApplicationNew\(/)).toEqual([
       'applications/applications.service.ts',

@@ -19,6 +19,7 @@ import {
   deals,
   dealEvents,
   dealProducts,
+  dealShipments,
   dealShippingAddresses,
   directPayments,
   payments,
@@ -469,6 +470,28 @@ export async function insertSeedAddressDeal(
   }
 
   const encrypt = (value: string) => encryptAddressField(value, input.key);
+  // The brand has sent the products and the creator has not confirmed them yet.
+  const [shipment] = await db
+    .insert(dealShipments)
+    .values({
+      dealId: deal.id,
+      courierName: 'Delhivery',
+      trackingId: `SEED-${input.index}`,
+      recordedBy: input.brandId,
+      recordedAt: now,
+    })
+    .returning();
+  if (!shipment) throw new Error('failed to insert the seed shipment');
+  await db.insert(dealEvents).values({
+    dealId: deal.id,
+    fromStatus: 'COMMISSION_PAID',
+    toStatus: 'COMMISSION_PAID',
+    actorId: input.brandId,
+    actorType: 'USER',
+    note: null,
+    metadata: { kind: 'SHIPMENT_RECORDED', shipmentId: shipment.id },
+  });
+
   await db.insert(dealShippingAddresses).values({
     dealId: deal.id,
     recipientNameEncrypted: encrypt('Seed Recipient'),

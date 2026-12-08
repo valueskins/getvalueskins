@@ -17,7 +17,9 @@ export interface EventRow {
   userRole: UserRole | null;
 }
 
-const PAYMENT_KINDS: readonly DealEventKind[] = [
+const RECORD_KINDS: readonly DealEventKind[] = [
+  'SHIPMENT_RECORDED',
+  'SHIPMENT_NOT_RECEIVED',
   'PAYMENT_RECORDED',
   'PAYMENT_NOT_RECEIVED',
   'FEE_CAPTURED_DEAL_CHANGED',
@@ -32,10 +34,10 @@ function metadataOf(event: EventRow['event']): Record<string, unknown> {
     : {};
 }
 
-/** What a deal event is: a payment record (written by the payment code), or a status change. */
+/** What a deal event is: a payment or shipment record, or a status change. */
 export function eventKind(event: EventRow['event']): DealEventKind {
   const kind = metadataOf(event).kind;
-  return PAYMENT_KINDS.find((k) => k === kind) ?? 'TRANSITION';
+  return RECORD_KINDS.find((k) => k === kind) ?? 'TRANSITION';
 }
 
 /** The refund reference an admin gave when cancelling, kept in the event's metadata. */

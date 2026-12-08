@@ -4,7 +4,11 @@ import { DEAL_NEXT_STEPS } from '../dealTurn.js';
 import { directPaymentViewSchema } from './directPayment.js';
 import { DEAL_STATUSES } from '../dealStateMachine.js';
 import { CANCELLED_BY_ROLES, DEAL_KINDS, PRODUCT_DISPOSITIONS } from '../enums.js';
-import { dealBarterDraftFieldsSchema, dealShippingAddressSchema } from './barter.js';
+import {
+  dealBarterDraftFieldsSchema,
+  dealShippingAddressSchema,
+  shipmentViewSchema,
+} from './barter.js';
 import { MAX_BUDGET_RUPEES, dateStringSchema } from './common.js';
 import { dealDisputeSchema } from './dispute.js';
 import { dealDocumentSchema } from './documents.js';
@@ -161,6 +165,10 @@ export const dealDetailSchema = dealSummarySchema.extend({
    * address. The API always sends it; optional in the type until the web reads it.
    */
   shippingAddress: dealShippingAddressSchema.nullable().optional(),
+  /** Products deal: every shipment, oldest first. For the parties and admins only. */
+  shipments: z.array(shipmentViewSchema).optional(),
+  /** The brand is past the ship-by date with nothing waiting for the creator. For the parties and admins only. */
+  shippingOverdue: z.boolean().optional(),
 });
 
 export const dealDetailResponseSchema = z.object({ deal: dealDetailSchema });
