@@ -259,6 +259,8 @@ export async function buildDealDetail(
       ? {}
       : {
           shipments,
+          shipByDate: deal.shipByDate,
+          productReceivedAt: iso(deal.productReceivedAt),
           shippingOverdue: shippingOverdue(
             {
               status: deal.status,

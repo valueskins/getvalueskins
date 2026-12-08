@@ -25,7 +25,12 @@ export type PanelViewer = Viewer | 'admin';
 
 function stageMark(deal: DealDetail, viewer: PanelViewer, stage: 'ADVANCE' | 'FINAL'): Mark {
   const brand = viewer === 'brand' || viewer === 'admin';
-  const doneAt = stage === 'ADVANCE' ? deal.advancePaidAt : deal.completedAt;
+  // A barter deal can have its money confirmed while the return is still open.
+  const doneAt =
+    stage === 'ADVANCE'
+      ? deal.advancePaidAt
+      : (deal.directPayments.find((r) => r.stage === 'FINAL' && r.status === 'CONFIRMED')
+          ?.confirmedAt ?? deal.completedAt);
   if (doneAt) return [`${brand ? 'Confirmed' : 'Received'} ${formatShortDateTime(doneAt)}`, 'ok'];
   if (deal.status === 'CANCELLED') return ['Not paid', 'cancelled'];
   const dueStatus = stage === 'ADVANCE' ? 'COMMISSION_PAID' : 'APPROVED';
@@ -274,14 +279,14 @@ export function Deadlines({
   reader?: 'creator' | 'brand';
 }) {
   const now = useNow();
-  // A products deal has only the apply-by date until the products are received.
+  // A products deal has no content or end date until the products are received.
   const shipped = deal.kind === 'BARTER_PRODUCTS';
   const all: Array<[string, string | null, 'apply' | 'due' | 'end']> = [
     ['Apply by', deal.applicationDeadline, 'apply'],
     ['Content due', deal.contentUploadDeadline, 'due'],
     ['Deal ends', deal.dealDeadline, 'end'],
   ];
-  const rows = shipped ? all.slice(0, 1) : all;
+  const rows = shipped ? all.filter(([, date, which]) => which === 'apply' || date) : all;
   return (
     <section className="card" aria-labelledby="dl-h">
       <div className="panel-head">
@@ -304,7 +309,16 @@ export function Deadlines({
             </div>
           );
         })}
-        {shipped && deal.contentDueDays ? (
+        {shipped && deal.shipByDate && !deal.productReceivedAt ? (
+          <div className="amt">
+            <div>
+              <p className="t-small">Ship by</p>
+              <p className="t-small c-ink-2">{longDate(deal.shipByDate)}</p>
+            </div>
+            {deal.shippingOverdue ? <Badge kind="error">Shipping overdue</Badge> : null}
+          </div>
+        ) : null}
+        {shipped && deal.contentDueDays && !deal.productReceivedAt ? (
           <p className="t-small py-2">{contentDueText(deal.contentDueDays, reader)}</p>
         ) : null}
       </div>

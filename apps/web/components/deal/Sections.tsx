@@ -10,6 +10,7 @@ import {
   type DealEvent,
   type DealEventKind,
   type DocumentKind,
+  type DealKind,
 } from '@valueskins/shared';
 import { parseBrief } from '@/lib/brief';
 import { formatDayTime, formatFullDayTime } from '@/lib/dealFormat';
@@ -158,7 +159,7 @@ export function PaymentsSection({ deal, viewer }: { deal: DealDetail; viewer: Vi
         {feeBadge}
       </div>
       {deal.directPayments.map((r) => (
-        <PaymentRecord key={r.id} record={r} viewer={viewer} />
+        <PaymentRecord key={r.id} record={r} viewer={viewer} barter={isBarter(deal)} />
       ))}
       {deal.directPayments.length === 0 ? (
         <p className="sec-empty border-t border-border">
@@ -305,8 +306,8 @@ const FEE_ACTIVITY_KINDS: readonly DealEventKind[] = [
   'FEE_AMOUNT_MISMATCH',
 ];
 
-/** What the activity list needs of the deal: who was confirmed. */
-type ActivityDeal = { creator: { username: string } | null };
+/** What the activity list needs of the deal: who was confirmed, and its kind. */
+type ActivityDeal = { creator: { username: string } | null; kind?: DealKind };
 
 function eventText(e: DealEvent, deal: ActivityDeal): string {
   if (e.kind === 'FEE_CAPTURED_DEAL_CHANGED') {
@@ -323,6 +324,8 @@ function eventText(e: DealEvent, deal: ActivityDeal): string {
       return 'Fee paid through Razorpay';
     case 'ADVANCE_PAID':
       return 'Advance confirmed';
+    case 'PRODUCT_RECEIVED':
+      return 'Products received';
     case 'CONTENT_UPLOADED':
       return e.fromStatus === 'REVISION_REQUESTED' ? 'Content shared again' : 'Content shared';
     case 'REVISION_REQUESTED':
@@ -330,7 +333,9 @@ function eventText(e: DealEvent, deal: ActivityDeal): string {
     case 'APPROVED':
       return 'Approved';
     case 'COMPLETED':
-      return 'Final payment confirmed. Deal completed.';
+      return deal.kind && deal.kind !== 'PAID'
+        ? 'Deal completed'
+        : 'Final payment confirmed. Deal completed.';
     case 'CANCELLED':
       return 'Cancelled';
     default:

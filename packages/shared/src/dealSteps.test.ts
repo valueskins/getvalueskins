@@ -136,3 +136,121 @@ describe('dealSteps', () => {
     expect(steps[3]!.at).toBeNull();
   });
 });
+
+describe('barter steps (docs/BARTER_PLAN.md sections 4 to 7)', () => {
+  const labels = (d: StepDates) => dealSteps(d).map((s) => s.label);
+  const current = (d: StepDates) => dealSteps(d).find((s) => s.state === 'current')?.label;
+  const location = (status: DealStatus, over: Partial<StepDates> = {}) =>
+    at(status, { kind: 'BARTER_LOCATION', advancePaidAt: null, creatorAmountPaise: 0, ...over });
+  const products = (status: DealStatus, over: Partial<StepDates> = {}) =>
+    at(status, {
+      kind: 'BARTER_PRODUCTS',
+      advancePaidAt: null,
+      creatorAmountPaise: 0,
+      productDisposition: 'KEEP',
+      ...over,
+    });
+  const SHIPPED = { status: 'AWAITING_CONFIRMATION', recordedAt: T.advancePaidAt } as const;
+  const PAID = { stage: 'FINAL', status: 'CONFIRMED', confirmedAt: T.completedAt } as const;
+  const BACK = { status: 'RETURNED', returnedAt: T.completedAt } as const;
+  const approved = {
+    publishedAt: T.publishedAt,
+    confirmedAt: T.confirmedAt,
+    commissionPaidAt: T.commissionPaidAt,
+    contentUploadedAt: T.contentUploadedAt,
+    approvedAt: T.approvedAt,
+  };
+
+  it('lists the steps of a location deal, with the payment only when there is money', () => {
+    const base = ['Posted', 'Creator confirmed', 'Fee paid', 'Content shared', 'Review'];
+    expect(labels(location('OPEN'))).toEqual([...base, 'Completed']);
+    expect(labels(location('OPEN', { creatorAmountPaise: 50000 }))).toEqual([
+      ...base,
+      'Payment confirmed',
+      'Completed',
+    ]);
+  });
+
+  it('lists the steps of a products deal, with the return only when needed', () => {
+    const steps = labels(
+      products('OPEN', { creatorAmountPaise: 50000, productDisposition: 'RETURN' }),
+    );
+    expect(steps).toEqual([
+      'Posted',
+      'Creator confirmed',
+      'Fee paid',
+      'Address added',
+      'Products shipped',
+      'Products received',
+      'Content shared',
+      'Review',
+      'Payment confirmed',
+      'Products returned',
+      'Completed',
+    ]);
+    expect(labels(products('OPEN'))).not.toContain('Products returned');
+    expect(labels(products('OPEN'))).not.toContain('Payment confirmed');
+  });
+
+  it('never has an advance step', () => {
+    expect(labels(products('COMMISSION_PAID'))).not.toContain('Advance confirmed');
+  });
+
+  it('moves from the address to the shipment to the receipt', () => {
+    const entered = { shippingAddress: { entered: true } };
+    expect(current(products('COMMISSION_PAID'))).toBe('Address added');
+    expect(current(products('COMMISSION_PAID', entered))).toBe('Products shipped');
+    expect(current(products('COMMISSION_PAID', { ...entered, shipments: [SHIPPED] }))).toBe(
+      'Products received',
+    );
+    expect(
+      current(
+        products('COMMISSION_PAID', {
+          ...entered,
+          shipments: [{ ...SHIPPED, status: 'NOT_RECEIVED' }],
+        }),
+      ),
+    ).toBe('Products shipped');
+    expect(current(products('PRODUCT_RECEIVED', { productReceivedAt: T.advancePaidAt }))).toBe(
+      'Content shared',
+    );
+  });
+
+  it('takes the payment and the return in either order', () => {
+    const both = (over: Partial<StepDates>) =>
+      dealSteps(
+        products('APPROVED', {
+          ...approved,
+          creatorAmountPaise: 50000,
+          productDisposition: 'RETURN',
+          productReceivedAt: T.advancePaidAt,
+          ...over,
+        }),
+      ).slice(-3);
+    expect(both({}).map((s) => s.state)).toEqual(['current', 'todo', 'todo']);
+    expect(both({ returns: [BACK] }).map((s) => s.state)).toEqual(['current', 'done', 'todo']);
+    expect(both({ directPayments: [PAID] }).map((s) => s.state)).toEqual([
+      'done',
+      'current',
+      'todo',
+    ]);
+  });
+
+  it('finishes every step of a completed deal', () => {
+    const steps = dealSteps(location('COMPLETED', { ...approved, completedAt: T.completedAt }));
+    expect(steps.every((s) => s.state === 'done')).toBe(true);
+  });
+
+  it('stops a cancelled deal at the first unfinished step', () => {
+    const steps = dealSteps(
+      products('CANCELLED', {
+        publishedAt: T.publishedAt,
+        confirmedAt: T.confirmedAt,
+        commissionPaidAt: T.commissionPaidAt,
+        shippingAddress: { entered: true },
+      }),
+    );
+    expect(steps[4]).toMatchObject({ label: 'Products shipped', state: 'stopped' });
+    expect(steps.slice(5).every((s) => s.state === 'void')).toBe(true);
+  });
+});

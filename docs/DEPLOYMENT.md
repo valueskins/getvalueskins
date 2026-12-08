@@ -573,6 +573,8 @@ Keep a copy of each value in the company's password manager. If it is lost or ch
 
 **Releasing the barter deal states.** Migration 0019 only adds the status `PRODUCT_RECEIVED`. Run `pnpm db:migrate` before deploying the API (section 21.4): the API refuses to start otherwise. PostgreSQL cannot remove an enum value, so a rollback keeps it; the earlier API starts with a warning, and no deal can be in the new status while the barter fee is closed. No environment variable changes.
 
+**Releasing the barter deal page.** Release the API and the web in the same window, API first: the web shows the new "Change" address action and the ship-by and receipt dates the API now sends. No migration or environment variable of its own. To see each step on a development database, `pnpm db:seed` adds one deal at every step after the fee (titles starting "Seed barter:", between the seeded `brand_one` and `creator_one`) when `SHIPPING_ADDRESS_ENCRYPTION_KEY` is set; the API must run with the same key.
+
 **Releasing the guide tick to production.** The new API needs the tick to publish, and the old API rejects what the new web sends. So release both in one window, in this order: `pnpm db:migrate` (migration 0018, section 21.4), then deploy the API, then deploy the web. Brands may be unable to publish between the last two steps.
 
 Then tell people. In the Render Shell (available once the service is on a paid instance type), run each command without `--send` first (it prints counts and sends nothing), then with it:

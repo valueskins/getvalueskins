@@ -9,36 +9,18 @@ import {
   type DirectPaymentInfo,
 } from '@valueskins/shared';
 import { useDirectPayment, useRecordPayment } from '@/lib/api/deals';
-import { actionOf, at, lastNotReceived, reasonOf } from '@/lib/dealView';
+import { actionOf, at, isBarter, lastNotReceived, reasonOf } from '@/lib/dealView';
 import { Button } from '@/components/ui/Button';
 import { Callout } from '@/components/ui/Callout';
 import { describedBy, Field, Input, Textarea } from '@/components/ui/Field';
 import { LoadError } from '@/components/ui/LoadError';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { CopyButton } from '../CopyButton';
 import { PaymentRecord } from '../PaymentRecord';
 import { Qr } from '../Qr';
 import { useDealAction } from '../useDealAction';
 
 const NOTE_MAX = 500;
-
-function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      variant="secondary"
-      size="sm"
-      aria-live="polite"
-      onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => {
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 2000);
-        });
-      }}
-    >
-      {copied ? 'Copied' : 'Copy UPI ID'}
-    </Button>
-  );
-}
 
 function RecordForm({ deal, info }: { deal: DealDetail; info: DirectPaymentInfo }) {
   const record = useRecordPayment(deal.id);
@@ -79,8 +61,10 @@ function RecordForm({ deal, info }: { deal: DealDetail; info: DirectPaymentInfo 
       <div className="flex flex-col gap-1">
         <h3 className="t-h3">Record the payment</h3>
         <p className="t-small c-ink-2">
-          After you pay, tell us the UPI reference. {creator} gets an email to check it arrived. The
-          deal moves on only when they confirm it.
+          After you pay, tell us the UPI reference. {creator} gets an email to check it arrived.{' '}
+          {isBarter(deal)
+            ? 'The payment counts only when they confirm it.'
+            : 'The deal moves on only when they confirm it.'}
         </p>
       </div>
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
@@ -205,7 +189,7 @@ export function UpiPayPanel({ deal }: { deal: DealDetail }) {
               </p>
             </Callout>
             <div className="card overflow-hidden">
-              <PaymentRecord record={disputed} viewer="brand" />
+              <PaymentRecord record={disputed} viewer="brand" barter={isBarter(deal)} />
             </div>
           </>
         ) : null}
@@ -215,7 +199,7 @@ export function UpiPayPanel({ deal }: { deal: DealDetail }) {
               <p className="t-small c-ink-2">Pay to</p>
               <div className="flex flex-wrap items-center gap-3">
                 <p className="upi-full">{data.payee!.vpa}</p>
-                <CopyButton text={data.payee!.vpa} />
+                <CopyButton text={data.payee!.vpa} label="Copy UPI ID" />
               </div>
             </div>
             <div className="flex flex-col gap-1">

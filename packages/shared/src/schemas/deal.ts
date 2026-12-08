@@ -172,6 +172,10 @@ export const dealDetailSchema = dealSummarySchema.extend({
   returns: z.array(returnViewSchema).optional(),
   /** The brand is past the ship-by date with nothing waiting for the creator. For the parties and admins only. */
   shippingOverdue: z.boolean().optional(),
+  /** Products deal: the day the brand ships by (YYYY-MM-DD), set once the address is given. */
+  shipByDate: z.string().nullable().optional(),
+  /** Products deal: when the creator confirmed the products arrived. */
+  productReceivedAt: z.string().nullable().optional(),
 });
 
 export const dealDetailResponseSchema = z.object({ deal: dealDetailSchema });

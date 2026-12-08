@@ -75,8 +75,8 @@ describe('db:seed', () => {
 
     await seed({ shippingAddressKey: 'seed-test-key' });
     const [row, ...rest] = await db.select().from(dealShippingAddresses);
-    // One with its shipment on the way, one with its return on the way.
-    expect(rest).toHaveLength(1);
+    // One for each seeded products step past the address.
+    expect(rest).toHaveLength(5);
     expect(row).toMatchObject({ city: 'Bengaluru', deletedAt: null });
     expect(JSON.stringify(row)).not.toContain('Example Street');
     expect(JSON.stringify(row)).not.toContain('9000000000');

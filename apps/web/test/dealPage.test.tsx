@@ -454,7 +454,7 @@ describe('deal page: barter', () => {
     dealDeadline: null,
   };
 
-  it('shows the terms with no step bar and no advance', async () => {
+  it('shows the terms and the barter steps, with no advance', async () => {
     renderDeal(makeDeal('OPEN', { ...barter, allowedActions: [act('APPLY')] }), 'other');
     const terms = await screen.findByLabelText('Barter deal terms');
     expect(terms).toHaveTextContent('Cotton kurta x 2');
@@ -462,7 +462,9 @@ describe('deal page: barter', () => {
     expect(terms).toHaveTextContent('Test Courier');
     expect(terms).toHaveTextContent('5 days');
     expect(screen.getByText('Barter: Products shipped')).toBeInTheDocument();
-    expect(document.querySelector('[aria-label="Deal progress"]')).toBeNull();
+    expect(document.querySelector('[aria-label="Deal progress"]')).toHaveTextContent(
+      'Products returned',
+    );
     expect(document.body).not.toHaveTextContent(/advance/i);
     expect(document.body).not.toHaveTextContent('30%');
   });

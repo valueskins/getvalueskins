@@ -388,56 +388,115 @@ export async function insertBarterSeedDeals(
   }
 }
 
-/** The steps after the shipment on a returning deal, and the return that waits for the brand. */
-async function insertSeedReturn(
-  db: typeof Database,
-  dealId: string,
-  input: { index: number; creatorId: string; brandId: string },
-  now: Date,
-): Promise<void> {
-  const steps = [
-    { from: 'COMMISSION_PAID', to: 'PRODUCT_RECEIVED', actorId: input.creatorId },
-    { from: 'PRODUCT_RECEIVED', to: 'CONTENT_UPLOADED', actorId: input.creatorId },
-    { from: 'CONTENT_UPLOADED', to: 'APPROVED', actorId: input.brandId },
-  ] as const;
-  for (const step of steps) {
-    await db.insert(dealEvents).values({
-      dealId,
-      fromStatus: step.from,
-      toStatus: step.to,
-      actorId: step.actorId,
-      actorType: 'USER',
-      note: null,
-    });
-  }
-  const [productReturn] = await db
-    .insert(dealReturns)
-    .values({
-      dealId,
-      courierName: 'Delhivery',
-      trackingId: `SEED-BACK-${input.index}`,
-      recordedBy: input.creatorId,
-      recordedAt: now,
-    })
-    .returning();
-  if (!productReturn) throw new Error('failed to insert the seed return');
-  await db.insert(dealEvents).values({
-    dealId,
-    fromStatus: 'APPROVED',
-    toStatus: 'APPROVED',
-    actorId: input.creatorId,
-    actorType: 'USER',
-    note: null,
-    metadata: { kind: 'RETURN_RECORDED', returnId: productReturn.id },
-  });
+/**
+ * One barter deal at each step after the fee (docs/BARTER_PLAN.md sections 4 to 7), so every screen has
+ * something to show while the barter fee cannot be paid. The steps that follow from `status` are
+ * filled in; the flags say what has happened within it.
+ */
+export const SEED_BARTER_STEPS = [
+  {
+    name: 'at a location, content due',
+    kind: 'BARTER_LOCATION',
+    status: 'COMMISSION_PAID',
+    rupees: 1_000,
+  },
+  {
+    name: 'waiting for the address',
+    kind: 'BARTER_PRODUCTS',
+    status: 'COMMISSION_PAID',
+    rupees: 0,
+  },
+  {
+    name: 'shipping overdue',
+    kind: 'BARTER_PRODUCTS',
+    status: 'COMMISSION_PAID',
+    rupees: 0,
+    address: true,
+    shipBy: -2,
+  },
+  {
+    name: 'shipment on its way',
+    kind: 'BARTER_PRODUCTS',
+    status: 'COMMISSION_PAID',
+    rupees: 0,
+    address: true,
+    shipment: true,
+  },
+  {
+    name: 'products received',
+    kind: 'BARTER_PRODUCTS',
+    status: 'PRODUCT_RECEIVED',
+    rupees: 500,
+    address: true,
+    shipment: true,
+  },
+  {
+    name: 'content to review',
+    kind: 'BARTER_PRODUCTS',
+    status: 'CONTENT_UPLOADED',
+    rupees: 0,
+    address: true,
+    shipment: true,
+  },
+  {
+    name: 'payment and return due',
+    kind: 'BARTER_PRODUCTS',
+    status: 'APPROVED',
+    rupees: 500,
+    address: true,
+    shipment: true,
+    returns: true,
+  },
+  {
+    name: 'return on its way',
+    kind: 'BARTER_PRODUCTS',
+    status: 'APPROVED',
+    rupees: 0,
+    address: true,
+    shipment: true,
+    returns: true,
+    returnRecorded: true,
+  },
+  {
+    name: 'at a location, payment due',
+    kind: 'BARTER_LOCATION',
+    status: 'APPROVED',
+    rupees: 1_000,
+  },
+  { name: 'completed with no money', kind: 'BARTER_LOCATION', status: 'COMPLETED', rupees: 0 },
+] as const satisfies readonly SeedBarterStep[];
+
+export interface SeedBarterStep {
+  name: string;
+  kind: 'BARTER_LOCATION' | 'BARTER_PRODUCTS';
+  status: 'COMMISSION_PAID' | 'PRODUCT_RECEIVED' | 'CONTENT_UPLOADED' | 'APPROVED' | 'COMPLETED';
+  rupees: number;
+  /** A made-up shipping address is saved. */
+  address?: boolean;
+  /** The ship-by date, in days from today. Five when missing. */
+  shipBy?: number;
+  /** The brand has recorded a shipment; it counts as received once the status is past it. */
+  shipment?: boolean;
+  /** The products must come back. */
+  returns?: boolean;
+  returnRecorded?: boolean;
 }
 
-/**
- * A products deal with a made-up shipping address, so the address views have data. `SHIPPED` has the
- * fee paid and a shipment on its way; `RETURNING` is approved and its products are on the way back.
- * It needs the encryption key, so it is skipped without one.
- */
-export async function insertSeedAddressDeal(
+/** The status changes after the fee that lead to the step, with who made each. */
+function barterPath(step: SeedBarterStep): Array<[DealStatus, DealStatus, 'BRAND' | 'CREATOR']> {
+  const path: Array<[DealStatus, DealStatus, 'BRAND' | 'CREATOR']> = [];
+  if (step.status === 'COMMISSION_PAID') return path;
+  const products = step.kind === 'BARTER_PRODUCTS';
+  if (products) path.push(['COMMISSION_PAID', 'PRODUCT_RECEIVED', 'CREATOR']);
+  if (step.status === 'PRODUCT_RECEIVED') return path;
+  path.push([products ? 'PRODUCT_RECEIVED' : 'COMMISSION_PAID', 'CONTENT_UPLOADED', 'CREATOR']);
+  if (step.status === 'APPROVED') path.push(['CONTENT_UPLOADED', 'APPROVED', 'BRAND']);
+  if (step.status === 'COMPLETED') path.push(['CONTENT_UPLOADED', 'COMPLETED', 'BRAND']);
+  return path;
+}
+
+/** One of `SEED_BARTER_STEPS`. The addresses need the encryption key. */
+export async function insertSeedBarterStep(
   db: typeof Database,
   input: {
     index: number;
@@ -446,73 +505,143 @@ export async function insertSeedAddressDeal(
     applicationDeadline: string;
     company: CompanyDetails;
     key: Buffer;
-    stage: 'SHIPPED' | 'RETURNING';
+    step: SeedBarterStep;
   },
 ): Promise<void> {
   const now = new Date();
-  const returning = input.stage === 'RETURNING';
-  const breakdown = computeBarterBreakdown(0);
+  const today = todayIST(now);
+  const { step, brandId, creatorId, index } = input;
+  const products = step.kind === 'BARTER_PRODUCTS';
+  const path = barterPath(step);
+  const received = path.some(([, to]) => to === 'PRODUCT_RECEIVED');
+  const uploaded = path.some(([, to]) => to === 'CONTENT_UPLOADED');
+  const breakdown = computeBarterBreakdown(rupeesToPaise(step.rupees));
+
   const [deal] = await db
     .insert(deals)
     .values({
-      shortId: `SEED${String(input.index).padStart(4, '0')}`,
-      brandId: input.brandId,
-      creatorId: input.creatorId,
-      kind: 'BARTER_PRODUCTS',
-      title: `Seed products barter deal - ${returning ? 'APPROVED' : 'COMMISSION_PAID'}`,
-      description: 'Seed fixture: a products deal with a shipping address.',
+      shortId: `SEED${String(index).padStart(4, '0')}`,
+      brandId,
+      creatorId,
+      kind: step.kind,
+      title: `Seed barter: ${step.name}`,
+      description: 'Seed fixture: a barter deal after the ValueSkins fee.',
       ...breakdown,
       applicationDeadline: input.applicationDeadline,
-      productValuePaise: rupeesToPaise(1_500),
-      productDisposition: returning ? 'RETURN' : 'KEEP',
-      courierPartner: 'Delhivery',
-      shipWithinDays: 5,
-      shipByDate: addCalendarDays(todayIST(now), 5),
-      contentDueDays: 14,
-      status: returning ? 'APPROVED' : 'COMMISSION_PAID',
+      ...(products
+        ? {
+            productValuePaise: rupeesToPaise(1_500),
+            productDisposition: step.returns ? ('RETURN' as const) : ('KEEP' as const),
+            courierPartner: 'Delhivery',
+            shipWithinDays: 5,
+            contentDueDays: 14,
+            shipByDate: step.address ? addCalendarDays(today, step.shipBy ?? 5) : null,
+            productReceivedAt: received ? now : null,
+            contentUploadDeadline: received ? addCalendarDays(today, 14) : null,
+          }
+        : {
+            contentUploadDeadline: addCalendarDays(today, 10),
+            dealDeadline: addCalendarDays(today, 20),
+          }),
+      ...(uploaded
+        ? {
+            contentLink: 'https://drive.google.com/file/d/seed-barter/view',
+            contentUploadedAt: now,
+            uploadCount: 1,
+          }
+        : {}),
+      status: step.status,
       publishedAt: now,
       guideAcceptedAt: now,
       confirmedAt: now,
       commissionPaidAt: now,
-      ...(returning
-        ? {
-            productReceivedAt: now,
-            contentUploadDeadline: addCalendarDays(todayIST(now), 14),
-            contentLink: 'https://drive.google.com/file/d/seed-return/view',
-            contentUploadedAt: now,
-            uploadCount: 1,
-            approvedAt: now,
-          }
-        : {}),
+      approvedAt: step.status === 'APPROVED' || step.status === 'COMPLETED' ? now : null,
+      completedAt: step.status === 'COMPLETED' ? now : null,
     })
     .returning();
-  if (!deal) throw new Error('failed to insert the seed address deal');
+  if (!deal) throw new Error('failed to insert a seed barter deal');
+  const dealId = deal.id;
 
-  await db
-    .insert(dealProducts)
-    .values({ dealId: deal.id, position: 0, name: 'Face wash', quantity: 1 });
-  await db
-    .insert(applications)
-    .values({ dealId: deal.id, creatorId: input.creatorId, status: 'CONFIRMED' });
-  for (const step of TO_COMMISSION_PAID) {
-    await db.insert(dealEvents).values({
-      dealId: deal.id,
-      fromStatus: step.from,
-      toStatus: step.to,
-      actorId: step.actorRole === 'BRAND' ? input.brandId : null,
-      actorType: step.actorRole === 'SYSTEM' ? 'SYSTEM' : 'USER',
+  if (products) {
+    await db.insert(dealProducts).values({ dealId, position: 0, name: 'Face wash', quantity: 1 });
+  }
+  if (uploaded) {
+    await db
+      .insert(contentUploads)
+      .values({
+        dealId,
+        link: 'https://drive.google.com/file/d/seed-barter/view',
+        uploadedAt: now,
+      });
+  }
+  await db.insert(applications).values({ dealId, creatorId, status: 'CONFIRMED' });
+
+  const event = (
+    from: DealStatus,
+    to: DealStatus,
+    actorId: string | null,
+    metadata?: Record<string, string>,
+  ) =>
+    db.insert(dealEvents).values({
+      dealId,
+      fromStatus: from,
+      toStatus: to,
+      actorId,
+      actorType: actorId ? 'USER' : 'SYSTEM',
       note: null,
+      metadata: metadata ?? null,
+    });
+  for (const change of TO_COMMISSION_PAID) {
+    await event(change.from, change.to, change.actorRole === 'BRAND' ? brandId : null);
+  }
+
+  if (step.shipment) {
+    const [shipment] = await db
+      .insert(dealShipments)
+      .values({
+        dealId,
+        courierName: 'Delhivery',
+        trackingId: `SEED-${index}`,
+        recordedBy: brandId,
+        recordedAt: now,
+        ...(received ? { receivedAt: now, receivedBy: creatorId } : {}),
+      })
+      .returning();
+    if (!shipment) throw new Error('failed to insert the seed shipment');
+    await event('COMMISSION_PAID', 'COMMISSION_PAID', brandId, {
+      kind: 'SHIPMENT_RECORDED',
+      shipmentId: shipment.id,
+    });
+  }
+  for (const [from, to, role] of path) {
+    await event(from, to, role === 'BRAND' ? brandId : creatorId);
+  }
+  if (step.returnRecorded) {
+    const [productReturn] = await db
+      .insert(dealReturns)
+      .values({
+        dealId,
+        courierName: 'Delhivery',
+        trackingId: `SEED-BACK-${index}`,
+        recordedBy: creatorId,
+        recordedAt: now,
+      })
+      .returning();
+    if (!productReturn) throw new Error('failed to insert the seed return');
+    await event('APPROVED', 'APPROVED', creatorId, {
+      kind: 'RETURN_RECORDED',
+      returnId: productReturn.id,
     });
   }
 
-  const razorpayPaymentId = `pay_seed_${input.index}_commission`;
+  const razorpayPaymentId = `pay_seed_${index}_commission`;
   const [payment] = await db
     .insert(payments)
     .values({
-      dealId: deal.id,
+      dealId,
       type: 'COMMISSION',
       amountPaise: breakdown.commissionTotalPaise,
-      razorpayOrderId: `order_seed_${input.index}_commission`,
+      razorpayOrderId: `order_seed_${index}_commission`,
       razorpayPaymentId,
       status: 'CAPTURED',
       capturedAt: now,
@@ -527,43 +656,21 @@ export async function insertSeedAddressDeal(
     });
   }
 
-  const encrypt = (value: string) => encryptAddressField(value, input.key);
-  // The brand has sent the products; a returning deal's creator has received them.
-  const [shipment] = await db
-    .insert(dealShipments)
-    .values({
-      dealId: deal.id,
-      courierName: 'Delhivery',
-      trackingId: `SEED-${input.index}`,
-      recordedBy: input.brandId,
-      recordedAt: now,
-      ...(returning ? { receivedAt: now, receivedBy: input.creatorId } : {}),
-    })
-    .returning();
-  if (!shipment) throw new Error('failed to insert the seed shipment');
-  await db.insert(dealEvents).values({
-    dealId: deal.id,
-    fromStatus: 'COMMISSION_PAID',
-    toStatus: 'COMMISSION_PAID',
-    actorId: input.brandId,
-    actorType: 'USER',
-    note: null,
-    metadata: { kind: 'SHIPMENT_RECORDED', shipmentId: shipment.id },
-  });
-  if (returning) await insertSeedReturn(db, deal.id, input, now);
-
-  await db.insert(dealShippingAddresses).values({
-    dealId: deal.id,
-    recipientNameEncrypted: encrypt('Seed Recipient'),
-    addressLine1Encrypted: encrypt('1 Example Street'),
-    addressLine2Encrypted: null,
-    pinCodeEncrypted: encrypt('560001'),
-    mobileEncrypted: encrypt('9000000000'),
-    city: 'Bengaluru',
-    state: 'Karnataka',
-    consentAt: now,
-    enteredAt: now,
-  });
+  if (step.address) {
+    const encrypt = (value: string) => encryptAddressField(value, input.key);
+    await db.insert(dealShippingAddresses).values({
+      dealId,
+      recipientNameEncrypted: encrypt('Seed Recipient'),
+      addressLine1Encrypted: encrypt('1 Example Street'),
+      addressLine2Encrypted: null,
+      pinCodeEncrypted: encrypt('560001'),
+      mobileEncrypted: encrypt('9000000000'),
+      city: 'Bengaluru',
+      state: 'Karnataka',
+      consentAt: now,
+      enteredAt: now,
+    });
+  }
 }
 
 export const SEED_DEAL_STATUSES: readonly SeedStatus[] = DEAL_STATUSES.filter(

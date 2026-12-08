@@ -18,6 +18,7 @@ import { useDealRoom } from '@/components/realtime/RealtimeProvider';
 import { BarterBadge, BarterTerms } from './BarterTerms';
 import { DealSteps } from './DealSteps';
 import { CancelModal, DisputeModal } from './DealModals';
+import { DeliverySections } from './DeliverySections';
 import { NextStep } from './NextStep';
 import {
   ActivitySection,
@@ -106,12 +107,9 @@ function DealView({ deal, me }: { deal: DealDetail; me: MeResponse }) {
   return (
     <div className="page">
       <Header deal={deal} viewer={viewer} />
-      {/* No step bar on a barter deal until the steps after the fee are built. */}
-      {isBarter(deal) ? null : (
-        <section className="card card-pad mb-6" aria-label="Deal progress">
-          <DealSteps steps={dealSteps(deal)} />
-        </section>
-      )}
+      <section className="card card-pad mb-6" aria-label="Deal progress">
+        <DealSteps steps={dealSteps(deal)} />
+      </section>
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
           <NextStep deal={deal} viewer={viewer} onDispute={() => setDisputeOpen(true)} />
@@ -126,6 +124,7 @@ function DealView({ deal, me }: { deal: DealDetail; me: MeResponse }) {
           <BriefSection deal={deal} defaultOpen={viewer === 'other' || deal.status === 'OPEN'} />
           {party ? (
             <>
+              <DeliverySections deal={deal} />
               <LinksSection deal={deal} />
               <FeedbackSection deal={deal} />
               <PaymentsSection deal={deal} viewer={viewer} />

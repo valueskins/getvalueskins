@@ -15,7 +15,6 @@ import {
   ADD_UPI_TO_APPLY,
   PAYMENTS_NOT_OPEN,
   POSTING_NOT_OPEN,
-  ADDRESS_ALREADY_SAVED,
   ADDRESS_LOCKED_BY_SHIPMENT,
   NO_ADDRESS_TO_SHIP_TO,
   NO_SHIPMENT_TO_CONFIRM,
@@ -406,11 +405,11 @@ describe('ENTER_ADDRESS', () => {
       viewer: 'CONFIRMED_CREATOR',
       kind: 'BARTER_PRODUCTS',
       ...overrides,
-    }).find(([action]) => action === 'ENTER_ADDRESS');
+    }).find(([action]) => action === 'ENTER_ADDRESS' || action === 'CHANGE_ADDRESS');
 
   it('is on until the address is saved, then says why it is off', () => {
     expect(creator({})).toEqual(['ENTER_ADDRESS', true, null]);
-    expect(creator({ hasAddress: true })).toEqual(['ENTER_ADDRESS', false, ADDRESS_ALREADY_SAVED]);
+    expect(creator({ hasAddress: true })).toEqual(['CHANGE_ADDRESS', true, null]);
   });
 
   it('is listed only for the confirmed creator of a products deal after the fee', () => {
@@ -460,8 +459,8 @@ describe('shipping actions on a products deal', () => {
 
   it('fixes the address once anything was shipped', () => {
     expect(
-      find(at('CONFIRMED_CREATOR', { latestShipment: 'NOT_RECEIVED' }), 'ENTER_ADDRESS'),
-    ).toEqual(['ENTER_ADDRESS', false, ADDRESS_LOCKED_BY_SHIPMENT]);
+      find(at('CONFIRMED_CREATOR', { latestShipment: 'NOT_RECEIVED' }), 'CHANGE_ADDRESS'),
+    ).toEqual(['CHANGE_ADDRESS', false, ADDRESS_LOCKED_BY_SHIPMENT]);
   });
 
   it('lists neither on another kind or another status', () => {

@@ -1,9 +1,12 @@
 import {
+  computeDealTurn,
   dueStageFor,
+  mustReturnProducts,
   type DealAction,
   type DealActionState,
   type DealDetail,
   type DealKind,
+  type DealTurn,
   type DirectPaymentView,
   type MeResponse,
 } from '@valueskins/shared';
@@ -33,9 +36,9 @@ export function reasonOf(action: DealActionState | undefined): string | null {
   return action.enabled ? null : (action.reason ?? 'Not available right now');
 }
 
-/** Records of the stage due now (advance in COMMISSION_PAID, final in APPROVED), oldest first. */
+/** Records of the stage due now, oldest first. A barter deal never owes an advance. */
 export function dueRecords(deal: DealDetail): DirectPaymentView[] {
-  const stage = dueStageFor(deal.status);
+  const stage = dueStageFor(deal.status, deal.kind);
   return stage ? deal.directPayments.filter((r) => r.stage === stage) : [];
 }
 
@@ -53,4 +56,29 @@ export function lastNotReceived(deal: DealDetail): DirectPaymentView | null {
 
 export function at(username: string): string {
   return username === 'Deleted user' ? username : `@${username}`;
+}
+
+/** The creator has confirmed the final payment (a barter deal's one payment). */
+export function moneyConfirmed(deal: DealDetail): boolean {
+  return deal.directPayments.some((r) => r.stage === 'FINAL' && r.status === 'CONFIRMED');
+}
+
+/** Whose turn it is, by the shared rule the lists use (SPEC 5.5), from what the API sent. */
+export function turnOf(deal: DealDetail, viewer: 'brand' | 'creator'): DealTurn {
+  return computeDealTurn({
+    status: deal.status,
+    applicantCount: deal.applicationCount ?? 0,
+    pendingRecord: pendingRecord(deal) !== null,
+    kind: deal.kind,
+    hasMoney: (deal.creatorAmountPaise ?? 0) > 0,
+    hasAddress: deal.shippingAddress?.entered === true,
+    latestShipment: deal.shipments?.at(-1)?.status ?? null,
+    mustReturn: mustReturnProducts({
+      kind: deal.kind ?? 'PAID',
+      productDisposition: deal.productDisposition ?? null,
+    }),
+    latestReturn: deal.returns?.at(-1)?.status ?? null,
+    moneyConfirmed: moneyConfirmed(deal),
+    viewer: viewer === 'brand' ? 'BRAND' : 'CREATOR',
+  });
 }

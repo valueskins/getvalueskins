@@ -15,7 +15,6 @@ import {
   WAITING_FOR_CREATOR_TO_CONFIRM,
   UPLOAD_LIMIT_REACHED,
   UPLOAD_AFTER_PRODUCTS_RECEIVED,
-  ADDRESS_ALREADY_SAVED,
   ADDRESS_LOCKED_BY_SHIPMENT,
   NO_ADDRESS_TO_SHIP_TO,
   NO_SHIPMENT_TO_CONFIRM,
@@ -42,6 +41,7 @@ export const DEAL_ACTIONS = [
   'PAY_FINAL',
   'CONFIRM_PAYMENT_RECEIVED',
   'ENTER_ADDRESS',
+  'CHANGE_ADDRESS',
   'SHIP_PRODUCTS',
   'CONFIRM_PRODUCTS_RECEIVED',
   'RECORD_RETURN',
@@ -216,10 +216,13 @@ function shipAction(input: DealActionsInput): DealActionState {
   return input.hasAddress ? on('SHIP_PRODUCTS') : off('SHIP_PRODUCTS', NO_ADDRESS_TO_SHIP_TO);
 }
 
-/** A recorded shipment, received or not, fixes the address (docs/BARTER_PLAN.md section 4). */
+/**
+ * Entering is for the first save, changing for every one after it. A recorded shipment, received or
+ * not, fixes the address (docs/BARTER_PLAN.md section 4).
+ */
 function addressAction(input: DealActionsInput): DealActionState {
-  if (input.latestShipment) return off('ENTER_ADDRESS', ADDRESS_LOCKED_BY_SHIPMENT);
-  return input.hasAddress ? off('ENTER_ADDRESS', ADDRESS_ALREADY_SAVED) : on('ENTER_ADDRESS');
+  if (input.latestShipment) return off('CHANGE_ADDRESS', ADDRESS_LOCKED_BY_SHIPMENT);
+  return input.hasAddress ? on('CHANGE_ADDRESS') : on('ENTER_ADDRESS');
 }
 
 /** Approved on a "return" deal: the products are due back, or were and the money is not confirmed. */

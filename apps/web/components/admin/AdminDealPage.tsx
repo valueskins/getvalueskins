@@ -26,6 +26,7 @@ import { Money } from '@/components/ui/Money';
 import { PageSkeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { ResumeCard } from '@/components/resume/ResumeCard';
+import { DeliverySections } from '@/components/deal/DeliverySections';
 import { DealSteps } from '@/components/deal/DealSteps';
 import { PaymentRecord } from '@/components/deal/PaymentRecord';
 import { Section } from '@/components/deal/Section';
@@ -282,7 +283,9 @@ function UpiSection({ detail }: { detail: AdminDealDetail }) {
       footer="Paid directly by the brand to the creator by UPI. ValueSkins did not receive or hold this money."
     >
       {detail.directPayments.length ? (
-        detail.directPayments.map((r) => <PaymentRecord key={r.id} record={r} viewer="other" />)
+        detail.directPayments.map((r) => (
+          <PaymentRecord key={r.id} record={r} viewer="other" barter={isBarter(detail.deal)} />
+        ))
       ) : (
         <p className="sec-empty">No UPI payments recorded yet.</p>
       )}
@@ -453,11 +456,9 @@ function AdminDealView({ detail }: { detail: AdminDealDetail }) {
   return (
     <div className="page">
       <Header deal={deal} parties={detail.parties} openDispute={openDispute} />
-      {isBarter(deal) ? null : (
-        <section className="card card-pad mb-4" aria-label="Deal progress">
-          <DealSteps steps={dealSteps(deal)} />
-        </section>
-      )}
+      <section className="card card-pad mb-4" aria-label="Deal progress">
+        <DealSteps steps={dealSteps(deal)} />
+      </section>
       <div className="admin-note mb-6">
         <Icon name="info" />
         <p>
@@ -472,6 +473,7 @@ function AdminDealView({ detail }: { detail: AdminDealDetail }) {
           <FeeSection payments={detail.payments} />
           <UpiSection detail={detail} />
           <EmailsSection emails={detail.emails} />
+          <DeliverySections deal={deal} />
           <LinksSection deal={deal} />
           <FeedbackSection deal={deal} />
           <DocumentsSection deal={deal} />

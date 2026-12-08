@@ -52,6 +52,24 @@ export function dealErrorText(
       };
     case 'DIRECT_PAYMENT_ALREADY_RECORDED':
       return { title: err.message, text: 'Your second entry was not saved.', reload: true };
+    // A shipment, return or address that someone else changed first. The API's words are plain.
+    case 'ADDRESS_LOCKED_BY_SHIPMENT':
+    case 'ADDRESS_NOT_ALLOWED_NOW':
+    case 'NO_SHIPPING_ADDRESS':
+    case 'SHIPMENT_NOT_ALLOWED_NOW':
+    case 'SHIPMENT_ALREADY_RECORDED':
+    case 'SHIPMENT_ALREADY_DECIDED':
+    case 'SHIPMENT_DEAL_CHANGED':
+    case 'RETURN_NOT_ALLOWED_NOW':
+    case 'RETURN_ALREADY_RECORDED':
+    case 'RETURN_ALREADY_CONFIRMED':
+    case 'RETURN_ALREADY_DECIDED':
+    case 'RETURN_DEAL_CHANGED':
+      return {
+        title: err.message,
+        text: 'We reloaded the deal so you see the latest.',
+        reload: true,
+      };
     case 'RATE_LIMITED':
       if (context === 'dispute') {
         return {

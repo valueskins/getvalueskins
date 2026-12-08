@@ -23,6 +23,9 @@ import type {
   PaymentOrderResponse,
   PaymentVerifyInput,
   PaymentVerifyResponse,
+  ShipmentRecordInput,
+  ShippingAddressInput,
+  ShippingAddressResponse,
 } from '@valueskins/shared';
 import { api } from './client';
 
@@ -33,6 +36,7 @@ export const dealKeys = {
   emails: (id: string) => ['deal', id, 'emails'] as const,
   applications: (id: string) => ['deal', id, 'applications'] as const,
   directPayment: (id: string) => ['deal', id, 'direct-payment'] as const,
+  shippingAddress: (id: string) => ['deal', id, 'shipping-address'] as const,
   feed: ['deals', 'feed'] as const,
   mine: (statuses: string) => ['deals', 'mine', statuses] as const,
   mineAll: ['deals', 'mine'] as const,
@@ -101,6 +105,19 @@ export function useDirectPayment(id: string, enabled: boolean) {
     queryKey: dealKeys.directPayment(id),
     queryFn: () => api<DirectPaymentInfo>('GET', `/deals/${id}/direct-payment`),
     enabled,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+/**
+ * The shipping address, in full only for the deal's brand. Like the pay panel's data it is dropped as
+ * soon as nothing shows it, and is never written to storage.
+ */
+export function useShippingAddress(id: string) {
+  return useQuery({
+    queryKey: dealKeys.shippingAddress(id),
+    queryFn: () => api<ShippingAddressResponse>('GET', `/deals/${id}/shipping-address`),
     staleTime: 0,
     gcTime: 0,
   });
@@ -300,4 +317,51 @@ export function useRaiseDispute(dealId: string) {
       api<{ dispute: { id: string } }>('POST', `/deals/${dealId}/disputes`, input),
     onSuccess: () => refreshDeal(client, dealId),
   });
+}
+
+/** `gcTime: 0` so the typed address does not stay in the mutation cache. */
+export function useSaveAddress(dealId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ShippingAddressInput) =>
+      api<ShippingAddressResponse>('PUT', `/deals/${dealId}/shipping-address`, input),
+    gcTime: 0,
+    onSettled: () => refreshDeal(client, dealId),
+  });
+}
+
+function useRecordParcel(dealId: string, path: 'shipments' | 'returns') {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ShipmentRecordInput) =>
+      api<unknown>('POST', `/deals/${dealId}/${path}`, input),
+    onSettled: () => refreshDeal(client, dealId),
+  });
+}
+
+export const useRecordShipment = (dealId: string) => useRecordParcel(dealId, 'shipments');
+export const useRecordReturn = (dealId: string) => useRecordParcel(dealId, 'returns');
+
+export function useReceiveShipment(dealId: string) {
+  return useDealMutation(dealId, (shipmentId: string) =>
+    api<{ deal: DealDetail }>('POST', `/shipments/${shipmentId}/received`, {}),
+  );
+}
+
+export function useShipmentNotReceived(dealId: string) {
+  return useDealMutation(dealId, ({ id, reason }: { id: string; reason: string }) =>
+    api<{ deal: DealDetail }>('POST', `/shipments/${id}/not-received`, { reason }),
+  );
+}
+
+export function useConfirmReturn(dealId: string) {
+  return useDealMutation(dealId, (returnId: string) =>
+    api<{ deal: DealDetail }>('POST', `/returns/${returnId}/confirm`, {}),
+  );
+}
+
+export function useReturnNotReceived(dealId: string) {
+  return useDealMutation(dealId, ({ id, reason }: { id: string; reason: string }) =>
+    api<{ deal: DealDetail }>('POST', `/returns/${id}/not-received`, { reason }),
+  );
 }
