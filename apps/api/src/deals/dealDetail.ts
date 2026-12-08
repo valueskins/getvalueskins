@@ -5,6 +5,7 @@ import {
   computeDealActions,
   contentOverdue,
   dueStageFor,
+  mustReturnProducts,
   shippingOverdue,
   validateDealForPublish,
   type DealDetail,
@@ -28,6 +29,7 @@ import { hasPayoutDetails, loadPayoutStatuses, needsPayout } from './payoutDetai
 import { loadDealProducts, type ProductLine } from './products.js';
 import { publishFields } from './publishFields.js';
 import type { Deal } from './stateMachine.js';
+import { latestReturnStatus, listReturns } from '../shipping/returnView.js';
 import { latestShipmentStatus, listShipments } from '../shipping/shipmentView.js';
 import { shippingSummary } from '../shipping/view.js';
 
@@ -213,6 +215,8 @@ export async function buildDealDetail(
     seesDelivery && deal.kind === 'BARTER_PRODUCTS' ? await listShipments(deal.id) : null;
   const latestShipment = latestShipmentStatus(shipments ?? []);
 
+  const returns = seesDelivery && mustReturnProducts(deal) ? await listReturns(deal.id) : null;
+
   const hasBilling = viewerKind === 'BRAND_OWNER' ? await hasBillingDetails(viewer.id) : false;
   const products = await loadDealProducts(deal.id);
   const publishIssues =
@@ -265,9 +269,13 @@ export async function buildDealDetail(
             now,
           ),
         }),
+    ...(returns === null ? {} : { returns }),
     allowedActions: computeDealActions({
       hasAddress: shippingAddress?.entered === true,
       latestShipment,
+      mustReturn: mustReturnProducts(deal),
+      latestReturn: latestReturnStatus(returns ?? []),
+      moneyConfirmed: records.some((r) => r.stage === 'FINAL' && r.status === 'CONFIRMED'),
       status: deal.status,
       viewer: viewerKind,
       applicationsOpen: open,

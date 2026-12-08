@@ -5,7 +5,11 @@ import { dealEvents, deals } from '../db/schema/index.js';
 import type { Tx } from './stateMachine.js';
 
 /** The kinds of deal event that are not a status change (SPEC 15). */
-export type PaymentEventKind = 'PAYMENT_RECORDED' | 'PAYMENT_NOT_RECEIVED';
+export type PaymentEventKind =
+  | 'PAYMENT_RECORDED'
+  | 'PAYMENT_NOT_RECEIVED'
+  /** The creator confirmed it, and the deal still waits for the products to come back. */
+  | 'PAYMENT_CONFIRMED';
 
 /**
  * Writes the deal event for a direct payment that was recorded or marked not received, inside the
@@ -62,6 +66,33 @@ export async function recordShipmentEvent(
     actorType: 'USER',
     note: input.note ?? null,
     metadata: { kind: input.kind, shipmentId: input.shipmentId },
+  });
+}
+
+/**
+ * The deal event for a return that was recorded, refused, or confirmed while the money was still owed,
+ * written in the transaction of that change. The status did not move. Metadata holds the id only.
+ */
+export async function recordReturnEvent(
+  tx: Tx,
+  input: {
+    dealId: string;
+    status: DealStatus;
+    kind: 'RETURN_RECORDED' | 'RETURN_NOT_RECEIVED' | 'RETURN_CONFIRMED';
+    returnId: string;
+    /** The creator that recorded it, or the brand that decided it. */
+    actorId: string;
+    note?: string | null;
+  },
+): Promise<void> {
+  await tx.insert(dealEvents).values({
+    dealId: input.dealId,
+    fromStatus: input.status,
+    toStatus: input.status,
+    actorId: input.actorId,
+    actorType: 'USER',
+    note: input.note ?? null,
+    metadata: { kind: input.kind, returnId: input.returnId },
   });
 }
 

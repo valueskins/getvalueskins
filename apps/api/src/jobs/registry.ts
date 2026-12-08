@@ -4,6 +4,8 @@ import { contentOverdueJob } from './contentOverdue.js';
 import { feeReminderJob } from './feeReminder.js';
 import { instagramRefreshJob } from './instagramRefresh.js';
 import { paymentDueReminderJob } from './paymentDueReminder.js';
+import { returnConfirmReminderJob } from './returnConfirmReminder.js';
+import { returnDueReminderJob } from './returnDueReminder.js';
 import { reviewReminderJob } from './reviewReminder.js';
 import { shippingAddressReminderJob } from './shippingAddressReminder.js';
 import { shippingAddressSweepJob } from './shippingAddressSweep.js';
@@ -21,6 +23,8 @@ export const JOBS: readonly JobDefinition[] = [
   feeReminderJob,
   shippingAddressReminderJob,
   shippingOverdueReminderJob,
+  returnDueReminderJob,
+  returnConfirmReminderJob,
   paymentDueReminderJob,
   reviewReminderJob,
   confirmPaymentReminderJob,

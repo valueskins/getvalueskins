@@ -25,6 +25,11 @@ import { launchBrandsTemplate } from './launchBrands.js';
 import { launchCreatorsTemplate } from './launchCreators.js';
 import { newApplicationTemplate } from './newApplication.js';
 import { reviewReminderTemplate } from './reviewReminder.js';
+import { returnConfirmReminderTemplate } from './returnConfirmReminder.js';
+import { returnConfirmedTemplate } from './returnConfirmed.js';
+import { returnDueReminderTemplate } from './returnDueReminder.js';
+import { returnNotReceivedTemplate } from './returnNotReceived.js';
+import { returnRecordedTemplate } from './returnRecorded.js';
 import { productsNotReceivedTemplate } from './productsNotReceived.js';
 import { productsReceivedTemplate } from './productsReceived.js';
 import { productsShippedTemplate } from './productsShipped.js';
@@ -71,6 +76,11 @@ export const templateRegistry: TemplateRegistry = {
   PRODUCTS_RECEIVED: productsReceivedTemplate,
   PRODUCTS_NOT_RECEIVED: productsNotReceivedTemplate,
   SHIPPING_OVERDUE_REMINDER: shippingOverdueReminderTemplate,
+  RETURN_RECORDED: returnRecordedTemplate,
+  RETURN_CONFIRMED: returnConfirmedTemplate,
+  RETURN_NOT_RECEIVED: returnNotReceivedTemplate,
+  RETURN_DUE_REMINDER: returnDueReminderTemplate,
+  RETURN_CONFIRM_REMINDER: returnConfirmReminderTemplate,
   ADMIN_ALERT: adminAlertTemplate,
   SIGN_IN_CODE: signInCodeTemplate,
   OWNER_LOGIN_CODE: ownerLoginCodeTemplate,

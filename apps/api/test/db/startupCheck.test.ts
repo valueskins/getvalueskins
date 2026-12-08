@@ -185,7 +185,9 @@ describe('against a real database', () => {
     ]);
     expect(warnings).toEqual([]);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain('1 migration(s) the database has not applied: 0021_young_sphinx');
+    expect(problems[0]).toContain(
+      '1 migration(s) the database has not applied: 0022_overrated_ultragirl',
+    );
   });
 
   it('only warns about a migration the code does not know: the database is ahead', async () => {
@@ -215,7 +217,7 @@ describe('against a real database', () => {
       `update drizzle.__drizzle_migrations set hash = '${'e'.repeat(64)}' where id = (select max(id) from drizzle.__drizzle_migrations)`,
     ]);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain('0021_young_sphinx');
+    expect(problems[0]).toContain('0022_overrated_ultragirl');
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('eeeeeeeeee');
   });
@@ -309,7 +311,9 @@ describe('the startup exit (a child process, like the real start)', () => {
       const result = start(testDatabaseUrl);
       expect(result.status).toBe(1);
       const output = result.stdout + result.stderr;
-      expect(output).toContain('1 migration(s) the database has not applied: 0021_young_sphinx');
+      expect(output).toContain(
+        '1 migration(s) the database has not applied: 0022_overrated_ultragirl',
+      );
       expect(output).toContain('Startup check failed');
       expect(output).not.toContain('database ok');
     } finally {

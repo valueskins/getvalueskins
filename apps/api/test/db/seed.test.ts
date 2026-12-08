@@ -69,13 +69,14 @@ describe('db:seed', () => {
     ]);
   });
 
-  it('adds a products deal with an encrypted address only when it has the key', async () => {
+  it('adds the products deals with encrypted addresses only when it has the key', async () => {
     await seed();
     expect(await db.select().from(dealShippingAddresses)).toHaveLength(0);
 
     await seed({ shippingAddressKey: 'seed-test-key' });
     const [row, ...rest] = await db.select().from(dealShippingAddresses);
-    expect(rest).toHaveLength(0);
+    // One with its shipment on the way, one with its return on the way.
+    expect(rest).toHaveLength(1);
     expect(row).toMatchObject({ city: 'Bengaluru', deletedAt: null });
     expect(JSON.stringify(row)).not.toContain('Example Street');
     expect(JSON.stringify(row)).not.toContain('9000000000');

@@ -51,7 +51,11 @@ export interface EmailTemplateDataMap {
   CONTENT_UPLOADED: { dealShortId: string; dealTitle: string; contentLink: string };
   CHANGES_REQUESTED: { dealShortId: string; dealTitle: string; feedback: string };
   /** `barter` is set on barter deals only. */
-  CONTENT_APPROVED: { dealShortId: string; dealTitle: string; barter?: 'COMPLETE' | 'PAYMENT_DUE' };
+  CONTENT_APPROVED: {
+    dealShortId: string;
+    dealTitle: string;
+    barter?: 'COMPLETE' | 'PAYMENT_DUE' | 'RETURN_DUE' | 'PAYMENT_AND_RETURN_DUE';
+  };
   FINAL_PAYMENT_DONE: {
     dealShortId: string;
     dealTitle: string;
@@ -117,6 +121,27 @@ export interface EmailTemplateDataMap {
     reason: string;
   };
   SHIPPING_OVERDUE_REMINDER: { dealShortId: string; dealTitle: string; shipBy: string };
+  RETURN_RECORDED: {
+    dealShortId: string;
+    dealTitle: string;
+    courierName: string;
+    trackingId: string;
+  };
+  RETURN_CONFIRMED: { dealShortId: string; dealTitle: string; completes: boolean };
+  RETURN_NOT_RECEIVED: {
+    dealShortId: string;
+    dealTitle: string;
+    courierName: string;
+    trackingId: string;
+    reason: string;
+  };
+  RETURN_DUE_REMINDER: { dealShortId: string; dealTitle: string };
+  RETURN_CONFIRM_REMINDER: {
+    dealShortId: string;
+    dealTitle: string;
+    courierName: string;
+    trackingId: string;
+  };
   ADMIN_ALERT: { subjectLine: string; details: string };
   SIGN_IN_CODE: { code: string; expiresInMinutes: number };
   OWNER_LOGIN_CODE: { code: string; expiresInMinutes: number };

@@ -184,3 +184,29 @@ describe('who may write deal_shipments', () => {
     }
   });
 });
+
+/** docs/BARTER_PLAN.md section 7: return records follow the same rules as shipments. */
+describe('who may write deal_returns', () => {
+  const writers = (pattern: RegExp) =>
+    sourceFiles(SRC)
+      .filter((file) => pattern.test(readFileSync(file, 'utf8')))
+      .map((file) => relative(SRC, file))
+      .sort();
+
+  it('only the returns service and the seed write the table, and nothing deletes from it', () => {
+    expect(writers(/\.(insert|update)\(dealReturns\)/)).toEqual([
+      'db/seed/dealMatrix.ts',
+      'shipping/returns.ts',
+    ]);
+    expect(writers(/\.delete\(dealReturns\)/)).toEqual([]);
+  });
+
+  it('the service updates only a return that is still undecided', () => {
+    const source = readFileSync(join(SRC, 'shipping/returns.ts'), 'utf8');
+    const updates = source.split('.update(dealReturns)').slice(1);
+    expect(updates).toHaveLength(2);
+    for (const update of updates) {
+      expect(update.slice(0, 200)).toContain('.where(undecided(row.id))');
+    }
+  });
+});

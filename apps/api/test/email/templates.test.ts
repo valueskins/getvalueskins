@@ -82,6 +82,7 @@ describe('email templates', () => {
       trackingId: 'DL-12345',
       shipBy: '14 Oct 2026',
       contentDueBy: '28 Oct 2026',
+      completes: true,
       status: 'ACTIVE',
       subjectLine: 'Alert',
       details: 'Something happened',

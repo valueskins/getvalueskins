@@ -42,6 +42,7 @@ describe('who may send realtime events', () => {
       'directPayments/directPayments.service.ts',
       'payments/markPaymentCaptured.ts',
       'realtime/events.ts',
+      'shipping/returns.ts',
       'shipping/service.ts',
       'shipping/shipments.ts',
     ]);

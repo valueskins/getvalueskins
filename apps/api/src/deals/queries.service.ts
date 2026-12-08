@@ -3,6 +3,7 @@ import {
   computeDealTurn,
   dueStageFor,
   isYourTurn,
+  mustReturnProducts,
   todayIST,
   type DealFeedQuery,
   type DealFeedResponse,
@@ -32,6 +33,8 @@ import { iso, loadParties, toSummary } from './dealView.js';
 import { needsPayout } from './payoutDetails.js';
 import { loadProducts } from './products.js';
 import type { Deal } from './stateMachine.js';
+import { dealsWithConfirmedFinal } from '../directPayments/view.js';
+import { latestReturnStatuses } from '../shipping/returnView.js';
 import { latestShipmentStatuses } from '../shipping/shipmentView.js';
 import { dealsWithAddress } from '../shipping/view.js';
 
@@ -173,15 +176,22 @@ export async function listMine(
     isBrand && deal.creatorId ? [deal.brandId, deal.creatorId] : [deal.brandId],
   );
   const productDealIds = page.filter((d) => d.kind === 'BARTER_PRODUCTS').map((d) => d.id);
-  const [parties, products, awaiting, counts, received, addressed, shipped] = await Promise.all([
-    loadParties(partyIds),
-    loadProducts(ids),
-    awaitingRecords(ids),
-    isBrand ? applicantCounts(ids) : new Map<string, number>(),
-    isBrand ? new Map<string, number>() : receivedTotals(ids),
-    dealsWithAddress(productDealIds),
-    latestShipmentStatuses(productDealIds),
-  ]);
+  // Approved "return" deals wait for up to two things, so what is already done decides the turn.
+  const returnDealIds = page
+    .filter((d) => d.status === 'APPROVED' && mustReturnProducts(d))
+    .map((d) => d.id);
+  const [parties, products, awaiting, counts, received, addressed, shipped, returned, moneyDone] =
+    await Promise.all([
+      loadParties(partyIds),
+      loadProducts(ids),
+      awaitingRecords(ids),
+      isBrand ? applicantCounts(ids) : new Map<string, number>(),
+      isBrand ? new Map<string, number>() : receivedTotals(ids),
+      dealsWithAddress(productDealIds),
+      latestShipmentStatuses(productDealIds),
+      latestReturnStatuses(returnDealIds),
+      dealsWithConfirmedFinal(returnDealIds),
+    ]);
 
   const now = ctx.now();
   const items = page.flatMap((deal: Deal): DealMineItem[] => {
@@ -195,6 +205,10 @@ export async function listMine(
       hasMoney: needsPayout(deal),
       hasAddress: addressed.has(deal.id),
       latestShipment: shipped.get(deal.id) ?? null,
+      mustReturn: mustReturnProducts(deal),
+      latestReturn: returned.get(deal.id) ?? null,
+      moneyConfirmed: moneyDone.has(deal.id),
+      viewer: isBrand ? 'BRAND' : 'CREATOR',
       applicantCount,
       pendingRecord: dueStage !== null && awaiting.has(`${deal.id}:${dueStage}`),
     });

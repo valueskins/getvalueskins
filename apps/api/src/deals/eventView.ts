@@ -20,6 +20,10 @@ export interface EventRow {
 const RECORD_KINDS: readonly DealEventKind[] = [
   'SHIPMENT_RECORDED',
   'SHIPMENT_NOT_RECEIVED',
+  'RETURN_RECORDED',
+  'RETURN_NOT_RECEIVED',
+  'RETURN_CONFIRMED',
+  'PAYMENT_CONFIRMED',
   'PAYMENT_RECORDED',
   'PAYMENT_NOT_RECEIVED',
   'FEE_CAPTURED_DEAL_CHANGED',
@@ -34,7 +38,7 @@ function metadataOf(event: EventRow['event']): Record<string, unknown> {
     : {};
 }
 
-/** What a deal event is: a payment or shipment record, or a status change. */
+/** What a deal event is: a payment, shipment or return record, or a status change. */
 export function eventKind(event: EventRow['event']): DealEventKind {
   const kind = metadataOf(event).kind;
   return RECORD_KINDS.find((k) => k === kind) ?? 'TRANSITION';

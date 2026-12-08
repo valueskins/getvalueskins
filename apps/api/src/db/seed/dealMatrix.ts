@@ -19,6 +19,7 @@ import {
   deals,
   dealEvents,
   dealProducts,
+  dealReturns,
   dealShipments,
   dealShippingAddresses,
   directPayments,
@@ -387,8 +388,53 @@ export async function insertBarterSeedDeals(
   }
 }
 
+/** The steps after the shipment on a returning deal, and the return that waits for the brand. */
+async function insertSeedReturn(
+  db: typeof Database,
+  dealId: string,
+  input: { index: number; creatorId: string; brandId: string },
+  now: Date,
+): Promise<void> {
+  const steps = [
+    { from: 'COMMISSION_PAID', to: 'PRODUCT_RECEIVED', actorId: input.creatorId },
+    { from: 'PRODUCT_RECEIVED', to: 'CONTENT_UPLOADED', actorId: input.creatorId },
+    { from: 'CONTENT_UPLOADED', to: 'APPROVED', actorId: input.brandId },
+  ] as const;
+  for (const step of steps) {
+    await db.insert(dealEvents).values({
+      dealId,
+      fromStatus: step.from,
+      toStatus: step.to,
+      actorId: step.actorId,
+      actorType: 'USER',
+      note: null,
+    });
+  }
+  const [productReturn] = await db
+    .insert(dealReturns)
+    .values({
+      dealId,
+      courierName: 'Delhivery',
+      trackingId: `SEED-BACK-${input.index}`,
+      recordedBy: input.creatorId,
+      recordedAt: now,
+    })
+    .returning();
+  if (!productReturn) throw new Error('failed to insert the seed return');
+  await db.insert(dealEvents).values({
+    dealId,
+    fromStatus: 'APPROVED',
+    toStatus: 'APPROVED',
+    actorId: input.creatorId,
+    actorType: 'USER',
+    note: null,
+    metadata: { kind: 'RETURN_RECORDED', returnId: productReturn.id },
+  });
+}
+
 /**
- * A products deal with the fee paid and a made-up shipping address, so the address views have data.
+ * A products deal with a made-up shipping address, so the address views have data. `SHIPPED` has the
+ * fee paid and a shipment on its way; `RETURNING` is approved and its products are on the way back.
  * It needs the encryption key, so it is skipped without one.
  */
 export async function insertSeedAddressDeal(
@@ -400,9 +446,11 @@ export async function insertSeedAddressDeal(
     applicationDeadline: string;
     company: CompanyDetails;
     key: Buffer;
+    stage: 'SHIPPED' | 'RETURNING';
   },
 ): Promise<void> {
   const now = new Date();
+  const returning = input.stage === 'RETURNING';
   const breakdown = computeBarterBreakdown(0);
   const [deal] = await db
     .insert(deals)
@@ -411,21 +459,31 @@ export async function insertSeedAddressDeal(
       brandId: input.brandId,
       creatorId: input.creatorId,
       kind: 'BARTER_PRODUCTS',
-      title: 'Seed products barter deal - COMMISSION_PAID',
+      title: `Seed products barter deal - ${returning ? 'APPROVED' : 'COMMISSION_PAID'}`,
       description: 'Seed fixture: a products deal with a shipping address.',
       ...breakdown,
       applicationDeadline: input.applicationDeadline,
       productValuePaise: rupeesToPaise(1_500),
-      productDisposition: 'KEEP',
+      productDisposition: returning ? 'RETURN' : 'KEEP',
       courierPartner: 'Delhivery',
       shipWithinDays: 5,
       shipByDate: addCalendarDays(todayIST(now), 5),
       contentDueDays: 14,
-      status: 'COMMISSION_PAID',
+      status: returning ? 'APPROVED' : 'COMMISSION_PAID',
       publishedAt: now,
       guideAcceptedAt: now,
       confirmedAt: now,
       commissionPaidAt: now,
+      ...(returning
+        ? {
+            productReceivedAt: now,
+            contentUploadDeadline: addCalendarDays(todayIST(now), 14),
+            contentLink: 'https://drive.google.com/file/d/seed-return/view',
+            contentUploadedAt: now,
+            uploadCount: 1,
+            approvedAt: now,
+          }
+        : {}),
     })
     .returning();
   if (!deal) throw new Error('failed to insert the seed address deal');
@@ -470,7 +528,7 @@ export async function insertSeedAddressDeal(
   }
 
   const encrypt = (value: string) => encryptAddressField(value, input.key);
-  // The brand has sent the products and the creator has not confirmed them yet.
+  // The brand has sent the products; a returning deal's creator has received them.
   const [shipment] = await db
     .insert(dealShipments)
     .values({
@@ -479,6 +537,7 @@ export async function insertSeedAddressDeal(
       trackingId: `SEED-${input.index}`,
       recordedBy: input.brandId,
       recordedAt: now,
+      ...(returning ? { receivedAt: now, receivedBy: input.creatorId } : {}),
     })
     .returning();
   if (!shipment) throw new Error('failed to insert the seed shipment');
@@ -491,6 +550,7 @@ export async function insertSeedAddressDeal(
     note: null,
     metadata: { kind: 'SHIPMENT_RECORDED', shipmentId: shipment.id },
   });
+  if (returning) await insertSeedReturn(db, deal.id, input, now);
 
   await db.insert(dealShippingAddresses).values({
     dealId: deal.id,
