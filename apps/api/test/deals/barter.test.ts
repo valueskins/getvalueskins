@@ -7,7 +7,8 @@ import {
   computeBreakdown,
 } from '@valueskins/shared';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { db } from '../../src/db/client.js';
 import { dealProducts, deals, payments } from '../../src/db/schema/index.js';
@@ -23,6 +24,7 @@ import {
   insertDeal,
   sentEmails,
 } from '../helpers/deals.js';
+import { newOrdersState, ordersHandlers } from '../payments/razorpayOrdersMock.js';
 import { DAY, ago, jobCtx } from '../jobs/helpers.js';
 import { buildTestEnv } from '../testEnv.js';
 
@@ -33,9 +35,18 @@ function appWith(mode: Mode = 'on', extra: Record<string, string> = {}) {
 }
 const api = appWith();
 
-beforeAll(resetDb);
+const server = setupServer();
+
+beforeAll(async () => {
+  server.listen({ onUnhandledRequest: 'bypass' });
+  await resetDb();
+});
 beforeEach(truncateAll);
-afterAll(closeDb);
+afterEach(() => server.resetHandlers());
+afterAll(async () => {
+  server.close();
+  await closeDb();
+});
 
 const TICK = { guideAccepted: true };
 
@@ -433,26 +444,33 @@ describe('the fee on a barter deal', () => {
     return { brand, deal };
   }
 
-  it('cannot be ordered yet', async () => {
+  const order = (call: typeof api, cookie: string, id: string) =>
+    call.send('post', `/api/deals/${id}/payments/commission/order`, cookie, {});
+
+  it('is ordered like any fee, even with the barter switch closed', async () => {
+    const razorpay = newOrdersState();
+    server.use(...ordersHandlers(razorpay));
     const { brand, deal } = await confirmed();
-    const detail = await api.get(`/api/deals/${deal.id}`, brand.cookie);
-    expect(action(detail.body, 'PAY_COMMISSION')).toMatchObject({
-      enabled: false,
-      reason: BARTER_NOT_OPEN,
-    });
-    const res = await api.send(
-      'post',
-      `/api/deals/${deal.id}/payments/commission/order`,
-      brand.cookie,
-      {},
-    );
-    expect(res.status).toBe(403);
-    expect(res.body.error).toEqual({ code: 'BARTER_NOT_OPEN', message: BARTER_NOT_OPEN });
+    const closed = appWith('off');
+    const detail = await closed.get(`/api/deals/${deal.id}`, brand.cookie);
+    expect(action(detail.body, 'PAY_COMMISSION')).toMatchObject({ enabled: true, reason: null });
+
+    const res = await order(closed, brand.cookie, deal.id);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ type: 'COMMISSION', amountPaise: 750_00 });
+    expect(razorpay.orderCalls).toHaveLength(1);
+  });
+
+  it('stays closed while payments are off', async () => {
+    const { brand, deal } = await confirmed();
+    const res = await order(appWith('on', { PAYMENTS_MODE: 'off' }), brand.cookie, deal.id);
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('PAYMENTS_NOT_OPEN');
     expect(await db.select().from(payments)).toHaveLength(0);
   });
 
-  it('is not chased by the fee reminder', async () => {
+  it('is chased by the fee reminder', async () => {
     await confirmed();
-    expect(await feeReminderJob.run(jobCtx())).toMatchObject({ selected: 0 });
+    expect(await feeReminderJob.run(jobCtx())).toMatchObject({ selected: 1, sent: 1 });
   });
 });

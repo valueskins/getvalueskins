@@ -252,9 +252,8 @@ function dueStage(input: DealActionsInput) {
   return dueStageFor(input.status, input.kind);
 }
 
-/** A barter fee cannot be paid yet: the steps after the fee are not built (SPEC 9a). */
+/** The fee of every kind of deal follows PAYMENTS_MODE only (SPEC 9a). */
 function feeAction(input: DealActionsInput): DealActionState {
-  if (isBarter(input)) return off('PAY_COMMISSION', BARTER_NOT_OPEN);
   return input.paymentsOpen ? on('PAY_COMMISSION') : off('PAY_COMMISSION', PAYMENTS_NOT_OPEN);
 }
 

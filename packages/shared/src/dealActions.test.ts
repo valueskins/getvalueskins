@@ -389,13 +389,22 @@ describe('computeDealActions: barter deals', () => {
     ]);
   });
 
-  it('the fee cannot be paid yet, whatever the switch says', () => {
-    expect(summary({ status: 'CONFIRMED', kind: 'BARTER_PRODUCTS', barterOpen: true })[0]).toEqual([
-      'PAY_COMMISSION',
-      false,
-      BARTER_NOT_OPEN,
-    ]);
-  });
+  it.each(['BARTER_LOCATION', 'BARTER_PRODUCTS'] as const)(
+    'the fee of a %s deal follows PAYMENTS_MODE only, not the barter switch',
+    (kind) => {
+      const confirmed = { status: 'CONFIRMED', kind, barterOpen: false } as const;
+      expect(summary({ ...confirmed, paymentsOpen: true })[0]).toEqual([
+        'PAY_COMMISSION',
+        true,
+        null,
+      ]);
+      expect(summary({ ...confirmed, paymentsOpen: false })[0]).toEqual([
+        'PAY_COMMISSION',
+        false,
+        PAYMENTS_NOT_OPEN,
+      ]);
+    },
+  );
 });
 
 describe('ENTER_ADDRESS', () => {
