@@ -428,7 +428,7 @@ Do these in order on a clean browser profile. This is the "done" check for stagi
 
     The API never moves money. The advance and final are paid by the brand directly to the creator, so an admin who cancels a deal records any refund the parties arranged in the cancel or resolve call (the optional reference); the commission is refunded by hand in the Razorpay dashboard, if at all. `/admin/deals/$DEAL` lists every direct payment, a not-received one included.
 
-14. **Scheduled jobs.** The API runs ten jobs on a timetable in Indian time (SPEC 14). There is nothing to set up: they start with the service, and each run writes one log line, `job finished` (or `job skipped` or `job failed`), with `job`, `status`, `durationMs` and counts such as `selected` and `sent`. Read them in Render, **Logs**, by searching for `"job"`. `webhook-sweeper` runs every 10 minutes, `instagram-refresh` runs at 08:15, `cleanup` at 08:30, `shipping-address-sweep` at 08:45, `fee-reminder`, `shipping-address-reminder`, `payment-due-reminder` and `review-reminder` at 10:00, `confirm-payment-reminder` at 00:00, 06:00, 12:00 and 18:00, and `content-overdue` at 23:59. After a sleep or a restart, a job that was due runs at the start (log line `job finished`, or `job skipped` with the reason `already run`).
+14. **Scheduled jobs.** The API runs eleven jobs on a timetable in Indian time (SPEC 14). There is nothing to set up: they start with the service, and each run writes one log line, `job finished` (or `job skipped` or `job failed`), with `job`, `status`, `durationMs` and counts such as `selected` and `sent`. Read them in Render, **Logs**, by searching for `"job"`. `webhook-sweeper` runs every 10 minutes, `instagram-refresh` runs at 08:15, `cleanup` at 08:30, `shipping-address-sweep` at 08:45, `fee-reminder`, `shipping-address-reminder`, `shipping-overdue`, `payment-due-reminder` and `review-reminder` at 10:00, `confirm-payment-reminder` at 00:00, 06:00, 12:00 and 18:00, and `content-overdue` at 23:59. After a sleep or a restart, a job that was due runs at the start (log line `job finished`, or `job skipped` with the reason `already run`).
 
     To try one now, in the Render **Shell** (add `SUPPORT_EMAIL` first if the shell has no `.env`; on Render it is already in the service environment):
 
@@ -558,6 +558,8 @@ While payments are `off` in production, the Razorpay variables can be left out. 
 To open posting, set `DEAL_POSTING_MODE=admins`, check with an admin, then `on`, and restart each time. Until it is `on`, brands see a banner and the Publish button says why it is off.
 
 **Barter deals.** `BARTER_DEALS_MODE` takes the same values and defaults: `off` in production, `on` elsewhere. Leave it `off` in production until the founders switch it on, after the barter screens and the steps after the fee are built.
+
+**Releasing shipments.** Migration 0021 adds the `deal_shipments` table; no new environment variable. Production is migrated by hand (section 21.4): run `pnpm db:migrate` before the new API is deployed, or it will not start.
 
 **Releasing the shipping address.** Do this before the new API is deployed anywhere, or it will not start.
 
