@@ -3,6 +3,7 @@ import {
   canTransition,
   computeAdminDealActions,
   contentOverdue,
+  shippingOverdue,
   type AdminCancelInput,
   type AdminDealDetailResponse,
   type AdminDealListQuery,
@@ -22,11 +23,12 @@ import { decodeCursor, encodeCursor } from '../deals/cursor.js';
 import { escapeLike, loadDealActivity } from './dealActivity.js';
 import { cancellationEmailTasks } from '../deals/lifecycle.service.js';
 import { transitionDeal, type Deal } from '../deals/stateMachine.js';
+import { standingShipment } from '../shipping/shipmentView.js';
 import { AppError } from '../errors/AppError.js';
 
 /**
  * GET /admin/deals: newest first, optional status, short id search (prefix, case-insensitive).
- * Each item carries the marks the table shows: an open dispute, content past its deadline, and a
+ * Each item carries the marks the table shows: an open dispute, content or shipping past its date, and a
  * payment waiting for the creator. `total` counts every deal that matches the filters, not just
  * this page.
  */
@@ -68,6 +70,7 @@ export async function listAdminDeals(
         deal: deals,
         hasOpenDispute: exists(openDispute),
         awaitingConfirmation: exists(awaitingRecord),
+        hasStandingShipment: exists(standingShipment()),
       })
       .from(deals)
       .where(pageConditions.length > 0 ? and(...pageConditions) : undefined)
@@ -87,7 +90,7 @@ export async function listAdminDeals(
   const last = page[page.length - 1];
   const products = await loadProducts(page.map(({ deal: d }) => d.id));
   return {
-    items: page.map(({ deal, hasOpenDispute, awaitingConfirmation }) => {
+    items: page.map(({ deal, hasOpenDispute, awaitingConfirmation, hasStandingShipment }) => {
       const brand = parties.get(deal.brandId);
       if (!brand) throw new Error(`deal ${deal.id} has no brand row`);
       return {
@@ -100,6 +103,15 @@ export async function listAdminDeals(
             status: deal.status,
             kind: deal.kind,
             contentUploadDeadline: deal.contentUploadDeadline ?? '9999-12-31',
+          },
+          now,
+        ),
+        shippingOverdue: shippingOverdue(
+          {
+            status: deal.status,
+            kind: deal.kind,
+            shipByDate: deal.shipByDate,
+            latestShipment: hasStandingShipment ? 'AWAITING_CONFIRMATION' : null,
           },
           now,
         ),

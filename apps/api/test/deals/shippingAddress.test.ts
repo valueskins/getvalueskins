@@ -13,6 +13,7 @@ import { createApp } from '../../src/app.js';
 import { db } from '../../src/db/client.js';
 import {
   dealEvents,
+  dealShipments,
   dealShippingAddresses,
   deals,
   disputes,
@@ -38,11 +39,6 @@ import {
 import { ownerSessionCookie } from '../helpers/owner.js';
 import { DAY, HOUR, ago, jobCtx } from '../jobs/helpers.js';
 import { buildTestEnv } from '../testEnv.js';
-
-const shipment = vi.hoisted(() => ({ recorded: false }));
-vi.mock('../../src/shipping/shipments.js', () => ({
-  hasShipment: () => Promise.resolve(shipment.recorded),
-}));
 
 /** Everything the real logger writes during these tests. */
 const logs = vi.hoisted(() => ({ lines: [] as string[] }));
@@ -71,7 +67,6 @@ beforeAll(resetDb);
 beforeEach(async () => {
   await truncateAll();
   clock = NOW;
-  shipment.recorded = false;
   logs.lines.length = 0;
 });
 afterEach(() => setRealtime(null));
@@ -283,9 +278,16 @@ describe('the ship-by date', () => {
     expect(await sentEmails('SHIPPING_ADDRESS_ADDED')).toHaveLength(1);
   });
 
-  it('cannot be replaced once a shipment is recorded', async () => {
-    const { creator, deal } = await saved();
-    shipment.recorded = true;
+  it('cannot be replaced once a shipment is recorded, even a refused one', async () => {
+    const { brand, creator, deal } = await saved();
+    await db.insert(dealShipments).values({
+      dealId: deal.id,
+      courierName: 'Delhivery',
+      trackingId: 'DL-1234',
+      recordedBy: brand.user.id,
+      disputedAt: NOW,
+      disputeReason: 'Nothing came',
+    });
     const res = await save(creator.cookie, deal.id, { ...ADDRESS, city: 'Hubballi' });
     expect(res.status).toBe(409);
     expect(res.body.error.message).toBe(ADDRESS_LOCKED_BY_SHIPMENT);
@@ -389,7 +391,10 @@ describe('the creator action and the turn', () => {
       enabled: false,
       reason: ADDRESS_ALREADY_SAVED,
     });
-    expect(await mine(creator.cookie)).toMatchObject({ nextStep: null, yourTurn: false });
+    expect(await mine(creator.cookie)).toMatchObject({
+      nextStep: 'SHIP_PRODUCTS',
+      yourTurn: false,
+    });
   });
 });
 

@@ -32,6 +32,7 @@ import { iso, loadParties, toSummary } from './dealView.js';
 import { needsPayout } from './payoutDetails.js';
 import { loadProducts } from './products.js';
 import type { Deal } from './stateMachine.js';
+import { latestShipmentStatuses } from '../shipping/shipmentView.js';
 import { dealsWithAddress } from '../shipping/view.js';
 
 /**
@@ -171,13 +172,15 @@ export async function listMine(
   const partyIds = page.flatMap((deal) =>
     isBrand && deal.creatorId ? [deal.brandId, deal.creatorId] : [deal.brandId],
   );
-  const [parties, products, awaiting, counts, received, addressed] = await Promise.all([
+  const productDealIds = page.filter((d) => d.kind === 'BARTER_PRODUCTS').map((d) => d.id);
+  const [parties, products, awaiting, counts, received, addressed, shipped] = await Promise.all([
     loadParties(partyIds),
     loadProducts(ids),
     awaitingRecords(ids),
     isBrand ? applicantCounts(ids) : new Map<string, number>(),
     isBrand ? new Map<string, number>() : receivedTotals(ids),
-    dealsWithAddress(page.filter((d) => d.kind === 'BARTER_PRODUCTS').map((d) => d.id)),
+    dealsWithAddress(productDealIds),
+    latestShipmentStatuses(productDealIds),
   ]);
 
   const now = ctx.now();
@@ -191,6 +194,7 @@ export async function listMine(
       kind: deal.kind,
       hasMoney: needsPayout(deal),
       hasAddress: addressed.has(deal.id),
+      latestShipment: shipped.get(deal.id) ?? null,
       applicantCount,
       pendingRecord: dueStage !== null && awaiting.has(`${deal.id}:${dueStage}`),
     });

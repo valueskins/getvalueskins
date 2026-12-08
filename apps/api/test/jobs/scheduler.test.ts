@@ -21,10 +21,11 @@ const EXPECTED: Record<string, string> = {
   cleanup: '30 8 * * *',
   'shipping-address-sweep': '45 8 * * *',
   'shipping-address-reminder': '0 10 * * *',
+  'shipping-overdue': '0 10 * * *',
 };
 
 describe('job registry', () => {
-  it('has the ten jobs with the SPEC 14 schedules', () => {
+  it('has the eleven jobs with the SPEC 14 schedules', () => {
     expect(Object.fromEntries(JOBS.map((j) => [j.name, j.schedule]))).toEqual(EXPECTED);
   });
 

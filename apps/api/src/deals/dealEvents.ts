@@ -39,6 +39,33 @@ export async function recordPaymentEvent(
 }
 
 /**
+ * The deal event for a shipment that was recorded or marked not received, written in the transaction of
+ * that change. The status did not move. Metadata holds the shipment's id only: never the address.
+ */
+export async function recordShipmentEvent(
+  tx: Tx,
+  input: {
+    dealId: string;
+    status: DealStatus;
+    kind: 'SHIPMENT_RECORDED' | 'SHIPMENT_NOT_RECEIVED';
+    shipmentId: string;
+    /** The brand that recorded it, or the creator that said it did not arrive. */
+    actorId: string;
+    note?: string | null;
+  },
+): Promise<void> {
+  await tx.insert(dealEvents).values({
+    dealId: input.dealId,
+    fromStatus: input.status,
+    toStatus: input.status,
+    actorId: input.actorId,
+    actorType: 'USER',
+    note: input.note ?? null,
+    metadata: { kind: input.kind, shipmentId: input.shipmentId },
+  });
+}
+
+/**
  * The fee was captured, but the deal had already changed, so the payment was kept without moving
  * the deal (SPEC 7.3). Written in the transaction that records the capture, once per payment; the
  * verify route finds it to answer FEE_CAPTURED_DEAL_CHANGED. Metadata holds ids only.
