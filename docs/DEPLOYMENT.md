@@ -557,7 +557,9 @@ While payments are `off` in production, the Razorpay variables can be left out. 
 
 To open posting, set `DEAL_POSTING_MODE=admins`, check with an admin, then `on`, and restart each time. Until it is `on`, brands see a banner and the Publish button says why it is off.
 
-**Barter deals.** `BARTER_DEALS_MODE` takes the same values and defaults: `off` in production, `on` elsewhere. Leave it `off` in production until the founders switch it on, after the barter screens and the steps after the fee are built.
+**Barter deals.** `BARTER_DEALS_MODE` takes the same values and defaults: `off` in production, `on` elsewhere. Leave it `off` in production until the founders switch it on; the steps are in SPEC 22. The switch does not close the fee of a barter deal that is already confirmed: that follows `PAYMENTS_MODE`.
+
+**Releasing the barter records and admin pages.** No migration or environment variable. Deploy the API first, then the web: the new owner and admin screens read fields only the new API sends.
 
 **Releasing returns.** Migration 0022 adds the `deal_returns` table; no new environment variable. Production is migrated by hand (section 21.4): run `pnpm db:migrate` before the new API is deployed, or it will not start.
 
@@ -571,7 +573,7 @@ To open posting, set `DEAL_POSTING_MODE=admins`, check with an admin, then `on`,
 
 Keep a copy of each value in the company's password manager. If it is lost or changed, stored addresses cannot be read again and creators must enter them again.
 
-**Releasing the barter deal states.** Migration 0019 only adds the status `PRODUCT_RECEIVED`. Run `pnpm db:migrate` before deploying the API (section 21.4): the API refuses to start otherwise. PostgreSQL cannot remove an enum value, so a rollback keeps it; the earlier API starts with a warning, and no deal can be in the new status while the barter fee is closed. No environment variable changes.
+**Releasing the barter deal states.** Migration 0019 only adds the status `PRODUCT_RECEIVED`. Run `pnpm db:migrate` before deploying the API (section 21.4): the API refuses to start otherwise. PostgreSQL cannot remove an enum value, so a rollback keeps it; the earlier API starts with a warning, and no deal can be in the new status while barter deals have never been open. No environment variable changes.
 
 **Releasing the barter deal page.** Release the API and the web in the same window, API first: the web shows the new "Change" address action and the ship-by and receipt dates the API now sends. No migration or environment variable of its own. To see each step on a development database, `pnpm db:seed` adds one deal at every step after the fee (titles starting "Seed barter:", between the seeded `brand_one` and `creator_one`) when `SHIPPING_ADDRESS_ENCRYPTION_KEY` is set; the API must run with the same key.
 
