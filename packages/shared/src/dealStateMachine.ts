@@ -1,4 +1,4 @@
-import type { DealKind } from './enums.js';
+import type { DealKind, ShipmentStatus } from './enums.js';
 
 export const DEAL_STATUSES = [
   'DRAFT',
@@ -174,5 +174,31 @@ export function contentOverdue(deal: ContentOverdueInput, now: Date): boolean {
   return (
     CONTENT_OVERDUE_STATUSES[deal.kind ?? 'PAID'].includes(deal.status) &&
     now.getTime() > endOfDayIST(deal.contentUploadDeadline).getTime()
+  );
+}
+
+export interface ShippingOverdueInput {
+  status: DealStatus;
+  /** Set when the creator first gives an address; null before that. */
+  shipByDate: string | null;
+  /** `PAID` when missing. */
+  kind?: DealKind;
+  /** The status of the deal's latest shipment; missing or null when none is recorded. */
+  latestShipment?: ShipmentStatus | null;
+}
+
+/**
+ * The brand has not shipped in time (docs/BARTER_PLAN.md section 4 step 7): a products deal past its
+ * ship-by date with no shipment waiting for the creator and none received. A received shipment moves
+ * the deal on, so the status already covers it.
+ */
+export function shippingOverdue(deal: ShippingOverdueInput, now: Date): boolean {
+  return (
+    deal.kind === 'BARTER_PRODUCTS' &&
+    deal.status === 'COMMISSION_PAID' &&
+    deal.shipByDate !== null &&
+    deal.latestShipment !== 'AWAITING_CONFIRMATION' &&
+    deal.latestShipment !== 'RECEIVED' &&
+    now.getTime() > endOfDayIST(deal.shipByDate).getTime()
   );
 }

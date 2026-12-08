@@ -8,7 +8,7 @@ import {
   PRODUCT_QUANTITY_MAX,
   SHIP_WITHIN_DAYS_MAX,
 } from '../config.js';
-import { DEAL_KINDS, PRODUCT_DISPOSITIONS } from '../enums.js';
+import { DEAL_KINDS, PRODUCT_DISPOSITIONS, SHIPMENT_STATUSES } from '../enums.js';
 import {
   INDIAN_STATES_AND_UNION_TERRITORIES,
   PIN_CODE_REGEX,
@@ -146,6 +146,25 @@ export const shipmentNotReceivedSchema = z
   .strict();
 
 export type ShipmentNotReceivedInput = z.infer<typeof shipmentNotReceivedSchema>;
+
+/** POST /shipments/:id/received takes no body. */
+export const shipmentReceivedSchema = z.object({}).strict();
+
+/** A shipment as the brand, the confirmed creator and admins see it. It never holds the address. */
+export const shipmentViewSchema = z.object({
+  id: z.string(),
+  courierName: z.string(),
+  trackingId: z.string(),
+  recordedAt: z.string(),
+  receivedAt: z.string().nullable(),
+  disputedAt: z.string().nullable(),
+  disputeReason: z.string().nullable(),
+  status: z.enum(SHIPMENT_STATUSES),
+});
+
+export type ShipmentView = z.infer<typeof shipmentViewSchema>;
+
+export const shipmentResponseSchema = z.object({ shipment: shipmentViewSchema });
 
 // ---- Reading the shipping address ----
 

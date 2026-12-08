@@ -301,3 +301,15 @@ export const ADDRESS_LOCKED_BY_SHIPMENT =
 export const ADDRESS_ALREADY_SAVED =
   'Your address is saved. You can change it until the brand ships the products.';
 export const ADDRESS_CANNOT_BE_SAVED = 'Addresses cannot be saved right now. Please try later.';
+
+// Shipments on a products deal (docs/BARTER_PLAN.md section 4).
+export const NO_ADDRESS_TO_SHIP_TO = 'The creator has not added a shipping address yet.';
+export const SHIPMENT_WAITING_FOR_CREATOR =
+  'A shipment is recorded and waits for the creator to confirm it arrived.';
+export const NO_SHIPMENT_TO_CONFIRM = 'There is no shipment waiting for you to confirm.';
+export const SHIPMENT_NOT_NEEDED = 'This deal does not ship products.';
+export const SHIPMENT_NOT_ALLOWED_NOW =
+  'Products can be shipped only after the ValueSkins fee is paid and before the creator receives them.';
+export const SHIPMENT_ALREADY_DECIDED =
+  'This shipment was already confirmed or marked as not received.';
+export const SHIPMENT_DEAL_CHANGED = 'The deal is no longer waiting for these products.';

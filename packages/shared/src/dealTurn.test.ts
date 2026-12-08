@@ -6,6 +6,8 @@ import { DEAL_STATUSES, type DealStatus } from './dealStateMachine.js';
 
 const DOING = new Set([
   'ENTER_ADDRESS',
+  'SHIP_PRODUCTS',
+  'CONFIRM_PRODUCTS_RECEIVED',
   'PUBLISH',
   'CONFIRM_CREATOR',
   'PAY_COMMISSION',
@@ -222,8 +224,47 @@ describe('the shipping address on a products deal', () => {
       hasAddress,
     });
 
-  it('is the creator turn until it is given, then nobody has to act', () => {
+  it('is the creator turn until it is given, then the brand ships', () => {
     expect(at(false)).toEqual({ nextStep: 'ENTER_ADDRESS', actor: 'CREATOR' });
-    expect(at(true)).toEqual({ nextStep: null, actor: null });
+    expect(at(true)).toEqual({ nextStep: 'SHIP_PRODUCTS', actor: 'BRAND' });
+  });
+
+  it.each([
+    [false, null],
+    [true, null],
+    [true, 'AWAITING_CONFIRMATION'],
+    [true, 'NOT_RECEIVED'],
+  ] as const)('the turn and the actions agree: address %s, shipment %s', (hasAddress, latest) => {
+    const turn = computeDealTurn({
+      status: 'COMMISSION_PAID',
+      kind: 'BARTER_PRODUCTS',
+      applicantCount: 1,
+      pendingRecord: false,
+      hasAddress,
+      latestShipment: latest,
+    });
+    const doing = (viewer: DealActionsInput['viewer']) =>
+      computeDealActions({
+        status: 'COMMISSION_PAID',
+        kind: 'BARTER_PRODUCTS',
+        viewer,
+        hasAddress,
+        latestShipment: latest,
+        applicationsOpen: false,
+        applicationCount: 1,
+        hasApplied: false,
+        payoutSet: true,
+        uploadCount: 0,
+        hasCreator: true,
+        creatorPayout: 'SET',
+        hasOpenDispute: false,
+        pendingRecord: false,
+        hasBilling: true,
+        publishIssues: [],
+        paymentsOpen: true,
+        postingOpen: true,
+      }).some((a) => a.enabled && DOING.has(a.action));
+    expect(doing('BRAND_OWNER')).toBe(isYourTurn(turn, 'BRAND'));
+    expect(doing('CONFIRMED_CREATOR')).toBe(isYourTurn(turn, 'CREATOR'));
   });
 });

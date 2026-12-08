@@ -16,6 +16,10 @@ import {
   PAYMENTS_NOT_OPEN,
   POSTING_NOT_OPEN,
   ADDRESS_ALREADY_SAVED,
+  ADDRESS_LOCKED_BY_SHIPMENT,
+  NO_ADDRESS_TO_SHIP_TO,
+  NO_SHIPMENT_TO_CONFIRM,
+  SHIPMENT_WAITING_FOR_CREATOR,
 } from './copy.js';
 import { computeDealActions, disputeAllowed, type DealActionsInput } from './dealActions.js';
 import { DEAL_STATUSES, type DealStatus } from './dealStateMachine.js';
@@ -413,6 +417,63 @@ describe('ENTER_ADDRESS', () => {
     expect(creator({ kind: 'PAID' })).toBeUndefined();
     for (const status of DEAL_STATUSES.filter((s) => s !== 'COMMISSION_PAID')) {
       expect(creator({ status })).toBeUndefined();
+    }
+  });
+});
+
+describe('shipping actions on a products deal', () => {
+  const at = (viewer: DealActionsInput['viewer'], overrides: Partial<DealActionsInput> = {}) =>
+    summary({
+      status: 'COMMISSION_PAID',
+      kind: 'BARTER_PRODUCTS',
+      viewer,
+      hasAddress: true,
+      ...overrides,
+    });
+  const find = (list: ReturnType<typeof at>, name: string) =>
+    list.find(([action]) => action === name);
+
+  it('lets the brand ship once there is an address and nothing waits', () => {
+    const ship = (overrides: Partial<DealActionsInput>) =>
+      find(at('BRAND_OWNER', overrides), 'SHIP_PRODUCTS');
+    expect(ship({})).toEqual(['SHIP_PRODUCTS', true, null]);
+    expect(ship({ latestShipment: 'NOT_RECEIVED' })).toEqual(['SHIP_PRODUCTS', true, null]);
+    expect(ship({ hasAddress: false })).toEqual(['SHIP_PRODUCTS', false, NO_ADDRESS_TO_SHIP_TO]);
+    expect(ship({ latestShipment: 'AWAITING_CONFIRMATION' })).toEqual([
+      'SHIP_PRODUCTS',
+      false,
+      SHIPMENT_WAITING_FOR_CREATOR,
+    ]);
+  });
+
+  it('lets the creator confirm only a shipment that waits', () => {
+    const confirm = (latestShipment: DealActionsInput['latestShipment']) =>
+      find(at('CONFIRMED_CREATOR', { latestShipment }), 'CONFIRM_PRODUCTS_RECEIVED');
+    expect(confirm('AWAITING_CONFIRMATION')).toEqual(['CONFIRM_PRODUCTS_RECEIVED', true, null]);
+    for (const latest of [null, 'NOT_RECEIVED'] as const) {
+      expect(confirm(latest)).toEqual(['CONFIRM_PRODUCTS_RECEIVED', false, NO_SHIPMENT_TO_CONFIRM]);
+    }
+  });
+
+  it('fixes the address once anything was shipped', () => {
+    expect(
+      find(at('CONFIRMED_CREATOR', { latestShipment: 'NOT_RECEIVED' }), 'ENTER_ADDRESS'),
+    ).toEqual(['ENTER_ADDRESS', false, ADDRESS_LOCKED_BY_SHIPMENT]);
+  });
+
+  it('lists neither on another kind or another status', () => {
+    for (const viewer of ['BRAND_OWNER', 'CONFIRMED_CREATOR'] as const) {
+      const lists = [
+        at(viewer, { kind: 'BARTER_LOCATION' }),
+        at(viewer, { kind: 'PAID' }),
+        ...DEAL_STATUSES.filter((s) => s !== 'COMMISSION_PAID').map((status) =>
+          at(viewer, { status }),
+        ),
+      ];
+      for (const list of lists) {
+        expect(find(list, 'SHIP_PRODUCTS')).toBeUndefined();
+        expect(find(list, 'CONFIRM_PRODUCTS_RECEIVED')).toBeUndefined();
+      }
     }
   });
 });

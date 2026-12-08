@@ -16,11 +16,15 @@ import {
   UPLOAD_LIMIT_REACHED,
   UPLOAD_AFTER_PRODUCTS_RECEIVED,
   ADDRESS_ALREADY_SAVED,
+  ADDRESS_LOCKED_BY_SHIPMENT,
+  NO_ADDRESS_TO_SHIP_TO,
+  NO_SHIPMENT_TO_CONFIRM,
+  SHIPMENT_WAITING_FOR_CREATOR,
 } from './copy.js';
 import { MAX_CONTENT_UPLOADS_PER_DEAL } from './config.js';
 import { canTransition, type DealStatus } from './dealStateMachine.js';
 import { dueStageFor } from './dealTurn.js';
-import type { DealKind } from './enums.js';
+import type { DealKind, ShipmentStatus } from './enums.js';
 
 /** Actions that have an endpoint today. */
 export const DEAL_ACTIONS = [
@@ -35,6 +39,8 @@ export const DEAL_ACTIONS = [
   'PAY_FINAL',
   'CONFIRM_PAYMENT_RECEIVED',
   'ENTER_ADDRESS',
+  'SHIP_PRODUCTS',
+  'CONFIRM_PRODUCTS_RECEIVED',
   'UPLOAD_CONTENT',
   'SEND_FEEDBACK',
   'APPROVE',
@@ -94,6 +100,8 @@ export interface DealActionsInput {
   needsPayout?: boolean;
   /** Products deal: the creator has given a shipping address. False when missing. */
   hasAddress?: boolean;
+  /** Products deal: the status of the latest shipment; missing or null when none is recorded. */
+  latestShipment?: ShipmentStatus | null;
 }
 
 function isBarter(input: DealActionsInput): boolean {
@@ -165,6 +173,7 @@ function brandActions(input: DealActionsInput): DealActionState[] {
 
   const actions: DealActionState[] = [];
   if (status === 'CONFIRMED') actions.push(feeAction(input));
+  if (awaitsProducts(input)) actions.push(shipAction(input));
   const stage = dueStage(input);
   if (stage) actions.push(payAction(stage === 'ADVANCE' ? 'PAY_ADVANCE' : 'PAY_FINAL', input));
   if (status === 'CONTENT_UPLOADED') actions.push(on('SEND_FEEDBACK'), on('APPROVE'));
@@ -181,6 +190,24 @@ function brandActions(input: DealActionsInput): DealActionState[] {
     actions.push(off('CANCEL', CANCELLATION_NOT_POSSIBLE_AFTER_FEE));
   }
   return actions;
+}
+
+/** The fee is paid on a products deal and the creator has not received the products. */
+function awaitsProducts(input: DealActionsInput): boolean {
+  return input.status === 'COMMISSION_PAID' && input.kind === 'BARTER_PRODUCTS';
+}
+
+function shipAction(input: DealActionsInput): DealActionState {
+  if (input.latestShipment === 'AWAITING_CONFIRMATION') {
+    return off('SHIP_PRODUCTS', SHIPMENT_WAITING_FOR_CREATOR);
+  }
+  return input.hasAddress ? on('SHIP_PRODUCTS') : off('SHIP_PRODUCTS', NO_ADDRESS_TO_SHIP_TO);
+}
+
+/** A recorded shipment, received or not, fixes the address (docs/BARTER_PLAN.md section 4). */
+function addressAction(input: DealActionsInput): DealActionState {
+  if (input.latestShipment) return off('ENTER_ADDRESS', ADDRESS_LOCKED_BY_SHIPMENT);
+  return input.hasAddress ? off('ENTER_ADDRESS', ADDRESS_ALREADY_SAVED) : on('ENTER_ADDRESS');
 }
 
 /** The direct payment the deal is waiting for: none on a barter deal with no money. */
@@ -227,9 +254,12 @@ function confirmedCreatorActions(input: DealActionsInput): DealActionState[] {
         : on('UPLOAD_CONTENT'),
     ];
   }
-  if (input.status === 'COMMISSION_PAID' && input.kind === 'BARTER_PRODUCTS') {
+  if (awaitsProducts(input)) {
     return [
-      input.hasAddress ? off('ENTER_ADDRESS', ADDRESS_ALREADY_SAVED) : on('ENTER_ADDRESS'),
+      addressAction(input),
+      input.latestShipment === 'AWAITING_CONFIRMATION'
+        ? on('CONFIRM_PRODUCTS_RECEIVED')
+        : off('CONFIRM_PRODUCTS_RECEIVED', NO_SHIPMENT_TO_CONFIRM),
       off('UPLOAD_CONTENT', UPLOAD_AFTER_PRODUCTS_RECEIVED),
     ];
   }

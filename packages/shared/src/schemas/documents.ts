@@ -41,11 +41,13 @@ export const dealEmailListResponseSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 
-/** What a deal event is: a status change, or a payment record that left the status as it was. */
+/** What a deal event is: a status change, or a payment or shipment record that left the status as it was. */
 export const DEAL_EVENT_KINDS = [
   'TRANSITION',
   'PAYMENT_RECORDED',
   'PAYMENT_NOT_RECEIVED',
+  'SHIPMENT_RECORDED',
+  'SHIPMENT_NOT_RECEIVED',
   /** The fee was captured after the deal had changed: kept, not applied, refunded by hand (SPEC 7.3). */
   'FEE_CAPTURED_DEAL_CHANGED',
   /** A second payment was captured on an order that was already paid: kept apart, refunded by hand (SPEC 7.3). */
@@ -62,7 +64,7 @@ export const EVENT_ACTOR_ROLES = ['BRAND', 'CREATOR', 'ADMIN', 'SYSTEM'] as cons
 export const dealEventSchema = z.object({
   id: z.string(),
   kind: z.enum(DEAL_EVENT_KINDS),
-  /** For a payment record both are the status the deal was in. */
+  /** For a payment or shipment record both are the status the deal was in. */
   fromStatus: z.enum(DEAL_STATUSES),
   toStatus: z.enum(DEAL_STATUSES),
   actor: z.object({

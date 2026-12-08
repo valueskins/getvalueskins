@@ -55,6 +55,10 @@ export type ProductDisposition = (typeof PRODUCT_DISPOSITIONS)[number];
 export const DISPUTE_STATUSES = ['OPEN', 'RESOLVED'] as const;
 export type DisputeStatus = (typeof DISPUTE_STATUSES)[number];
 
+/** Where a shipment of products stands (docs/BARTER_PLAN.md section 4). */
+export const SHIPMENT_STATUSES = ['AWAITING_CONFIRMATION', 'RECEIVED', 'NOT_RECEIVED'] as const;
+export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
+
 // SPEC 8 templates, plus "Your sign-in code" (V0_LAUNCH 2.1 email-code login), the owner login code (SPEC 12a)
 // and the two launch notices.
 export const EMAIL_TEMPLATES = [
@@ -84,6 +88,10 @@ export const EMAIL_TEMPLATES = [
   'DIRECT_PAYMENT_CONFIRM_REMINDER',
   'SHIPPING_ADDRESS_REMINDER',
   'SHIPPING_ADDRESS_ADDED',
+  'PRODUCTS_SHIPPED',
+  'PRODUCTS_RECEIVED',
+  'PRODUCTS_NOT_RECEIVED',
+  'SHIPPING_OVERDUE_REMINDER',
   'ADMIN_ALERT',
   'SIGN_IN_CODE',
   'OWNER_LOGIN_CODE',
