@@ -56,6 +56,8 @@ export {
   type ProductDisposition,
   SHIPMENT_STATUSES,
   type ShipmentStatus,
+  RETURN_STATUSES,
+  type ReturnStatus,
   EMAIL_TEMPLATES,
   type EmailTemplate,
 } from './enums.js';

@@ -1,5 +1,5 @@
 import type { DealStatus } from './dealStateMachine.js';
-import type { DealKind, DirectPaymentStage, ShipmentStatus } from './enums.js';
+import type { DealKind, DirectPaymentStage, ReturnStatus, ShipmentStatus } from './enums.js';
 
 /**
  * What has to happen next on a deal, whoever the viewer is. `WAIT_FOR_APPLICANTS` has no actor:
@@ -18,6 +18,8 @@ export const DEAL_NEXT_STEPS = [
   'UPLOAD_CONTENT',
   'REVIEW_CONTENT',
   'PAY_FINAL',
+  'RECORD_RETURN',
+  'CONFIRM_RETURN',
 ] as const;
 
 export type DealNextStep = (typeof DEAL_NEXT_STEPS)[number];
@@ -52,6 +54,17 @@ export interface DealTurnInput {
   hasAddress?: boolean;
   /** Products deal: the status of the latest shipment; missing or null when none is recorded. */
   latestShipment?: ShipmentStatus | null;
+  /** Products deal marked "return": the products must come back. False when missing. */
+  mustReturn?: boolean;
+  /** The status of the latest return; missing or null when none is recorded. */
+  latestReturn?: ReturnStatus | null;
+  /** The creator has confirmed the final payment, on a deal still waiting for the return. */
+  moneyConfirmed?: boolean;
+  /**
+   * Who is asking. It matters only while an approved deal waits for both the money and the return,
+   * when each side has something of its own to do.
+   */
+  viewer?: TurnActor;
 }
 
 export interface DealTurn {
@@ -103,15 +116,37 @@ export function computeDealTurn(input: DealTurnInput): DealTurn {
     case 'CONTENT_UPLOADED':
       return { nextStep: 'REVIEW_CONTENT', actor: 'BRAND' };
     case 'APPROVED':
-      // A barter deal with no money owes no payment.
-      if (input.hasMoney === false) return { nextStep: null, actor: null };
-      return input.pendingRecord
-        ? { nextStep: 'CONFIRM_PAYMENT', actor: 'CREATOR' }
-        : { nextStep: 'PAY_FINAL', actor: 'BRAND' };
+      return approvedTurn(input);
     case 'COMPLETED':
     case 'CANCELLED':
       return { nextStep: null, actor: null };
   }
+}
+
+/**
+ * After approval up to two things are open, in any order: the money and, on a "return" deal, the
+ * products. The viewer gets their own step, the money first; if they have none, the other side's.
+ */
+function approvedTurn(input: DealTurnInput): DealTurn {
+  const open: DealTurn[] = [];
+  // A barter deal with no money owes no payment.
+  if (input.hasMoney !== false && !input.moneyConfirmed) {
+    open.push(
+      input.pendingRecord
+        ? { nextStep: 'CONFIRM_PAYMENT', actor: 'CREATOR' }
+        : { nextStep: 'PAY_FINAL', actor: 'BRAND' },
+    );
+  }
+  if (input.mustReturn && input.latestReturn !== 'RETURNED') {
+    open.push(
+      input.latestReturn === 'AWAITING_CONFIRMATION'
+        ? { nextStep: 'CONFIRM_RETURN', actor: 'BRAND' }
+        : { nextStep: 'RECORD_RETURN', actor: 'CREATOR' },
+    );
+  }
+  return (
+    open.find((turn) => turn.actor === input.viewer) ?? open[0] ?? { nextStep: null, actor: null }
+  );
 }
 
 /** True when the viewer is the one who has to act next. */

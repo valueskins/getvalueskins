@@ -20,11 +20,14 @@ import {
   NO_ADDRESS_TO_SHIP_TO,
   NO_SHIPMENT_TO_CONFIRM,
   SHIPMENT_WAITING_FOR_CREATOR,
+  NO_RETURN_TO_CONFIRM,
+  RETURN_ALREADY_CONFIRMED,
+  RETURN_WAITING_FOR_BRAND,
 } from './copy.js';
 import { MAX_CONTENT_UPLOADS_PER_DEAL } from './config.js';
 import { canTransition, type DealStatus } from './dealStateMachine.js';
 import { dueStageFor } from './dealTurn.js';
-import type { DealKind, ShipmentStatus } from './enums.js';
+import type { DealKind, ReturnStatus, ShipmentStatus } from './enums.js';
 
 /** Actions that have an endpoint today. */
 export const DEAL_ACTIONS = [
@@ -41,6 +44,8 @@ export const DEAL_ACTIONS = [
   'ENTER_ADDRESS',
   'SHIP_PRODUCTS',
   'CONFIRM_PRODUCTS_RECEIVED',
+  'RECORD_RETURN',
+  'CONFIRM_RETURN',
   'UPLOAD_CONTENT',
   'SEND_FEEDBACK',
   'APPROVE',
@@ -102,6 +107,12 @@ export interface DealActionsInput {
   hasAddress?: boolean;
   /** Products deal: the status of the latest shipment; missing or null when none is recorded. */
   latestShipment?: ShipmentStatus | null;
+  /** Products deal marked "return": the products must come back. False when missing. */
+  mustReturn?: boolean;
+  /** The status of the latest return; missing or null when none is recorded. */
+  latestReturn?: ReturnStatus | null;
+  /** The creator has confirmed the final payment, on a deal that is still waiting for the return. */
+  moneyConfirmed?: boolean;
 }
 
 function isBarter(input: DealActionsInput): boolean {
@@ -177,6 +188,7 @@ function brandActions(input: DealActionsInput): DealActionState[] {
   const stage = dueStage(input);
   if (stage) actions.push(payAction(stage === 'ADVANCE' ? 'PAY_ADVANCE' : 'PAY_FINAL', input));
   if (status === 'CONTENT_UPLOADED') actions.push(on('SEND_FEEDBACK'), on('APPROVE'));
+  if (awaitsReturn(input)) actions.push(confirmReturnAction(input));
   if (status === 'OPEN') {
     actions.push(
       input.applicationCount > 0
@@ -210,9 +222,30 @@ function addressAction(input: DealActionsInput): DealActionState {
   return input.hasAddress ? off('ENTER_ADDRESS', ADDRESS_ALREADY_SAVED) : on('ENTER_ADDRESS');
 }
 
+/** Approved on a "return" deal: the products are due back, or were and the money is not confirmed. */
+function awaitsReturn(input: DealActionsInput): boolean {
+  return input.status === 'APPROVED' && input.mustReturn === true;
+}
+
+function recordReturnAction(input: DealActionsInput): DealActionState {
+  if (input.latestReturn === 'RETURNED') return off('RECORD_RETURN', RETURN_ALREADY_CONFIRMED);
+  if (input.latestReturn === 'AWAITING_CONFIRMATION') {
+    return off('RECORD_RETURN', RETURN_WAITING_FOR_BRAND);
+  }
+  return on('RECORD_RETURN');
+}
+
+function confirmReturnAction(input: DealActionsInput): DealActionState {
+  if (input.latestReturn === 'RETURNED') return off('CONFIRM_RETURN', RETURN_ALREADY_CONFIRMED);
+  return input.latestReturn === 'AWAITING_CONFIRMATION'
+    ? on('CONFIRM_RETURN')
+    : off('CONFIRM_RETURN', NO_RETURN_TO_CONFIRM);
+}
+
 /** The direct payment the deal is waiting for: none on a barter deal with no money. */
 function dueStage(input: DealActionsInput) {
   if (isBarter(input) && input.needsPayout === false) return null;
+  if (input.status === 'APPROVED' && input.moneyConfirmed) return null;
   return dueStageFor(input.status, input.kind);
 }
 
@@ -239,14 +272,17 @@ function creatorActions(input: DealActionsInput): DealActionState[] {
   return [on('APPLY')];
 }
 
+function confirmPaymentAction(input: DealActionsInput): DealActionState {
+  return input.pendingRecord
+    ? on('CONFIRM_PAYMENT_RECEIVED')
+    : off('CONFIRM_PAYMENT_RECEIVED', NO_PAYMENT_RECORDED_YET);
+}
+
 function confirmedCreatorActions(input: DealActionsInput): DealActionState[] {
-  if (dueStage(input)) {
-    return [
-      input.pendingRecord
-        ? on('CONFIRM_PAYMENT_RECEIVED')
-        : off('CONFIRM_PAYMENT_RECEIVED', NO_PAYMENT_RECORDED_YET),
-    ];
-  }
+  const actions: DealActionState[] = [];
+  if (dueStage(input)) actions.push(confirmPaymentAction(input));
+  if (awaitsReturn(input)) actions.push(recordReturnAction(input));
+  if (actions.length > 0) return actions;
   if (canTransition(input.status, 'CONTENT_UPLOADED', 'CREATOR', input.kind)) {
     return [
       input.uploadCount >= MAX_CONTENT_UPLOADS_PER_DEAL

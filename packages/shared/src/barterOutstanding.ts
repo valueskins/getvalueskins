@@ -1,3 +1,13 @@
+import type { DealKind, ProductDisposition } from './enums.js';
+
+/** The products must come back: only a products deal marked "return" (docs/BARTER_PLAN.md section 7). */
+export function mustReturnProducts(deal: {
+  kind: DealKind;
+  productDisposition: ProductDisposition | null;
+}): boolean {
+  return deal.kind === 'BARTER_PRODUCTS' && deal.productDisposition === 'RETURN';
+}
+
 /** What is still owed on an approved barter deal (docs/BARTER_PLAN.md section 6). */
 export type BarterOwed = 'PAYMENT' | 'RETURN';
 

@@ -7,6 +7,7 @@ import { CANCELLED_BY_ROLES, DEAL_KINDS, PRODUCT_DISPOSITIONS } from '../enums.j
 import {
   dealBarterDraftFieldsSchema,
   dealShippingAddressSchema,
+  returnViewSchema,
   shipmentViewSchema,
 } from './barter.js';
 import { MAX_BUDGET_RUPEES, dateStringSchema } from './common.js';
@@ -167,6 +168,8 @@ export const dealDetailSchema = dealSummarySchema.extend({
   shippingAddress: dealShippingAddressSchema.nullable().optional(),
   /** Products deal: every shipment, oldest first. For the parties and admins only. */
   shipments: z.array(shipmentViewSchema).optional(),
+  /** Products deal marked "return": every return, oldest first. For the parties and admins only. */
+  returns: z.array(returnViewSchema).optional(),
   /** The brand is past the ship-by date with nothing waiting for the creator. For the parties and admins only. */
   shippingOverdue: z.boolean().optional(),
 });

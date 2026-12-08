@@ -268,3 +268,56 @@ describe('the shipping address on a products deal', () => {
     expect(doing('CONFIRMED_CREATOR')).toBe(isYourTurn(turn, 'CREATOR'));
   });
 });
+
+describe('an approved deal that waits for a return (docs/BARTER_PLAN.md section 6)', () => {
+  const turn = (
+    viewer: 'BRAND' | 'CREATOR',
+    overrides: Partial<Parameters<typeof computeDealTurn>[0]> = {},
+  ) =>
+    computeDealTurn({
+      status: 'APPROVED',
+      kind: 'BARTER_PRODUCTS',
+      applicantCount: 1,
+      pendingRecord: false,
+      mustReturn: true,
+      viewer,
+      ...overrides,
+    });
+
+  it('gives each side its own step while both are open', () => {
+    expect(turn('BRAND')).toEqual({ nextStep: 'PAY_FINAL', actor: 'BRAND' });
+    expect(turn('CREATOR')).toEqual({ nextStep: 'RECORD_RETURN', actor: 'CREATOR' });
+    const waiting = { latestReturn: 'AWAITING_CONFIRMATION' } as const;
+    expect(turn('BRAND', waiting)).toEqual({ nextStep: 'PAY_FINAL', actor: 'BRAND' });
+    // The creator has nothing of their own, so both see the money first.
+    expect(turn('CREATOR', waiting)).toEqual({ nextStep: 'PAY_FINAL', actor: 'BRAND' });
+  });
+
+  it('puts the money first when one side has both', () => {
+    expect(turn('CREATOR', { pendingRecord: true })).toEqual({
+      nextStep: 'CONFIRM_PAYMENT',
+      actor: 'CREATOR',
+    });
+  });
+
+  it.each([{ moneyConfirmed: true }, { hasMoney: false }])(
+    'is the return alone with %o',
+    (done) => {
+      expect(turn('BRAND', done)).toEqual({ nextStep: 'RECORD_RETURN', actor: 'CREATOR' });
+      expect(turn('BRAND', { ...done, latestReturn: 'NOT_RECEIVED' }).nextStep).toBe(
+        'RECORD_RETURN',
+      );
+      expect(turn('CREATOR', { ...done, latestReturn: 'AWAITING_CONFIRMATION' })).toEqual({
+        nextStep: 'CONFIRM_RETURN',
+        actor: 'BRAND',
+      });
+    },
+  );
+
+  it('is the money alone once the products are back', () => {
+    expect(turn('CREATOR', { latestReturn: 'RETURNED' })).toEqual({
+      nextStep: 'PAY_FINAL',
+      actor: 'BRAND',
+    });
+  });
+});
