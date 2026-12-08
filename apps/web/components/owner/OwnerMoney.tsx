@@ -1,5 +1,6 @@
 'use client';
 
+import { DEAL_KINDS, DEAL_KIND_LABELS } from '@valueskins/shared';
 import type { OwnerSummaryMonth, OwnerSummaryResponse } from '@valueskins/shared';
 import { formatInr } from '@valueskins/shared';
 import { Money } from '@/components/ui/Money';
@@ -55,13 +56,18 @@ function Card({
   );
 }
 
+/** "Normal deal 3, At a location 1, Products shipped 0": the card's deals by kind. */
+function byKind(counts: OwnerSummaryResponse['cards']['dealsByKind']): string {
+  return DEAL_KINDS.map((k) => `${DEAL_KIND_LABELS[k]} ${formatCount(counts[k])}`).join(', ');
+}
+
 /** The money cards of SPEC 12a. Only what the creators earned is lime (DESIGN.md section 3). */
 export function OwnerCards({ cards }: { cards: OwnerSummaryResponse['cards'] }) {
   const cancelled = cards.cancelledAfterFeeCount;
   return (
     <>
       <dl className="owner-cards">
-        <Card label="Paid deals" hint="Deals whose ValueSkins fee was paid">
+        <Card label="Deals with fee paid" hint={byKind(cards.dealsByKind)}>
           {formatCount(cards.paidDeals)}
         </Card>
         <Card label="Total deal value" hint="The budgets of those deals">
@@ -85,10 +91,10 @@ export function OwnerCards({ cards }: { cards: OwnerSummaryResponse['cards'] }) 
         <Card label="Brands paid ValueSkins" hint="The fee with GST">
           <Money paise={cards.brandsPaidPaise} />
         </Card>
-        <Card label="Average deal budget" hint="Total deal value per paid deal">
+        <Card label="Average deal budget" hint="Total deal value per deal with fee paid">
           <Money paise={cards.averageBudgetPaise} />
         </Card>
-        <Card label="Average ValueSkins fee" hint="The fee with GST, per paid deal">
+        <Card label="Average ValueSkins fee" hint="The fee with GST, per deal with fee paid">
           <Money paise={cards.averageFeePaise} />
         </Card>
       </dl>
@@ -111,7 +117,7 @@ export function OwnerMonthTable({ months }: { months: OwnerSummaryMonth[] }) {
         <thead>
           <tr>
             <th scope="col">Month</th>
-            <th scope="col">Paid deals</th>
+            <th scope="col">Deals with fee paid</th>
             <th scope="col">Total deal value</th>
             <th scope="col">Creators earned</th>
             <th scope="col">Revenue</th>

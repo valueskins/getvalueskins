@@ -290,7 +290,7 @@ describe('the months file', () => {
     const t = table(await get('months'));
     expect(t.header).toEqual([
       'Month',
-      'Paid deals',
+      'Deals with fee paid',
       'Total deal value',
       'Creators earned',
       'Revenue',
@@ -299,7 +299,7 @@ describe('the months file', () => {
       'Net',
     ]);
     expect(t.rows.map((r) => r[0])).toEqual(['2026-10', '2026-09']);
-    expect(t.cell(t.rows[0]!, 'Paid deals')).toBe('1');
+    expect(t.cell(t.rows[0]!, 'Deals with fee paid')).toBe('1');
     expect(t.cell(t.rows[0]!, 'Total deal value')).toBe('20000.00');
     expect(t.cell(t.rows[1]!, 'Total deal value')).toBe('10000.00');
   });

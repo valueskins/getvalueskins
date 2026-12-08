@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DEAL_STATUSES } from '../dealStateMachine.js';
-import { INVOICE_KINDS } from '../enums.js';
+import { DEAL_KINDS, INVOICE_KINDS } from '../enums.js';
 import { isOwnerCalendarDate } from '../ownerRange.js';
 import { adminEmailSchema, adminPaymentSchema } from './admin.js';
 import { dealShippingAddressSchema } from './barter.js';
@@ -129,7 +129,14 @@ export type OwnerSeriesPoint = z.infer<typeof ownerSeriesPointSchema>;
 export const ownerSummaryResponseSchema = z.object({
   range: z.object({ from: z.string().nullable(), to: z.string().nullable() }),
   cards: z.object({
+    /** Deals whose ValueSkins fee was paid, of every kind. */
     paidDeals: z.number().int().nonnegative(),
+    /** The same deals by kind. The three add up to `paidDeals`. */
+    dealsByKind: z.object({
+      PAID: z.number().int().nonnegative(),
+      BARTER_LOCATION: z.number().int().nonnegative(),
+      BARTER_PRODUCTS: z.number().int().nonnegative(),
+    }),
     totalDealValuePaise: paise,
     creatorsEarnedPaise: paise,
     revenuePaise: paise,
@@ -219,6 +226,7 @@ export const ownerDealRowSchema = z.object({
     })
     .nullable(),
   applicationCount: z.number().int().nonnegative(),
+  kind: z.enum(DEAL_KINDS),
   /** A draft's budget may be empty, and its breakdown is empty until it is published. */
   budgetPaise: nullablePaise,
   creatorAmountPaise: nullablePaise,
@@ -268,7 +276,7 @@ export const ownerDealDetailResponseSchema = z.object({
   disputes: z.array(disputeViewSchema),
   emails: z.array(adminEmailSchema),
   events: z.array(dealEventSchema),
-  /** Products deals only, else null. Never the full address. Optional in the type until the web reads it. */
+  /** Products deals only, else null. Never the full address. */
   shippingAddress: dealShippingAddressSchema.nullable().optional(),
 });
 

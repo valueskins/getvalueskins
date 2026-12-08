@@ -128,6 +128,7 @@ describe('GET /api/owner/deals', () => {
       },
       creator: { username: 'testcreator', name: 'Test Creator' },
       applicationCount: 2,
+      kind: 'PAID',
       budgetPaise: paid.budgetPaise,
       creatorAmountPaise: paid.creatorAmountPaise,
       advancePaise: paid.advancePaise,

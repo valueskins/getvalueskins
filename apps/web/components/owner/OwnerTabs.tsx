@@ -121,7 +121,7 @@ function OwnerMoneySection({ range }: { range: OwnerDateRange | null }) {
           ))}
         </div>
       ) : data.cards.paidDeals === 0 ? (
-        <p className="owner-panel owner-empty">No paid deals in this range yet</p>
+        <p className="owner-panel owner-empty">No fees paid in this range yet</p>
       ) : (
         <>
           <OwnerCards cards={data.cards} />

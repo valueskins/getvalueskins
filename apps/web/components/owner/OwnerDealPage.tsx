@@ -1,7 +1,14 @@
 'use client';
 
-import type { AdminEmail, DisputeView, OwnerDealDetailResponse } from '@valueskins/shared';
+import {
+  BARTER_DEAL_LABEL,
+  DEAL_KIND_LABELS,
+  type AdminEmail,
+  type DisputeView,
+  type OwnerDealDetailResponse,
+} from '@valueskins/shared';
 import { DisputeBadge, FeeSection, roleWord } from '@/components/admin/AdminDealPage';
+import { MaskedAddressSection } from '@/components/deal/MaskedAddressSection';
 import { PaymentRecord } from '@/components/deal/PaymentRecord';
 import { Section } from '@/components/deal/Section';
 import { ActivitySection } from '@/components/deal/Sections';
@@ -33,8 +40,9 @@ function amount(paise: number | null, creator?: 'total' | 'advance' | 'final') {
   return paise === null ? 'Not set' : <Money paise={paise} creator={creator} />;
 }
 
-/** Everything the deal table row shows, as a list (SPEC 12a). */
+/** Everything the deal table row shows, as a list (SPEC 12a). A barter deal has no advance. */
 function DealFacts({ deal }: { deal: Detail['deal'] }) {
+  const barter = deal.kind !== 'PAID';
   return (
     <Section title="Deal" fold="never">
       <dl className="kv px-6 py-4">
@@ -55,16 +63,33 @@ function DealFacts({ deal }: { deal: Detail['deal'] }) {
             ? `${at(deal.creator.username)}${deal.creator.name ? `, ${deal.creator.name}` : ''}`
             : 'None yet'}
         </dd>
+        <dt>Deal type</dt>
+        <dd>
+          {barter
+            ? `${BARTER_DEAL_LABEL}, ${DEAL_KIND_LABELS[deal.kind]}`
+            : DEAL_KIND_LABELS[deal.kind]}
+        </dd>
         <dt>Applications</dt>
         <dd>{formatCount(deal.applicationCount)}</dd>
         <dt>Budget</dt>
         <dd>{amount(deal.budgetPaise)}</dd>
-        <dt>Creator amount</dt>
-        <dd>{amount(deal.creatorAmountPaise, 'total')}</dd>
-        <dt>Advance</dt>
-        <dd>{amount(deal.advancePaise, 'advance')}</dd>
-        <dt>Final</dt>
-        <dd>{amount(deal.finalPaise, 'final')}</dd>
+        {barter ? (
+          <>
+            <dt>Money for the creator</dt>
+            <dd>
+              {deal.creatorAmountPaise === 0 ? 'None' : amount(deal.creatorAmountPaise, 'total')}
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt>Creator amount</dt>
+            <dd>{amount(deal.creatorAmountPaise, 'total')}</dd>
+            <dt>Advance</dt>
+            <dd>{amount(deal.advancePaise, 'advance')}</dd>
+            <dt>Final</dt>
+            <dd>{amount(deal.finalPaise, 'final')}</dd>
+          </>
+        )}
         <dt>ValueSkins fee</dt>
         <dd>{amount(deal.commissionBasePaise)}</dd>
         <dt>GST</dt>
@@ -90,8 +115,12 @@ function DealFacts({ deal }: { deal: Detail['deal'] }) {
         <dd>{when(deal.confirmedAt)}</dd>
         <dt>Fee paid</dt>
         <dd>{when(deal.commissionPaidAt)}</dd>
-        <dt>Advance confirmed</dt>
-        <dd>{when(deal.advancePaidAt)}</dd>
+        {barter ? null : (
+          <>
+            <dt>Advance confirmed</dt>
+            <dd>{when(deal.advancePaidAt)}</dd>
+          </>
+        )}
         <dt>Completed</dt>
         <dd>{when(deal.completedAt)}</dd>
         <dt>Invoices</dt>
@@ -99,7 +128,8 @@ function DealFacts({ deal }: { deal: Detail['deal'] }) {
           {deal.invoices.length
             ? deal.invoices.map((i) => (
                 <span key={i.number} className="block">
-                  {INVOICE_LABEL[i.kind]}: <span className="t-mono">{i.number}</span>
+                  {`${barter && i.kind === 'FINAL_PAYMENT_RECORD' ? 'Payment record' : INVOICE_LABEL[i.kind]}: `}
+                  <span className="t-mono">{i.number}</span>
                 </span>
               ))
             : 'None'}
@@ -118,7 +148,14 @@ function UpiSection({ detail }: { detail: Detail }) {
       footer="Paid directly by the brand to the creator by UPI. ValueSkins did not receive or hold this money."
     >
       {detail.directPayments.length ? (
-        detail.directPayments.map((r) => <PaymentRecord key={r.id} record={r} viewer="other" />)
+        detail.directPayments.map((r) => (
+          <PaymentRecord
+            key={r.id}
+            record={r}
+            viewer="other"
+            barter={detail.deal.kind !== 'PAID'}
+          />
+        ))
       ) : (
         <p className="sec-empty">No UPI payments recorded yet.</p>
       )}
@@ -251,6 +288,7 @@ function OwnerDealView({ detail }: { detail: Detail }) {
         <DealFacts deal={deal} />
         <FeeSection payments={detail.payments} fold="never" />
         <UpiSection detail={detail} />
+        <MaskedAddressSection address={detail.shippingAddress} fold="never" />
         <ContentSection detail={detail} />
         <DisputesSection disputes={detail.disputes} />
         <EmailsSection emails={detail.emails} />

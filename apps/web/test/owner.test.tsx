@@ -16,6 +16,7 @@ const EMPTY_SUMMARY = {
   range: { from: null, to: null },
   cards: {
     paidDeals: 0,
+    dealsByKind: { PAID: 0, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
     totalDealValuePaise: 0,
     creatorsEarnedPaise: 0,
     revenuePaise: 0,
