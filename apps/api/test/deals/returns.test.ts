@@ -409,7 +409,7 @@ describe('authorization', () => {
     expect((await send(undefined, deal.id)).status).toBe(401);
     expect((await send(brand.cookie, deal.id)).status).toBe(403);
     expect((await send(other.cookie, deal.id)).status).toBe(404);
-    expect((await send(admin.cookie, deal.id)).status).not.toBe(201);
+    expect((await send(admin.cookie, deal.id)).status).toBe(403);
     expect((await send(other.cookie, 'not-an-id')).status).toBe(404);
     expect(await rows()).toHaveLength(0);
   });
@@ -418,10 +418,12 @@ describe('authorization', () => {
     const parties = await setup();
     const id = await sent(parties);
     const otherBrand = await brandWithBilling();
+    const admin = await adminUser();
     for (const decide of [confirm, (c: string | undefined, r: string) => refuse(c, r)]) {
       expect((await decide(undefined, id)).status).toBe(401);
       expect((await decide(parties.creator.cookie, id)).status).toBe(403);
       expect((await decide(otherBrand.cookie, id)).status).toBe(404);
+      expect((await decide(admin.cookie, id)).status).toBe(403);
     }
     expect((await confirm(otherBrand.cookie, 'not-an-id')).status).toBe(404);
     expect((await rows())[0]).toMatchObject({ returnedAt: null, disputedAt: null });
