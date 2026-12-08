@@ -131,7 +131,7 @@ describe('the full path', () => {
     });
     const waiting = await detail(creator.cookie, deal.id);
     expect(action(waiting, 'CONFIRM_PRODUCTS_RECEIVED')).toMatchObject({ enabled: true });
-    expect(action(waiting, 'ENTER_ADDRESS')).toMatchObject({
+    expect(action(waiting, 'CHANGE_ADDRESS')).toMatchObject({
       enabled: false,
       reason: ADDRESS_LOCKED_BY_SHIPMENT,
     });
@@ -148,6 +148,7 @@ describe('the full path', () => {
       receivedAt: clock.toISOString(),
     });
     expect(res.body.deal.status).toBe('PRODUCT_RECEIVED');
+    expect(res.body.deal.productReceivedAt).toBe(clock.toISOString());
     expect(action(res.body.deal, 'UPLOAD_CONTENT')).toMatchObject({ enabled: true });
     expect(await dealRow(deal.id)).toMatchObject({
       status: 'PRODUCT_RECEIVED',

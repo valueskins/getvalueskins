@@ -1,5 +1,4 @@
 import {
-  ADDRESS_ALREADY_SAVED,
   ADDRESS_CANNOT_BE_SAVED,
   ADDRESS_LOCKED_BY_SHIPMENT,
   ADDRESS_NOT_ALLOWED_NOW,
@@ -387,10 +386,14 @@ describe('the creator action and the turn', () => {
     expect(await mine(creator.cookie)).toMatchObject({ nextStep: 'ENTER_ADDRESS', yourTurn: true });
 
     await save(creator.cookie, deal.id);
-    expect(enter(await detail(creator.cookie, deal.id))).toMatchObject({
-      enabled: false,
-      reason: ADDRESS_ALREADY_SAVED,
-    });
+    const saved = await detail(creator.cookie, deal.id);
+    expect(enter(saved)).toBeUndefined();
+    expect(
+      saved.allowedActions.find((a: { action: string }) => a.action === 'CHANGE_ADDRESS'),
+    ).toMatchObject({ enabled: true });
+    // The ship-by date is for the parties of a products deal, and never part of the address.
+    expect((await detail(brand.cookie, deal.id)).shipByDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(saved.productReceivedAt).toBeNull();
     expect(await mine(creator.cookie)).toMatchObject({
       nextStep: 'SHIP_PRODUCTS',
       yourTurn: false,

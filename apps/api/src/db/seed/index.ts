@@ -7,7 +7,8 @@ import { shippingKey } from '../../shipping/encryption.js';
 import {
   insertBarterSeedDeals,
   insertDealAtCheckpoint,
-  insertSeedAddressDeal,
+  insertSeedBarterStep,
+  SEED_BARTER_STEPS,
   SEED_DEAL_STATUSES,
 } from './dealMatrix.js';
 
@@ -165,18 +166,18 @@ export async function seed(options: SeedOptions = {}): Promise<void> {
   });
 
   const key = shippingKey({ SHIPPING_ADDRESS_ENCRYPTION_KEY: options.shippingAddressKey ?? '' });
-  const [addressCreatorId] = activeCreatorIds;
-  if (key && addressCreatorId) {
-    for (const [offset, stage] of (['SHIPPED', 'RETURNING'] as const).entries()) {
-      await insertSeedAddressDeal(db, {
+  const [stepCreatorId] = activeCreatorIds;
+  if (key && stepCreatorId) {
+    for (const [offset, step] of SEED_BARTER_STEPS.entries()) {
+      await insertSeedBarterStep(db, {
         // After the matrix and the four barter drafts and open deals.
         index: SEED_DEAL_STATUSES.length + 4 + offset,
         brandId: barterBrandId,
-        creatorId: addressCreatorId,
+        creatorId: stepCreatorId,
         applicationDeadline: '2026-11-01',
         company: options.company ?? DEFAULT_SEED_COMPANY,
         key,
-        stage,
+        step,
       });
     }
   }
