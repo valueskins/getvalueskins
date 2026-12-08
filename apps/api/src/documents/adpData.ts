@@ -13,7 +13,6 @@ import {
   contentUploads,
   dealEvents,
   dealProducts,
-  dealShippingAddresses,
   deals,
   invoices,
   payments,
@@ -26,6 +25,7 @@ import type { Deal } from '../deals/stateMachine.js';
 import { listDirectPaymentRows, toDirectPaymentView } from '../directPayments/view.js';
 import { listReturns } from '../shipping/returnView.js';
 import { listShipments } from '../shipping/shipmentView.js';
+import { shippingPlace } from '../shipping/view.js';
 
 export interface AdpParty {
   username: string;
@@ -178,12 +178,6 @@ export async function loadAdpData(dealId: string): Promise<AdpData> {
     .from(dealProducts)
     .where(eq(dealProducts.dealId, dealId))
     .orderBy(asc(dealProducts.position));
-  // Only the plain columns are read: the record never decrypts an address (BARTER_PLAN section 8).
-  const [place] = await db
-    .select({ city: dealShippingAddresses.city, state: dealShippingAddresses.state })
-    .from(dealShippingAddresses)
-    .where(eq(dealShippingAddresses.dealId, dealId))
-    .limit(1);
 
   // The brand's billing as the fee's tax invoice froze it, so the deal record re-renders the same
   // after the brand deletes their account (DELETE /me removes brand_billing). Only a deal paid before
@@ -201,7 +195,7 @@ export async function loadAdpData(dealId: string): Promise<AdpData> {
       (billing ? { billingName: billing.billingName, gstin: billing.gstin } : null),
     creator,
     products,
-    creatorPlace: place ?? null,
+    creatorPlace: await shippingPlace(dealId),
     shipments: await listShipments(dealId),
     returns: await listReturns(dealId),
     invoices: {

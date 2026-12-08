@@ -58,6 +58,21 @@ function toSummary(env: ShippingKeyEnv, row: AddressRow | null): DealShippingAdd
   };
 }
 
+/**
+ * Where a deal's products went: the city and state only, for the deal record. Only the plain columns
+ * are read, so nothing is decrypted (BARTER_PLAN section 8).
+ */
+export async function shippingPlace(
+  dealId: string,
+): Promise<{ city: string; state: string } | null> {
+  const [row] = await db
+    .select({ city: dealShippingAddresses.city, state: dealShippingAddresses.state })
+    .from(dealShippingAddresses)
+    .where(eq(dealShippingAddresses.dealId, dealId))
+    .limit(1);
+  return row ?? null;
+}
+
 /** The masked form for a products deal, null for any other kind. */
 export async function shippingSummary(
   env: ShippingKeyEnv,
