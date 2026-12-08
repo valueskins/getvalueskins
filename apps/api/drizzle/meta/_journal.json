@@ -155,6 +155,13 @@
       "when": 1796719782997,
       "tag": "0021_young_sphinx",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796727492940,
+      "tag": "0022_overrated_ultragirl",
+      "breakpoints": true
     }
   ]
 }

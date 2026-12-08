@@ -110,3 +110,53 @@ export const dealShipments = pgTable(
     ),
   ],
 );
+
+/**
+ * Each time the creator sent the products back on a "return" deal (docs/BARTER_PLAN.md section 7). The
+ * same shape as a shipment, the other way round: the brand decides it once, returned or not received
+ * back, and it is never edited or deleted after that.
+ */
+export const dealReturns = pgTable(
+  'deal_returns',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    dealId: uuid('deal_id')
+      .notNull()
+      .references(() => deals.id, { onDelete: 'restrict' }),
+    courierName: varchar('courier_name', { length: COURIER_NAME_MAX }).notNull(),
+    trackingId: varchar('tracking_id', { length: 40 }).notNull(),
+    /** The creator who sent them back. */
+    recordedBy: uuid('recorded_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    recordedAt: time('recorded_at').notNull().defaultNow(),
+    returnedAt: time('returned_at'),
+    /** The brand that confirmed they came back. */
+    confirmedBy: uuid('confirmed_by').references(() => users.id, { onDelete: 'restrict' }),
+    disputedAt: time('disputed_at'),
+    disputeReason: text('dispute_reason'),
+  },
+  (t) => [
+    index('deal_returns_deal_id_idx').on(t.dealId),
+    index('deal_returns_recorded_by_idx').on(t.recordedBy),
+    index('deal_returns_confirmed_by_idx').on(t.confirmedBy),
+    // One live return per deal: neither confirmed nor marked not received.
+    uniqueIndex('deal_returns_one_live_per_deal_idx')
+      .on(t.dealId)
+      .where(sql`${t.returnedAt} is null and ${t.disputedAt} is null`),
+    check(
+      'deal_returns_not_returned_and_disputed_check',
+      sql`${t.returnedAt} is null or ${t.disputedAt} is null`,
+    ),
+    check(
+      'deal_returns_confirmed_by_check',
+      sql`(${t.confirmedBy} is null) = (${t.returnedAt} is null)`,
+    ),
+    check(
+      'deal_returns_dispute_reason_check',
+      sql`(${t.disputeReason} is null) = (${t.disputedAt} is null)`,
+    ),
+  ],
+);
