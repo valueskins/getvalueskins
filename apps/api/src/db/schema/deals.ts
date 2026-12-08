@@ -86,7 +86,7 @@ export const deals = pgTable(
     contentDueDays: integer('content_due_days'),
     /** When the brand ticked "I have read the Guide for brands". A trigger requires it at publish. */
     guideAcceptedAt: timestamp('guide_accepted_at', { withTimezone: true, mode: 'date' }),
-    // Not written yet (docs/BARTER_PLAN.md section 4).
+    // Products deals: the first address save sets the first, the creator's "received" the second.
     shipByDate: date('ship_by_date'),
     productReceivedAt: timestamp('product_received_at', { withTimezone: true, mode: 'date' }),
     contentLink: text('content_link'),

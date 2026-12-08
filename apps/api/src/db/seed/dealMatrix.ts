@@ -471,13 +471,17 @@ export async function insertSeedAddressDeal(
 
   const encrypt = (value: string) => encryptAddressField(value, input.key);
   // The brand has sent the products and the creator has not confirmed them yet.
-  await db.insert(dealShipments).values({
-    dealId: deal.id,
-    courierName: 'Delhivery',
-    trackingId: `SEED-${input.index}`,
-    recordedBy: input.brandId,
-    recordedAt: now,
-  });
+  const [shipment] = await db
+    .insert(dealShipments)
+    .values({
+      dealId: deal.id,
+      courierName: 'Delhivery',
+      trackingId: `SEED-${input.index}`,
+      recordedBy: input.brandId,
+      recordedAt: now,
+    })
+    .returning();
+  if (!shipment) throw new Error('failed to insert the seed shipment');
   await db.insert(dealEvents).values({
     dealId: deal.id,
     fromStatus: 'COMMISSION_PAID',
@@ -485,7 +489,7 @@ export async function insertSeedAddressDeal(
     actorId: input.brandId,
     actorType: 'USER',
     note: null,
-    metadata: { kind: 'SHIPMENT_RECORDED' },
+    metadata: { kind: 'SHIPMENT_RECORDED', shipmentId: shipment.id },
   });
 
   await db.insert(dealShippingAddresses).values({
