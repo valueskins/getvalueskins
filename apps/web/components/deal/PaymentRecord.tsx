@@ -4,7 +4,9 @@ import { Badge } from '@/components/ui/Callout';
 import { cx } from '@/components/ui/cx';
 import { Money } from '@/components/ui/Money';
 
-export function stageLabel(stage: DirectPaymentView['stage']): string {
+/** A barter deal has one payment, so it has no share to name. */
+export function stageLabel(stage: DirectPaymentView['stage'], barter = false): string {
+  if (barter) return 'Payment';
   return stage === 'FINAL' ? 'Final, 70%' : 'Advance, 30%';
 }
 
@@ -12,9 +14,11 @@ export function stageLabel(stage: DirectPaymentView['stage']): string {
 export function PaymentRecord({
   record,
   viewer,
+  barter = false,
 }: {
   record: DirectPaymentView;
   viewer: 'brand' | 'creator' | 'other';
+  barter?: boolean;
 }) {
   const struck = record.status === 'DISPUTED';
   const badge =
@@ -36,7 +40,7 @@ export function PaymentRecord({
     .join(' ');
   return (
     <div className={cx('rec', struck && 'is-struck')}>
-      <p className="rec-k">{stageLabel(record.stage)}</p>
+      <p className="rec-k">{stageLabel(record.stage, barter)}</p>
       <div className="min-w-0">
         <Money
           paise={record.amountPaise}

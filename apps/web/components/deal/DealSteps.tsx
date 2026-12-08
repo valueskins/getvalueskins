@@ -12,14 +12,19 @@ const STATE_CLASS: Record<DealStep['state'], string> = {
   void: 'is-void',
 };
 
-/** The 9-step bar. On phones it collapses to "Step 4 of 9" and a segment bar. */
+/** A barter deal has between 6 and 11 steps, so the columns follow the steps. */
+const columns = (steps: DealStep[]) => ({
+  gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))`,
+});
+
+/** The step bar. On phones it collapses to "Step 4 of 9" and a segment bar. */
 export function DealSteps({ steps }: { steps: DealStep[] }) {
   const n = currentStepNumber(steps);
   const current = steps[n - 1] ?? steps[steps.length - 1]!;
   const allDone = steps.every((s) => s.state === 'done');
   return (
     <>
-      <ol className="steps hidden md:grid" aria-label="Deal progress">
+      <ol className="steps hidden md:grid" style={columns(steps)} aria-label="Deal progress">
         {steps.map((s) => (
           <li
             key={s.label}
@@ -49,7 +54,7 @@ export function DealSteps({ steps }: { steps: DealStep[] }) {
         <p className={cx('t-h3', current.state === 'current' && 'text-accent-ink')}>
           {current.label}
         </p>
-        <div className="seg" aria-hidden="true">
+        <div className="seg" style={columns(steps)} aria-hidden="true">
           {steps.map((s) => (
             <span
               key={s.label}

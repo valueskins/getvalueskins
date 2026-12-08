@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { formatInr, type DealDetail } from '@valueskins/shared';
+import { formatInr, mustReturnProducts, type DealDetail } from '@valueskins/shared';
 import { useApprove, useSendFeedback } from '@/lib/api/deals';
-import { actionOf, at, reasonOf } from '@/lib/dealView';
+import { actionOf, at, isBarter, reasonOf } from '@/lib/dealView';
 import { formatDayTime } from '@/lib/dealFormat';
 import { Button } from '@/components/ui/Button';
 import { describedBy, Field, Textarea } from '@/components/ui/Field';
@@ -44,6 +44,37 @@ export function LatestLink({ deal, mine }: { deal: DealDetail; mine: boolean }) 
   );
 }
 
+/** What approving leads to: the words in the confirm, and the toast after it. */
+function afterApproval(deal: DealDetail): { confirm: string; next: string } {
+  const amount = deal.finalPaise !== null ? formatInr(deal.finalPaise) : 'amount';
+  if (!isBarter(deal)) {
+    return {
+      confirm: `You will then pay the final ${amount} to the creator by UPI.`,
+      next: 'Pay the final amount by UPI next.',
+    };
+  }
+  const money = (deal.creatorAmountPaise ?? 0) > 0;
+  const goesBack = mustReturnProducts({
+    kind: deal.kind!,
+    productDisposition: deal.productDisposition ?? null,
+  });
+  if (money) {
+    return {
+      confirm: `You will then pay ${amount} to the creator by UPI${goesBack ? ' and get the products back' : ''}.`,
+      next: 'Pay the creator by UPI next.',
+    };
+  }
+  return goesBack
+    ? {
+        confirm: 'The creator then sends the products back.',
+        next: 'The creator sends the products back next.',
+      }
+    : {
+        confirm: 'Nothing else is owed, so the deal completes now.',
+        next: 'The deal is complete.',
+      };
+}
+
 /** The brand reviews the content: approve (with a confirm naming the final amount) or ask for changes. */
 export function ReviewPanel({ deal }: { deal: DealDetail }) {
   const approveAction = actionOf(deal, 'APPROVE');
@@ -56,6 +87,7 @@ export function ReviewPanel({ deal }: { deal: DealDetail }) {
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const creator = deal.creator ? at(deal.creator.username) : 'The creator';
+  const after = afterApproval(deal);
 
   const send = async () => {
     if (!text.trim()) {
@@ -74,7 +106,7 @@ export function ReviewPanel({ deal }: { deal: DealDetail }) {
 
   const doApprove = async () => {
     const done = await run(() => approve.mutateAsync(), {
-      success: { title: 'Content approved', text: 'Pay the final amount by UPI next.' },
+      success: { title: 'Content approved', text: after.next },
     });
     if (done) setAsking(false);
   };
@@ -147,10 +179,7 @@ export function ReviewPanel({ deal }: { deal: DealDetail }) {
           </>
         }
       >
-        <p>
-          You will then pay the final{' '}
-          {deal.finalPaise !== null ? formatInr(deal.finalPaise) : 'amount'} to the creator by UPI.
-        </p>
+        <p>{after.confirm}</p>
         <p className="mt-3">
           You approve link {deal.contentUploads.length}. You cannot ask for changes after this.
         </p>

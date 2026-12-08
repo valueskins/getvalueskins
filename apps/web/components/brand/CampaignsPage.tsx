@@ -7,7 +7,7 @@ import { useDeleteDraft, useMyDeals } from '@/lib/api/deals';
 import { errorText } from '@/lib/api/errors';
 import { useConfig } from '@/lib/api/queries';
 import { countdown, shortDate } from '@/lib/deadlines';
-import { currentStepNumber, NEXT_STEP_LABEL } from '@/lib/dealStatus';
+import { currentStepNumber, nextStepLabel } from '@/lib/dealStatus';
 import { formatFullDayTime } from '@/lib/dealFormat';
 import { at, isBarter } from '@/lib/dealView';
 import { Button } from '@/components/ui/Button';
@@ -180,7 +180,7 @@ function OpenRow({ d }: { d: DealMineItem }) {
 function ProgressCard({ d }: { d: DealMineItem }) {
   const steps = listSteps(d.status);
   const n = currentStepNumber(steps);
-  const next = d.nextStep ? NEXT_STEP_LABEL[d.nextStep].brand : null;
+  const next = d.nextStep ? nextStepLabel(d.nextStep, 'brand', d.kind) : null;
   return (
     <article className="card deal-card flex flex-col gap-4 px-4 py-4 md:px-6 md:py-5">
       <div className="flex items-start justify-between gap-3">

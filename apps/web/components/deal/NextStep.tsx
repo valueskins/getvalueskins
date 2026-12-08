@@ -1,13 +1,15 @@
 'use client';
 
-import { formatInr, type DealDetail } from '@valueskins/shared';
+import { formatInr, mustReturnProducts, type DealDetail, type DealTurn } from '@valueskins/shared';
 import {
   actionOf,
   at,
   isBarter,
   lastNotReceived,
+  moneyConfirmed,
   pendingRecord,
   reasonOf,
+  turnOf,
   type Viewer,
 } from '@/lib/dealView';
 import { longDate } from '@/lib/deadlines';
@@ -16,16 +18,21 @@ import { Button } from '@/components/ui/Button';
 import { Badge, type BadgeKind } from '@/components/ui/Callout';
 import { cx } from '@/components/ui/cx';
 import { Money } from '@/components/ui/Money';
+import { NO_MONEY_TEXT } from './BarterTerms';
 import { CreatorAmounts } from './CreatorAmounts';
 import { DeadlineBadge } from './DeadlineBadge';
 import { DocumentLink } from './DocumentLink';
 import { PaymentRecord } from './PaymentRecord';
+import { AddressPanel } from './panels/AddressPanel';
 import { ApplicantsPanel } from './panels/ApplicantsPanel';
 import { ApplyPanel } from './panels/ApplyPanel';
 import { ConfirmReceivedPanel } from './panels/ConfirmReceivedPanel';
 import { FeePanel } from './panels/FeePanel';
+import { ProductsReceivedPanel } from './panels/ProductsReceivedPanel';
+import { ConfirmReturnPanel, RecordReturnPanel } from './panels/ReturnPanels';
 import { LatestLink, ReviewPanel } from './panels/ReviewPanel';
 import { ShareContentPanel } from './panels/ShareContentPanel';
+import { ShipPanel } from './panels/ShipPanel';
 import { UpiPayPanel } from './panels/UpiPayPanel';
 
 type PanelKey =
@@ -42,6 +49,13 @@ type PanelKey =
   | 'confirmPay'
   | 'share'
   | 'waitReview'
+  | 'address'
+  | 'waitAddress'
+  | 'ship'
+  | 'waitShip'
+  | 'received'
+  | 'waitReceived'
+  | 'approved'
   | 'completed'
   | 'cancelled'
   | 'none';
@@ -52,6 +66,23 @@ export function panelFor(deal: DealDetail, viewer: Viewer): PanelKey {
   if (s === 'CANCELLED') return 'cancelled';
   if (s === 'COMPLETED') return 'completed';
   if (viewer === 'other') return s === 'OPEN' ? 'apply' : 'none';
+  // A barter deal after the fee: whose turn it is comes from the shared rule (SPEC 5.5).
+  if (isBarter(deal) && (s === 'COMMISSION_PAID' || s === 'PRODUCT_RECEIVED' || s === 'APPROVED')) {
+    if (s === 'APPROVED') return 'approved';
+    const mine = viewer === 'brand';
+    switch (turnOf(deal, viewer).nextStep) {
+      case 'ENTER_ADDRESS':
+        return mine ? 'waitAddress' : 'address';
+      case 'SHIP_PRODUCTS':
+        return mine ? 'ship' : 'waitShip';
+      case 'CONFIRM_PRODUCTS_RECEIVED':
+        return mine ? 'waitReceived' : 'received';
+      case 'UPLOAD_CONTENT':
+        return mine ? 'waitShare' : 'share';
+      default:
+        return 'none';
+    }
+  }
   const pending = pendingRecord(deal) !== null;
   if (viewer === 'brand') {
     switch (s) {
@@ -95,6 +126,9 @@ const YOUR_TURN: PanelKey[] = [
   'share',
   'review',
   'apply',
+  'address',
+  'ship',
+  'received',
 ];
 
 function texts(deal: DealDetail, key: PanelKey): [string, string] {
@@ -222,8 +256,38 @@ function texts(deal: DealDetail, key: PanelKey): [string, string] {
         `Waiting for ${BU} to review your content`,
         'They approve it or ask for changes. We email you either way.',
       ];
+    case 'address':
+      return [
+        'Add your shipping address',
+        `${BU} needs it to send the products. Only they see it on this deal.`,
+      ];
+    case 'waitAddress':
+      return [
+        "Waiting for the creator's address",
+        `The address shows here when ${U} adds it. Then you send the products.`,
+      ];
+    case 'ship':
+      return [
+        'Send the products',
+        'Send what the brief lists to this address, then record the courier and tracking ID.',
+      ];
+    case 'waitShip':
+      return [
+        `Waiting for ${BU} to send the products`,
+        'We email you when they record the shipment.',
+      ];
+    case 'received':
+      return [
+        'Confirm the products arrived',
+        'Check the parcel against the brief, then tell us if it is all there.',
+      ];
+    case 'waitReceived':
+      return [
+        `Waiting for ${U} to confirm the products`,
+        'Their content date starts on the day they confirm.',
+      ];
     case 'completed':
-      return ['This deal is complete', 'Both UPI payments are confirmed. Every document is ready.'];
+      return ['This deal is complete', completedText(deal)];
     case 'cancelled':
       return deal.cancelledByRole === 'ADMIN'
         ? [
@@ -243,11 +307,143 @@ function texts(deal: DealDetail, key: PanelKey): [string, string] {
   }
 }
 
+function completedText(deal: DealDetail): string {
+  if (!isBarter(deal)) return 'Both UPI payments are confirmed. Every document is ready.';
+  const paid = (deal.creatorAmountPaise ?? 0) > 0 ? 'The UPI payment is confirmed.' : null;
+  const back = deal.returns?.some((r) => r.status === 'RETURNED') ? 'The products are back.' : null;
+  const done = [paid, back].filter(Boolean).join(' ') || 'Nothing else is owed.';
+  return `${done} Every document is ready.`;
+}
+
+/** The approved barter deal: the money, the products coming back, or both, in any order. */
+function approvedTexts(deal: DealDetail, viewer: Viewer, turn: DealTurn): [string, string] {
+  const U = deal.creator ? at(deal.creator.username) : 'the creator';
+  const BU = at(deal.brand.username);
+  const amt = formatInr(deal.creatorAmountPaise ?? 0);
+  const brand = viewer === 'brand';
+  const notReceived = lastNotReceived(deal) !== null;
+  switch (turn.nextStep) {
+    case 'PAY_FINAL':
+      if (brand) {
+        return notReceived
+          ? [
+              'Check the payment, then record it again',
+              `Pay ${U} ${amt} by UPI from your own app. Then record the UPI reference below.`,
+            ]
+          : [
+              'Pay the creator',
+              `You approved the content. Pay ${U} ${amt} by UPI from your own app, then record the UPI reference below.`,
+            ];
+      }
+      return [
+        `Waiting for ${BU} to pay you ${amt}`,
+        'They pay you by UPI and record it here. We email you to check your UPI app.',
+      ];
+    case 'CONFIRM_PAYMENT':
+      return brand
+        ? ['Waiting for the creator to confirm.', `We emailed ${U} to check their UPI app.`]
+        : ['Confirm payment received', `Check your UPI app for ${amt} for the approved content.`];
+    case 'RECORD_RETURN':
+      return brand
+        ? [
+            `Waiting for ${U} to return the products`,
+            'Book the pickup. They enter the tracking ID.',
+          ]
+        : ['Send the products back', `Enter the tracking ID once the courier has picked them up.`];
+    case 'CONFIRM_RETURN':
+      return brand
+        ? ['Check the returned products', 'Confirm when they reach you, or say what is wrong.']
+        : [`Waiting for ${BU} to confirm the return`, 'We email you if they do not get them.'];
+    default:
+      return ['The content is approved', 'Nothing else is waiting for you.'];
+  }
+}
+
+function ApprovedBody({
+  deal,
+  viewer,
+  title: panelTitle,
+}: {
+  deal: DealDetail;
+  viewer: Viewer;
+  title: string;
+}) {
+  const brand = viewer === 'brand';
+  const money = (deal.creatorAmountPaise ?? 0) > 0;
+  const goesBack = mustReturnProducts({
+    kind: deal.kind ?? 'PAID',
+    productDisposition: deal.productDisposition ?? null,
+  });
+  // A block is named only when there are two, and not when the panel's title already says it.
+  const heading = (text: string) =>
+    money && goesBack && text !== panelTitle ? <h3 className="t-h3">{text}</h3> : null;
+
+  let payment: React.ReactNode = null;
+  if (money) {
+    const title = heading(brand ? 'Pay the creator' : 'Confirm payment received');
+    const pay = actionOf(deal, 'PAY_FINAL');
+    if (!brand) {
+      payment = (
+        <div className="np-body">
+          {title}
+          {moneyConfirmed(deal) ? <p className="t-small">You confirmed the payment.</p> : null}
+          <ConfirmReceivedPanel deal={deal} />
+        </div>
+      );
+    } else if (moneyConfirmed(deal)) {
+      payment = (
+        <div className="np-body">
+          {title}
+          <p className="t-small">The creator confirmed the payment.</p>
+          {pay ? (
+            <div>
+              <Button variant="secondary" disabledReason={reasonOf(pay)}>
+                Record another payment
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      );
+    } else if (pendingRecord(deal)) {
+      payment = (
+        <div className="np-body">
+          {title}
+          <div className="card overflow-hidden">
+            <PaymentRecordRow deal={deal} />
+          </div>
+        </div>
+      );
+    } else {
+      payment = (
+        <>
+          {title ? <div className="np-body">{title}</div> : null}
+          <UpiPayPanel deal={deal} />
+        </>
+      );
+    }
+  }
+
+  return (
+    <>
+      {payment}
+      {goesBack ? (
+        <div className={cx('np-body', money && 'border-t border-border pt-5')}>
+          {heading(brand ? 'Products coming back' : 'Return the products')}
+          {brand ? <ConfirmReturnPanel deal={deal} /> : <RecordReturnPanel deal={deal} />}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function CompletedBody({ deal, viewer }: { deal: DealDetail; viewer: Viewer }) {
   const U = deal.creator ? at(deal.creator.username) : 'the creator';
   const brand = viewer === 'brand';
   const adv = deal.directPayments.find((r) => r.stage === 'ADVANCE' && r.status === 'CONFIRMED');
   const fin = deal.directPayments.find((r) => r.stage === 'FINAL' && r.status === 'CONFIRMED');
+  // A barter deal has no advance and one payment, which may be nothing.
+  const barter = isBarter(deal);
+  const money = (deal.creatorAmountPaise ?? 0) > 0;
   return (
     <>
       <div className="breakdown max-w-[600px]">
@@ -257,7 +453,7 @@ function CompletedBody({ deal, viewer }: { deal: DealDetail; viewer: Viewer }) {
             <p className="money money-s">{formatInr(deal.commissionTotalPaise)}</p>
           </div>
         ) : null}
-        {deal.advancePaise !== null ? (
+        {!barter && deal.advancePaise !== null ? (
           <div className="bd-row">
             <p className="t-small">Advance, 30%, by UPI</p>
             <p>
@@ -270,9 +466,9 @@ function CompletedBody({ deal, viewer }: { deal: DealDetail; viewer: Viewer }) {
             ) : null}
           </div>
         ) : null}
-        {deal.finalPaise !== null ? (
+        {deal.finalPaise !== null && (!barter || money) ? (
           <div className="bd-row">
-            <p className="t-small">Final, 70%, by UPI</p>
+            <p className="t-small">{barter ? 'To the creator, by UPI' : 'Final, 70%, by UPI'}</p>
             <p>
               <Money paise={deal.finalPaise} size="s" creator="final" />
             </p>
@@ -283,7 +479,12 @@ function CompletedBody({ deal, viewer }: { deal: DealDetail; viewer: Viewer }) {
             ) : null}
           </div>
         ) : null}
-        <div className="bd-row bd-total">
+        {barter && !money ? (
+          <div className="bd-row">
+            <p className="t-small">{NO_MONEY_TEXT}</p>
+          </div>
+        ) : null}
+        <div className={cx('bd-row bd-total', barter && !money && !brand && 'hidden')}>
           <p className="t-body font-semibold">{brand ? 'Total paid' : 'You received'}</p>
           <p>
             {brand ? (
@@ -360,8 +561,10 @@ export function NextStep({
 }) {
   const key = panelFor(deal, viewer);
   if (key === 'none') return null;
-  const [title, text] = texts(deal, key);
-  const turn = YOUR_TURN.includes(key);
+  const side = viewer === 'brand' ? 'brand' : 'creator';
+  const owed = key === 'approved' ? turnOf(deal, side) : null;
+  const [title, text] = owed ? approvedTexts(deal, viewer, owed) : texts(deal, key);
+  const turn = owed ? owed.actor === side.toUpperCase() : YOUR_TURN.includes(key);
   const badge: [string, BadgeKind] = turn
     ? ['Your turn', 'wait']
     : key === 'completed'
@@ -424,6 +627,32 @@ export function NextStep({
     case 'waitReview':
       body = <LatestLink deal={deal} mine />;
       break;
+    case 'address':
+    case 'waitShip':
+      body = (
+        <>
+          <ShipmentProblem deal={deal} />
+          <AddressPanel deal={deal} />
+        </>
+      );
+      break;
+    case 'received':
+      body = (
+        <>
+          <ProductsReceivedPanel deal={deal} />
+          <AddressPanel deal={deal} />
+        </>
+      );
+      break;
+    case 'waitAddress':
+    case 'ship':
+    case 'waitReceived':
+      body = <ShipPanel deal={deal} />;
+      break;
+    case 'approved':
+      body = <ApprovedBody deal={deal} viewer={viewer} title={title} />;
+      selfWrapped = true;
+      break;
     case 'completed':
       body = <CompletedBody deal={deal} viewer={viewer} />;
       break;
@@ -452,13 +681,20 @@ export function NextStep({
   );
 }
 
+/** What the creator reported about the last parcel, while the brand sends it again. */
+function ShipmentProblem({ deal }: { deal: DealDetail }) {
+  const latest = deal.shipments?.at(-1);
+  if (latest?.status !== 'NOT_RECEIVED') return null;
+  return <div className="quote">You told the brand: {latest.disputeReason}</div>;
+}
+
 /** The brand's view while its recorded payment waits for the creator. */
 function PaymentRecordRow({ deal }: { deal: DealDetail }) {
   const record = pendingRecord(deal)!;
   const action = actionOf(deal, deal.status === 'APPROVED' ? 'PAY_FINAL' : 'PAY_ADVANCE');
   return (
     <>
-      <PaymentRecord record={record} viewer="brand" />
+      <PaymentRecord record={record} viewer="brand" barter={isBarter(deal)} />
       {action ? (
         <div className="border-t border-border px-6 py-4">
           <Button variant="secondary" disabledReason={reasonOf(action)}>

@@ -1,4 +1,9 @@
-import { DEAL_STATUS_LABEL, type DealNextStep, type DealStatus } from '@valueskins/shared';
+import {
+  DEAL_STATUS_LABEL,
+  type DealKind,
+  type DealNextStep,
+  type DealStatus,
+} from '@valueskins/shared';
 import type { BadgeKind } from '@/components/ui/Callout';
 
 /** Status labels and badges (DESIGN_HANDOFF section 4). Users never see the raw status. */
@@ -63,7 +68,25 @@ export const NEXT_STEP_LABEL: Record<DealNextStep, { brand: string; creator: str
   },
 };
 
-// The 9-step bar comes from shared (SPEC 18), so the web, the PDFs and the emails agree.
+/** A barter deal has one payment, so it has no "advance" or "final" wording. */
+const BARTER_NEXT_STEP_LABEL: Partial<typeof NEXT_STEP_LABEL> = {
+  CONFIRM_PAYMENT: {
+    brand: 'Waiting for the creator to confirm the payment',
+    creator: 'Confirm payment received',
+  },
+  PAY_FINAL: { brand: 'Pay the creator', creator: 'Waiting for the brand to pay you' },
+};
+
+export function nextStepLabel(
+  step: DealNextStep,
+  role: 'brand' | 'creator',
+  kind: DealKind = 'PAID',
+): string {
+  const barter = kind === 'PAID' ? undefined : BARTER_NEXT_STEP_LABEL[step];
+  return (barter ?? NEXT_STEP_LABEL[step])[role];
+}
+
+// The step bar comes from shared (SPEC 18), so the web, the PDFs and the emails agree.
 export {
   STEP_LABELS,
   currentStepNumber,

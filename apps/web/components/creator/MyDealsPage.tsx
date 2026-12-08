@@ -6,7 +6,7 @@ import { type DealMineItem } from '@valueskins/shared';
 import { useMyDeals } from '@/lib/api/deals';
 import { errorText } from '@/lib/api/errors';
 import { countdown, shortDate } from '@/lib/deadlines';
-import { dealSteps, currentStepNumber, NEXT_STEP_LABEL } from '@/lib/dealStatus';
+import { dealSteps, currentStepNumber, nextStepLabel } from '@/lib/dealStatus';
 import { formatFullDayTime } from '@/lib/dealFormat';
 import { Callout } from '@/components/ui/Callout';
 import { Money } from '@/components/ui/Money';
@@ -42,7 +42,7 @@ function ActiveCard({ deal }: { deal: DealMineItem }) {
   const now = useNow();
   const steps = listSteps(deal.status);
   const n = currentStepNumber(steps);
-  const next = deal.nextStep ? NEXT_STEP_LABEL[deal.nextStep].creator : null;
+  const next = deal.nextStep ? nextStepLabel(deal.nextStep, 'creator', deal.kind) : null;
   const due = deal.contentUploadDeadline;
   const c = due ? countdown(due, now) : null;
   return (
