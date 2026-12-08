@@ -38,6 +38,7 @@ export const paymentDueReminderJob: JobDefinition = {
         title: deals.title,
         brandId: deals.brandId,
         status: deals.status,
+        kind: deals.kind,
         advancePaise: deals.advancePaise,
         finalPaise: deals.finalPaise,
       })
@@ -70,7 +71,13 @@ export const paymentDueReminderJob: JobDefinition = {
         template: 'DIRECT_PAYMENT_DUE_REMINDER',
         dealId: deal.id,
         userId: deal.brandId,
-        data: { dealShortId: deal.shortId, dealTitle: deal.title ?? '', stage, amountPaise },
+        data: {
+          dealShortId: deal.shortId,
+          dealTitle: deal.title ?? '',
+          stage,
+          barter: deal.kind !== 'PAID',
+          amountPaise,
+        },
       });
       tally(counts, outcome);
     }

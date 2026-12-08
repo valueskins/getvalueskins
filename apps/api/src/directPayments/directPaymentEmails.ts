@@ -55,6 +55,7 @@ export function recordedEmailTask(env: Env, record: RecordFacts): AfterCommitTas
       {
         ...base(deal),
         stage: record.stage,
+        barter: deal.kind !== 'PAID',
         amountPaise: record.amountPaise,
         reference: record.reference,
       },
@@ -133,6 +134,7 @@ export function notReceivedEmailTasks(
         {
           ...base(deal),
           stage: record.stage,
+          barter: deal.kind !== 'PAID',
           amountPaise: record.amountPaise,
           reference: record.reference,
           reason,
