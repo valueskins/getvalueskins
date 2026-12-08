@@ -6,6 +6,7 @@ import { adminRoutes } from './admin/admin.routes.js';
 import { applicationRoutes } from './applications/applications.routes.js';
 import { directPaymentRoutes } from './directPayments/directPayments.routes.js';
 import { shippingRoutes } from './shipping/routes.js';
+import { returnRoutes } from './shipping/returnRoutes.js';
 import { shipmentRoutes } from './shipping/shipmentRoutes.js';
 import { disputeRoutes } from './disputes/disputes.routes.js';
 import { documentRoutes } from './documents/documents.routes.js';
@@ -94,6 +95,7 @@ export function createApp(env: Env, options: AppOptions = {}): Express {
   app.use(directPaymentRoutes(ctx));
   app.use(shippingRoutes(ctx));
   app.use(shipmentRoutes(ctx));
+  app.use(returnRoutes(ctx));
   app.use(applicationRoutes(ctx));
   app.use(documentRoutes(ctx));
   app.use(disputeRoutes(ctx));

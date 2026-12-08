@@ -20,6 +20,9 @@ import {
   NO_ADDRESS_TO_SHIP_TO,
   NO_SHIPMENT_TO_CONFIRM,
   SHIPMENT_WAITING_FOR_CREATOR,
+  NO_RETURN_TO_CONFIRM,
+  RETURN_ALREADY_CONFIRMED,
+  RETURN_WAITING_FOR_BRAND,
 } from './copy.js';
 import { computeDealActions, disputeAllowed, type DealActionsInput } from './dealActions.js';
 import { DEAL_STATUSES, type DealStatus } from './dealStateMachine.js';
@@ -473,6 +476,65 @@ describe('shipping actions on a products deal', () => {
       for (const list of lists) {
         expect(find(list, 'SHIP_PRODUCTS')).toBeUndefined();
         expect(find(list, 'CONFIRM_PRODUCTS_RECEIVED')).toBeUndefined();
+      }
+    }
+  });
+});
+
+describe('returns (docs/BARTER_PLAN.md section 6)', () => {
+  const at = (viewer: DealActionsInput['viewer'], overrides: Partial<DealActionsInput> = {}) =>
+    computeDealActions(
+      input({
+        status: 'APPROVED',
+        kind: 'BARTER_PRODUCTS',
+        viewer,
+        mustReturn: true,
+        ...overrides,
+      }),
+    );
+  const find = (list: ReturnType<typeof computeDealActions>, name: string) => {
+    const found = list.find((a) => a.action === name);
+    return found && [found.action, found.enabled, found.reason];
+  };
+
+  it('lets the creator record until one waits or is confirmed', () => {
+    const record = (latestReturn: DealActionsInput['latestReturn']) =>
+      find(at('CONFIRMED_CREATOR', { latestReturn }), 'RECORD_RETURN');
+    expect(record(null)).toEqual(['RECORD_RETURN', true, null]);
+    expect(record('NOT_RECEIVED')).toEqual(['RECORD_RETURN', true, null]);
+    expect(record('AWAITING_CONFIRMATION')).toEqual([
+      'RECORD_RETURN',
+      false,
+      RETURN_WAITING_FOR_BRAND,
+    ]);
+    expect(record('RETURNED')).toEqual(['RECORD_RETURN', false, RETURN_ALREADY_CONFIRMED]);
+  });
+
+  it('lets the brand confirm only a return that waits', () => {
+    const confirm = (latestReturn: DealActionsInput['latestReturn']) =>
+      find(at('BRAND_OWNER', { latestReturn }), 'CONFIRM_RETURN');
+    expect(confirm('AWAITING_CONFIRMATION')).toEqual(['CONFIRM_RETURN', true, null]);
+    for (const latest of [null, 'NOT_RECEIVED'] as const) {
+      expect(confirm(latest)).toEqual(['CONFIRM_RETURN', false, NO_RETURN_TO_CONFIRM]);
+    }
+  });
+
+  it('lists no payment once the money is confirmed', () => {
+    expect(find(at('BRAND_OWNER', { moneyConfirmed: true }), 'PAY_FINAL')).toBeUndefined();
+    expect(
+      find(at('CONFIRMED_CREATOR', { moneyConfirmed: true }), 'CONFIRM_PAYMENT_RECEIVED'),
+    ).toBeUndefined();
+  });
+
+  it('lists neither on a deal with nothing to return or in another status', () => {
+    for (const viewer of ['BRAND_OWNER', 'CONFIRMED_CREATOR'] as const) {
+      const lists = [
+        at(viewer, { mustReturn: false }),
+        ...DEAL_STATUSES.filter((s) => s !== 'APPROVED').map((status) => at(viewer, { status })),
+      ];
+      for (const list of lists) {
+        expect(find(list, 'RECORD_RETURN')).toBeUndefined();
+        expect(find(list, 'CONFIRM_RETURN')).toBeUndefined();
       }
     }
   });

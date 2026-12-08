@@ -7,6 +7,8 @@ import {
   MAX_CONTENT_UPLOADS_PER_DEAL,
   UPLOAD_LIMIT_REACHED,
   barterOutstanding,
+  mustReturnProducts,
+  type BarterOwed,
   canTransition,
   type DealKind,
 } from '@valueskins/shared';
@@ -117,10 +119,16 @@ export async function sendFeedback(
   });
 }
 
+function approvedBarterState(owed: readonly BarterOwed[]) {
+  if (owed.length === 2) return 'PAYMENT_AND_RETURN_DUE';
+  if (owed[0] === 'RETURN') return 'RETURN_DUE';
+  return owed[0] === 'PAYMENT' ? 'PAYMENT_DUE' : 'COMPLETE';
+}
+
 /**
  * POST /deals/:id/approve (phase 7): final approval. A barter deal with nothing still owed is
  * complete at once (docs/BARTER_PLAN.md section 6), and both get the deal record (email 10).
- * Otherwise the deal waits for the payment. Email 8 to the creator says which.
+ * Otherwise the deal waits for the payment, the return or both. Email 8 to the creator says which.
  */
 export async function approveContent(
   ctx: ApiContext,
@@ -136,8 +144,7 @@ export async function approveContent(
       : barterOutstanding({
           hasMoney: (deal.finalPaise ?? 0) > 0,
           moneyConfirmed: false,
-          // Returning the products is built in barter Prompt 8. Until then every deal is "keep".
-          mustReturn: false,
+          mustReturn: mustReturnProducts(deal),
           returnConfirmed: false,
         });
   const completes = owed !== null && owed.length === 0;
@@ -153,7 +160,7 @@ export async function approveContent(
       {
         dealShortId: approved.shortId,
         dealTitle: approved.title ?? '',
-        ...(owed === null ? {} : { barter: completes ? 'COMPLETE' : 'PAYMENT_DUE' }),
+        ...(owed === null ? {} : { barter: approvedBarterState(owed) }),
       },
       ctx.env,
       { dealId: approved.id, userId: approved.creatorId },

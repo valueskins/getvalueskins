@@ -1,7 +1,8 @@
 import { maskVpa, type DirectPaymentStatus, type DirectPaymentView } from '@valueskins/shared';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { directPayments } from '../db/schema/index.js';
+import type { Tx } from '../deals/stateMachine.js';
 
 export type DirectPaymentRow = typeof directPayments.$inferSelect;
 
@@ -35,4 +36,31 @@ export async function listDirectPaymentRows(dealId: string): Promise<DirectPayme
     .from(directPayments)
     .where(eq(directPayments.dealId, dealId))
     .orderBy(asc(directPayments.recordedAt), asc(directPayments.id));
+}
+
+const confirmedFinalOf = (dealIds: string[]) =>
+  and(
+    inArray(directPayments.dealId, dealIds),
+    eq(directPayments.stage, 'FINAL'),
+    isNotNull(directPayments.confirmedAt),
+  );
+
+/** Whether the creator confirmed the final payment, which then is no longer due. */
+export async function finalConfirmed(executor: Tx | typeof db, dealId: string): Promise<boolean> {
+  const [row] = await executor
+    .select({ id: directPayments.id })
+    .from(directPayments)
+    .where(confirmedFinalOf([dealId]))
+    .limit(1);
+  return row !== undefined;
+}
+
+/** The same for many deals in one query (GET /deals/mine). */
+export async function dealsWithConfirmedFinal(dealIds: string[]): Promise<Set<string>> {
+  if (dealIds.length === 0) return new Set();
+  const rows = await db
+    .select({ dealId: directPayments.dealId })
+    .from(directPayments)
+    .where(confirmedFinalOf(dealIds));
+  return new Set(rows.map((row) => row.dealId));
 }

@@ -188,6 +188,13 @@ export async function loadProgressBuckets(now: Date): Promise<ProgressBuckets> {
     if (!r.commissionPaidAt) continue;
     // A barter deal with no money owes the creator nothing.
     if (r.kind !== 'PAID' && !r.creatorAmountPaise) continue;
+    // So does an approved "return" deal whose money the creator has confirmed.
+    if (
+      r.kind !== 'PAID' &&
+      owedPaise(r.creatorAmountPaise ?? 0, toSafeInteger(r.confirmedPaid)) === 0
+    ) {
+      continue;
+    }
     const placed = classifyProgress({
       status: r.status,
       kind: r.kind,

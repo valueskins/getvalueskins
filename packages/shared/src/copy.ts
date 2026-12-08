@@ -313,3 +313,16 @@ export const SHIPMENT_NOT_ALLOWED_NOW =
 export const SHIPMENT_ALREADY_DECIDED =
   'This shipment was already confirmed or marked as not received.';
 export const SHIPMENT_DEAL_CHANGED = 'The deal is no longer waiting for these products.';
+
+// Returns on a products deal marked "return" (docs/BARTER_PLAN.md section 7).
+export const RETURN_NOT_NEEDED = 'This deal does not need the products sent back.';
+export const RETURN_NOT_ALLOWED_NOW =
+  'Products can be sent back only after the brand approves the content and before the deal ends.';
+export const RETURN_WAITING_FOR_BRAND =
+  'A return is recorded and waits for the brand to confirm it.';
+export const RETURN_ALREADY_CONFIRMED = 'The brand has confirmed the products came back.';
+export const NO_RETURN_TO_CONFIRM = 'The creator has not recorded a return yet.';
+export const RETURN_ALREADY_DECIDED =
+  'This return was already confirmed or marked as not received.';
+export const RETURN_DEAL_CHANGED = 'The deal is no longer waiting for this return.';
+export const PAYMENT_ALREADY_CONFIRMED = 'The creator already confirmed this payment';

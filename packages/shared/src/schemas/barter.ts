@@ -8,7 +8,7 @@ import {
   PRODUCT_QUANTITY_MAX,
   SHIP_WITHIN_DAYS_MAX,
 } from '../config.js';
-import { DEAL_KINDS, PRODUCT_DISPOSITIONS, SHIPMENT_STATUSES } from '../enums.js';
+import { DEAL_KINDS, PRODUCT_DISPOSITIONS, RETURN_STATUSES, SHIPMENT_STATUSES } from '../enums.js';
 import {
   INDIAN_STATES_AND_UNION_TERRITORIES,
   PIN_CODE_REGEX,
@@ -165,6 +165,30 @@ export const shipmentViewSchema = z.object({
 export type ShipmentView = z.infer<typeof shipmentViewSchema>;
 
 export const shipmentResponseSchema = z.object({ shipment: shipmentViewSchema });
+
+// ---- Returns (docs/BARTER_PLAN.md section 7). The creator records one with `shipmentRecordSchema`. ----
+
+/** POST /returns/:id/confirm takes no body. */
+export const returnConfirmSchema = z.object({}).strict();
+
+/** The brand says the products did not come back, or came back damaged or wrong. */
+export const returnNotReceivedSchema = shipmentNotReceivedSchema;
+
+/** A return as the brand, the confirmed creator and admins see it. */
+export const returnViewSchema = z.object({
+  id: z.string(),
+  courierName: z.string(),
+  trackingId: z.string(),
+  recordedAt: z.string(),
+  returnedAt: z.string().nullable(),
+  disputedAt: z.string().nullable(),
+  disputeReason: z.string().nullable(),
+  status: z.enum(RETURN_STATUSES),
+});
+
+export type ReturnView = z.infer<typeof returnViewSchema>;
+
+export const returnResponseSchema = z.object({ productReturn: returnViewSchema });
 
 // ---- Reading the shipping address ----
 

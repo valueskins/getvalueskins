@@ -17,6 +17,7 @@ const TABLES_IN_DELETE_ORDER = [
   'deal_products',
   'deal_shipping_addresses',
   'deal_shipments',
+  'deal_returns',
   'deals',
   'sessions',
   'email_verification_tokens',

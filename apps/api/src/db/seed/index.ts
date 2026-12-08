@@ -33,6 +33,7 @@ const TABLES_IN_DELETE_ORDER = [
   'deal_products',
   'deal_shipping_addresses',
   'deal_shipments',
+  'deal_returns',
   'deals',
   'sessions',
   'email_verification_tokens',
@@ -166,14 +167,17 @@ export async function seed(options: SeedOptions = {}): Promise<void> {
   const key = shippingKey({ SHIPPING_ADDRESS_ENCRYPTION_KEY: options.shippingAddressKey ?? '' });
   const [addressCreatorId] = activeCreatorIds;
   if (key && addressCreatorId) {
-    await insertSeedAddressDeal(db, {
-      // After the matrix and the four barter drafts and open deals.
-      index: SEED_DEAL_STATUSES.length + 4,
-      brandId: barterBrandId,
-      creatorId: addressCreatorId,
-      applicationDeadline: '2026-11-01',
-      company: options.company ?? DEFAULT_SEED_COMPANY,
-      key,
-    });
+    for (const [offset, stage] of (['SHIPPED', 'RETURNING'] as const).entries()) {
+      await insertSeedAddressDeal(db, {
+        // After the matrix and the four barter drafts and open deals.
+        index: SEED_DEAL_STATUSES.length + 4 + offset,
+        brandId: barterBrandId,
+        creatorId: addressCreatorId,
+        applicationDeadline: '2026-11-01',
+        company: options.company ?? DEFAULT_SEED_COMPANY,
+        key,
+        stage,
+      });
+    }
   }
 }

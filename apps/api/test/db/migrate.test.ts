@@ -11,6 +11,7 @@ const EXPECTED_TABLES = [
   'email_login_codes',
   'deals',
   'deal_products',
+  'deal_returns',
   'deal_shipments',
   'deal_shipping_addresses',
   'content_uploads',

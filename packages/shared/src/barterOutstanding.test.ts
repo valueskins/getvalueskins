@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barterOutstanding } from './barterOutstanding.js';
+import { barterOutstanding, mustReturnProducts } from './barterOutstanding.js';
 
 describe('barterOutstanding (docs/BARTER_PLAN.md section 6)', () => {
   const bools = [false, true];
@@ -32,5 +32,16 @@ describe('barterOutstanding (docs/BARTER_PLAN.md section 6)', () => {
         returnConfirmed: false,
       }),
     ).toEqual([]);
+  });
+});
+
+describe('mustReturnProducts', () => {
+  it('is only a products deal marked "return"', () => {
+    expect(mustReturnProducts({ kind: 'BARTER_PRODUCTS', productDisposition: 'RETURN' })).toBe(
+      true,
+    );
+    expect(mustReturnProducts({ kind: 'BARTER_PRODUCTS', productDisposition: 'KEEP' })).toBe(false);
+    expect(mustReturnProducts({ kind: 'BARTER_LOCATION', productDisposition: null })).toBe(false);
+    expect(mustReturnProducts({ kind: 'PAID', productDisposition: null })).toBe(false);
   });
 });

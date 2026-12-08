@@ -47,6 +47,14 @@ export const NEXT_STEP_LABEL: Record<DealNextStep, { brand: string; creator: str
     brand: 'Waiting for the creator to receive the products',
     creator: 'Confirm the products arrived',
   },
+  RECORD_RETURN: {
+    brand: 'Waiting for the products to be sent back',
+    creator: 'Send the products back',
+  },
+  CONFIRM_RETURN: {
+    brand: 'Confirm the products came back',
+    creator: 'Waiting for the brand to confirm the return',
+  },
   UPLOAD_CONTENT: { brand: 'Waiting for the content', creator: 'Share your content' },
   REVIEW_CONTENT: { brand: 'Review the content', creator: 'Waiting for the review' },
   PAY_FINAL: {

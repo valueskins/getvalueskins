@@ -66,12 +66,14 @@ export function recordedEmailTask(env: Env, record: RecordFacts): AfterCommitTas
 
 /**
  * Emails 5 or 9 to both parties once the creator confirmed, with the payment record attached,
- * and on the final also email 10 (the deal report) to both after it (SPEC 8).
+ * and when the final completes the deal also email 10 (the deal report) to both (SPEC 8).
  */
 export function confirmedEmailTasks(
   env: Env,
   now: () => Date,
   record: RecordFacts,
+  /** False when the deal still waits for its products to come back. */
+  completes: boolean,
 ): AfterCommitTask[] {
   const attach = () =>
     attachmentOrNone('payment record', () => renderRecordForDirectPayment(record.id));
@@ -109,7 +111,7 @@ export function confirmedEmailTasks(
     confirmedTo((deal) => deal.brandId),
     confirmedTo((deal) => deal.creatorId),
   ];
-  return record.stage === 'FINAL' ? [...tasks, ...dealReportTasks(env, now)] : tasks;
+  return record.stage === 'FINAL' && completes ? [...tasks, ...dealReportTasks(env, now)] : tasks;
 }
 
 /** Email 18 to both parties, and alert A1 to the admin (REPLACEMENT_PLAN 2.1, 2.7). */

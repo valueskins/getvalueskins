@@ -159,3 +159,19 @@ export const shipmentDecisionLimiter = createRateLimiter({
   keyPrefix: 'shipment-decision',
   keyFn: (req: Request) => req.user?.id ?? `ip:${req.ip}`,
 });
+
+/** SPEC 13: recording a return, 10 per hour per creator. */
+export const returnRecordLimiter = createRateLimiter({
+  points: 10,
+  duration: 60 * 60,
+  keyPrefix: 'return-record',
+  keyFn: (req: Request) => req.user?.id ?? `ip:${req.ip}`,
+});
+
+/** SPEC 13: confirming a return or saying it did not come back, 20 per hour per brand. */
+export const returnDecisionLimiter = createRateLimiter({
+  points: 20,
+  duration: 60 * 60,
+  keyPrefix: 'return-decision',
+  keyFn: (req: Request) => req.user?.id ?? `ip:${req.ip}`,
+});

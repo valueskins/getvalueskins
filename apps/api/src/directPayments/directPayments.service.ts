@@ -6,7 +6,9 @@ import {
   DIRECT_PAYMENT_ALREADY_RECORDED,
   DIRECT_PAYMENT_NOT_PENDING,
   NOT_WAITING_FOR_THIS_PAYMENT,
+  PAYMENT_ALREADY_CONFIRMED,
   barterOutstanding,
+  mustReturnProducts,
   buildUpiPay,
   paymentNotDueYet,
   dueStageFor,
@@ -28,7 +30,8 @@ import { deals, directPayments } from '../db/schema/index.js';
 import { loadConfirmedCreatorDeal, loadOwnedDeal, notFound, parseId } from '../deals/access.js';
 import { recordPaymentEvent } from '../deals/dealEvents.js';
 import { payoutStatusOfSaved, readPayoutForPayment } from '../deals/payoutDetails.js';
-import { transitionDeal, type Deal } from '../deals/stateMachine.js';
+import { runAfterCommit, transitionDeal, type Deal, type Tx } from '../deals/stateMachine.js';
+import { returnConfirmed } from '../shipping/returnView.js';
 import { AppError } from '../errors/AppError.js';
 import { issuePaymentRecord } from '../invoices/issueInvoice.js';
 import { companyFromEnv } from '../invoices/snapshot.js';
@@ -37,7 +40,12 @@ import {
   notReceivedEmailTasks,
   recordedEmailTask,
 } from './directPaymentEmails.js';
-import { listDirectPaymentRows, toDirectPaymentView, type DirectPaymentRow } from './view.js';
+import {
+  finalConfirmed,
+  listDirectPaymentRows,
+  toDirectPaymentView,
+  type DirectPaymentRow,
+} from './view.js';
 
 interface DueStage {
   stage: DirectPaymentStage;
@@ -93,6 +101,8 @@ export async function getDirectPaymentInfo(
   if (!deal.creatorId) return blocked('no_creator');
   const due = dueOf(deal);
   if (!due) return blocked('not_due');
+  // A "return" deal stays APPROVED after the money is confirmed: nothing is due, so no UPI ID leaves.
+  if (due.stage === 'FINAL' && (await finalConfirmed(db, deal.id))) return blocked('not_due');
 
   const payout = await readPayoutForPayment(deal.creatorId);
   if (!payout.vpa || !payout.name) return blocked('creator_has_no_upi');
@@ -140,6 +150,9 @@ export async function recordDirectPayment(
     throw new AppError('WRONG_DEAL_STATUS', 409, paymentNotDueYet(input.stage));
   }
   if (!loaded.creatorId) throw new AppError('CREATOR_PAYOUT_NOT_SET', 409, APPLICANT_HAS_NO_UPI);
+  if (due.stage === 'FINAL' && (await finalConfirmed(db, loaded.id))) {
+    throw new AppError('WRONG_DEAL_STATUS', 409, PAYMENT_ALREADY_CONFIRMED);
+  }
 
   let row: DirectPaymentRow;
   try {
@@ -222,23 +235,12 @@ async function loadRecordForCreator(
   return { row, deal };
 }
 
-/** Confirming a barter deal's money completes it only when nothing else is owed (plan section 6). */
-function assertNothingElseOwed(): void {
-  const owed = barterOutstanding({
-    hasMoney: true,
-    moneyConfirmed: true,
-    // Returning the products is built in barter Prompt 8. Until then every deal is "keep".
-    mustReturn: false,
-    returnConfirmed: false,
-  });
-  if (owed.length > 0) throw new Error('barter Prompt 8 must keep the deal in APPROVED here');
-}
-
 /**
  * POST /direct-payments/:id/confirm: the confirmed creator says the money arrived. One
  * transaction: the record is confirmed, the payment record document is issued and the deal moves
  * (COMMISSION_PAID to ADVANCE_PAID, APPROVED to COMPLETED), all through transitionDeal. Two
- * confirms at once: one wins, the other is a 409.
+ * confirms at once: one wins, the other is a 409. A barter deal still waiting for its products to
+ * come back stays APPROVED (docs/BARTER_PLAN.md section 6).
  */
 export async function confirmDirectPayment(
   ctx: ApiContext,
@@ -246,13 +248,66 @@ export async function confirmDirectPayment(
   rawId: unknown,
 ): Promise<{ directPayment: DirectPaymentView; deal: Deal }> {
   const { row, deal } = await loadRecordForCreator(rawId, user);
-  if (deal.kind !== 'PAID' && row.stage === 'FINAL') assertNothingElseOwed();
   // The record's stage says where the deal must be. transitionDeal checks it for the deal's kind.
   const from: DealStatus = row.stage === 'ADVANCE' ? 'COMMISSION_PAID' : 'APPROVED';
   const now = ctx.now();
   let confirmed: DirectPaymentRow | undefined;
 
-  const moved = await transitionDeal({
+  // The record is confirmed and its document issued in the same transaction, whether or not the
+  // deal moves.
+  const confirm = async (tx: Tx, forDeal: Deal) => {
+    const [updated] = await tx
+      .update(directPayments)
+      .set({ confirmedBy: user.id, confirmedAt: now })
+      .where(
+        and(
+          eq(directPayments.id, row.id),
+          isNull(directPayments.confirmedAt),
+          isNull(directPayments.disputedAt),
+        ),
+      )
+      .returning();
+    if (!updated) throw new AppError('DIRECT_PAYMENT_NOT_PENDING', 409, DIRECT_PAYMENT_NOT_PENDING);
+    confirmed = updated;
+    await issuePaymentRecord(tx, {
+      deal: forDeal,
+      directPayment: {
+        id: updated.id,
+        stage: updated.stage,
+        amountPaise: updated.amountPaise,
+        reference: updated.reference,
+        note: updated.note,
+        paidToVpa: updated.paidToVpa,
+        recordedAt: updated.recordedAt,
+      },
+      now,
+      company: companyFromEnv(ctx.env),
+    });
+  };
+  // A barter payment completes the deal only if nothing else is owed. Decided under the deal's row
+  // lock, so it and the brand's return confirmation cannot both miss each other.
+  const barterFinal = deal.kind !== 'PAID' && row.stage === 'FINAL';
+  const completesBarter = async (tx: Tx, current: Deal) => {
+    await confirm(tx, current);
+    const owed = barterOutstanding({
+      hasMoney: true,
+      moneyConfirmed: true,
+      mustReturn: mustReturnProducts(current),
+      returnConfirmed: await returnConfirmed(tx, current.id),
+    });
+    if (owed.length === 0) return true;
+    await recordPaymentEvent(tx, {
+      dealId: current.id,
+      status: current.status,
+      kind: 'PAYMENT_CONFIRMED',
+      directPaymentId: row.id,
+      stage: row.stage,
+      actorId: user.id,
+    });
+    return false;
+  };
+
+  const after = await transitionDeal({
     dealId: row.dealId,
     from,
     to: NEXT_STATUS[from] as DealStatus,
@@ -260,40 +315,15 @@ export async function confirmDirectPayment(
     patch: row.stage === 'ADVANCE' ? { advancePaidAt: now } : { completedAt: now },
     // Ids only: the UPI ID and the reference never go into the event metadata.
     metadata: { directPaymentId: row.id, stage: row.stage },
-    within: async (tx, updatedDeal) => {
-      const [updated] = await tx
-        .update(directPayments)
-        .set({ confirmedBy: user.id, confirmedAt: now })
-        .where(
-          and(
-            eq(directPayments.id, row.id),
-            isNull(directPayments.confirmedAt),
-            isNull(directPayments.disputedAt),
-          ),
-        )
-        .returning();
-      if (!updated)
-        throw new AppError('DIRECT_PAYMENT_NOT_PENDING', 409, DIRECT_PAYMENT_NOT_PENDING);
-      confirmed = updated;
-      await issuePaymentRecord(tx, {
-        deal: updatedDeal,
-        directPayment: {
-          id: updated.id,
-          stage: updated.stage,
-          amountPaise: updated.amountPaise,
-          reference: updated.reference,
-          note: updated.note,
-          paidToVpa: updated.paidToVpa,
-          recordedAt: updated.recordedAt,
-        },
-        now,
-        company: companyFromEnv(ctx.env),
-      });
-    },
-    afterCommit: confirmedEmailTasks(ctx.env, ctx.now, row),
+    ...(barterFinal ? { when: completesBarter } : { within: confirm }),
+    afterCommit: confirmedEmailTasks(ctx.env, ctx.now, row, true),
   });
   if (!confirmed) throw new Error('confirm finished without a confirmed record');
-  return { directPayment: toDirectPaymentView(confirmed), deal: moved };
+  if (barterFinal && after.status !== 'COMPLETED') {
+    emitDealChanged(after);
+    await runAfterCommit(after, confirmedEmailTasks(ctx.env, ctx.now, row, false));
+  }
+  return { directPayment: toDirectPaymentView(confirmed), deal: after };
 }
 
 /**
