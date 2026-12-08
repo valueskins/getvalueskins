@@ -1,7 +1,18 @@
+import { COURIER_NAME_MAX } from '@valueskins/shared';
 import { sql } from 'drizzle-orm';
-import { check, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  check,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 import { deals } from './deals.js';
+import { users } from './users.js';
 
 const time = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
@@ -48,6 +59,54 @@ export const dealShippingAddresses = pgTable(
         ${t.recipientNameEncrypted} is not null and ${t.addressLine1Encrypted} is not null
         and ${t.pinCodeEncrypted} is not null and ${t.mobileEncrypted} is not null
       )`,
+    ),
+  ],
+);
+
+/**
+ * Each time the brand marks the products of a deal shipped (docs/BARTER_PLAN.md section 4). A row is
+ * decided once, received or not received, and is never edited or deleted after that: another
+ * attempt is a new row, as with a direct payment.
+ */
+export const dealShipments = pgTable(
+  'deal_shipments',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    dealId: uuid('deal_id')
+      .notNull()
+      .references(() => deals.id, { onDelete: 'restrict' }),
+    courierName: varchar('courier_name', { length: COURIER_NAME_MAX }).notNull(),
+    trackingId: varchar('tracking_id', { length: 40 }).notNull(),
+    recordedBy: uuid('recorded_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    recordedAt: time('recorded_at').notNull().defaultNow(),
+    receivedAt: time('received_at'),
+    receivedBy: uuid('received_by').references(() => users.id, { onDelete: 'restrict' }),
+    disputedAt: time('disputed_at'),
+    disputeReason: text('dispute_reason'),
+  },
+  (t) => [
+    index('deal_shipments_deal_id_idx').on(t.dealId),
+    index('deal_shipments_recorded_by_idx').on(t.recordedBy),
+    index('deal_shipments_received_by_idx').on(t.receivedBy),
+    // One live shipment per deal: neither received nor marked not received.
+    uniqueIndex('deal_shipments_one_live_per_deal_idx')
+      .on(t.dealId)
+      .where(sql`${t.receivedAt} is null and ${t.disputedAt} is null`),
+    check(
+      'deal_shipments_not_received_and_disputed_check',
+      sql`${t.receivedAt} is null or ${t.disputedAt} is null`,
+    ),
+    check(
+      'deal_shipments_received_by_check',
+      sql`(${t.receivedBy} is null) = (${t.receivedAt} is null)`,
+    ),
+    check(
+      'deal_shipments_dispute_reason_check',
+      sql`(${t.disputeReason} is null) = (${t.disputedAt} is null)`,
     ),
   ],
 );
