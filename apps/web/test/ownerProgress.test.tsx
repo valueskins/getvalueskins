@@ -24,6 +24,7 @@ const DEAL = {
 };
 
 const PROGRESS: OwnerInProgressResponse = {
+  kind: 'ALL',
   groups: [
     {
       key: 'ADVANCE_DUE',
@@ -43,6 +44,7 @@ const PROGRESS: OwnerInProgressResponse = {
 };
 
 const HEALTH: OwnerHealthResponse = {
+  kind: 'ALL',
   range: { from: null, to: null },
   openDisputes: {
     total: 1,
@@ -123,6 +125,10 @@ const HEALTH: OwnerHealthResponse = {
       },
     ],
   },
+  shippingOverdue: { total: 0, rows: [] },
+  productsNotReceived: { total: 0, rows: [] },
+  returnsNotReceived: { total: 0, rows: [] },
+  addressMissing: { total: 0, rows: [] },
 };
 
 function mock(over: Record<string, unknown> = {}) {

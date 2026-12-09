@@ -25,6 +25,7 @@ const STAGES = [
 ] as const;
 
 const FUNNEL: OwnerFunnelResponse = {
+  kind: 'PAID',
   range: { from: null, to: null },
   stages: STAGES.map(([key, label, count, conversionPercent]) => ({
     key,
