@@ -12,6 +12,7 @@ import {
   OwnerSignupTable,
 } from './OwnerPeopleSummary';
 import { useOwnerUsersSummary } from './ownerApi';
+import { InfoTip } from './ui/InfoTip';
 
 /**
  * The Creators tab and the Brands tab of /owner (SPEC 12a): totals and breakdowns, then the list
@@ -30,8 +31,9 @@ export function OwnerPeopleSection({
   return (
     <section className="owner-section" aria-labelledby="owner-people-heading">
       <div className="owner-section-head">
-        <h2 id="owner-people-heading" className="hm-h3">
+        <h2 id="owner-people-heading" className="hm-h3 owner-heading-tip">
           {which === 'creators' ? 'Creators' : 'Brands'}
+          <InfoTip label="Sign-ups and totals">All deal types</InfoTip>
         </h2>
         <p className="hm-small">
           By the date people signed up. Dates in India Standard Time. Money leaves out hidden deals.

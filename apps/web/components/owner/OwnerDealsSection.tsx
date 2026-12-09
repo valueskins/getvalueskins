@@ -27,7 +27,7 @@ import { OwnerDownloadButton } from './OwnerDownloadButton';
 import { OwnerDealLink } from './OwnerDealLink';
 import { useOwnerSessionExpiry } from './OwnerFrame';
 import { DealRazorpayAmount } from './OwnerMoney';
-import { ownerKeys, useOwnerDeals, type OwnerDealFilter } from './ownerApi';
+import { ownerKeys, useOwnerDeals, useOwnerKind, type OwnerDealFilter } from './ownerApi';
 import { ownerFilterHref } from './ownerRange';
 
 const SEARCH_MAX = 30;
@@ -297,6 +297,7 @@ export function OwnerDealsSection({ range }: { range: OwnerDateRange | null }) {
   const urlStatus = params?.get('status');
   const filter: OwnerDealFilter = {
     range,
+    kind: useOwnerKind(),
     status: isStatus(urlStatus) ? urlStatus : '',
     q: cleanSearch(params?.get('q') ?? ''),
     showHidden: params?.get('hidden') === 'true',
@@ -317,6 +318,7 @@ export function OwnerDealsSection({ range }: { range: OwnerDateRange | null }) {
   const filterKey = [
     range?.from,
     range?.to,
+    filter.kind,
     filter.status,
     filter.q,
     String(filter.showHidden),

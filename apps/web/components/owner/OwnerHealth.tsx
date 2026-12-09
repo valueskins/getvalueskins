@@ -10,6 +10,7 @@ import { Money } from '@/components/ui/Money';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatCount, formatDate } from '@/lib/format';
 import { OwnerDealLink } from './OwnerDealLink';
+import { InfoTip } from './ui/InfoTip';
 import { useOwnerSessionExpiry } from './OwnerFrame';
 import { useOwnerHealth } from './ownerApi';
 
@@ -49,9 +50,12 @@ function List({
   total,
   shown,
   headings,
+  info,
   children,
 }: {
   title: string;
+  /** A small tooltip beside the heading, for a list the deal type filter does not narrow. */
+  info?: string;
   total: number;
   shown: number;
   headings: string[];
@@ -60,7 +64,10 @@ function List({
   if (total === 0) return null;
   return (
     <div className="owner-people">
-      <h3 className="hm-h3">{title}</h3>
+      <h3 className="hm-h3 owner-heading-tip">
+        {title}
+        {info ? <InfoTip label={title}>{info}</InfoTip> : null}
+      </h3>
       <div
         className="dt-wrap owner-deals-wrap"
         tabIndex={0}
@@ -202,6 +209,7 @@ function Lists({ data }: { data: OwnerHealthResponse }) {
       </List>
       <List
         title="Webhook events"
+        info="All deal types"
         total={webhookTotal}
         shown={webhooks.rows.length}
         headings={['Event', 'Type', 'State', 'Received']}

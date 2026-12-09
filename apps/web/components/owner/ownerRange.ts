@@ -1,8 +1,12 @@
 import {
+  DEAL_KIND_LABELS,
+  OWNER_KIND_FILTERS,
   OWNER_RANGE_PRESETS,
   isOwnerCalendarDate,
   ownerPresetDates,
+  type DealKind,
   type OwnerDateRange,
+  type OwnerKindFilter,
   type OwnerRangePreset,
 } from '@valueskins/shared';
 
@@ -41,6 +45,35 @@ export function readOwnerRange(params: URLSearchParams | null, now: Date): Owner
   return { preset: 'all', range: null };
 }
 
+/**
+ * The short name of each deal type on the owner page: the shared label of the deal type, except
+ * that a normal deal is "Normal" (the control and the badge are short; "deals" is added in text).
+ */
+export const OWNER_KIND_SHORT: Record<DealKind, string> = {
+  PAID: 'Normal',
+  BARTER_LOCATION: DEAL_KIND_LABELS.BARTER_LOCATION,
+  BARTER_PRODUCTS: DEAL_KIND_LABELS.BARTER_PRODUCTS,
+};
+
+/** The deal type filter's choices, in the order the top bar shows them (SPEC 12a). */
+export const OWNER_KIND_CHOICES: { value: OwnerKindFilter; label: string }[] = [
+  { value: 'ALL', label: 'All' },
+  { value: 'PAID', label: OWNER_KIND_SHORT.PAID },
+  { value: 'BARTER_LOCATION', label: OWNER_KIND_SHORT.BARTER_LOCATION },
+  { value: 'BARTER_PRODUCTS', label: OWNER_KIND_SHORT.BARTER_PRODUCTS },
+];
+
+/**
+ * The deal type in the page URL (`?kind=PAID`). Missing or wrong is All, the default, so an old or
+ * edited link still opens the page. All is never written to the URL.
+ */
+export function readOwnerKind(params: URLSearchParams | null | undefined): OwnerKindFilter {
+  const kind = params?.get('kind');
+  return (OWNER_KIND_FILTERS as readonly string[]).includes(kind ?? '')
+    ? (kind as OwnerKindFilter)
+    : 'ALL';
+}
+
 /** The six tabs of the owner dashboard (SPEC 12a), in sidebar order. */
 export const OWNER_TABS = [
   { href: '/owner', label: 'Overview' },
@@ -51,7 +84,7 @@ export const OWNER_TABS = [
   { href: '/owner/health', label: 'Health' },
 ] as const;
 
-/** The deal, creator and brand list filters kept in the page URL next to the range (SPEC 12a). */
+/** The deal, creator and brand list filters kept in the page URL next to the range (SPEC 12a). The deal type is not one of them: it travels like the range. */
 const FILTER_KEYS = ['status', 'q', 'hidden', 'cq', 'city', 'onboarded', 'bq'] as const;
 type FilterKey = (typeof FILTER_KEYS)[number];
 
@@ -76,10 +109,24 @@ export function ownerRangeHref(
     search.set('from', custom.from);
     search.set('to', custom.to);
   }
+  const kind = readOwnerKind(current);
+  if (kind !== 'ALL') search.set('kind', kind);
   for (const key of FILTER_KEYS) {
     const value = current?.get(key);
     if (value) search.set(key, value);
   }
+  return href(pathname, search);
+}
+
+/** The page URL with a different deal type: everything else on screen stays. */
+export function ownerKindHref(
+  kind: OwnerKindFilter,
+  current: URLSearchParams | null | undefined,
+  pathname: string,
+): string {
+  const search = new URLSearchParams(current?.toString() ?? '');
+  if (kind === 'ALL') search.delete('kind');
+  else search.set('kind', kind);
   return href(pathname, search);
 }
 
@@ -97,13 +144,15 @@ export function ownerFilterHref(
   return href(pathname, search);
 }
 
-/** A tab's URL: the range travels with the owner from tab to tab, the list filters do not. */
+/** A tab's URL: the range and the deal type travel with the owner from tab to tab, the list filters do not. */
 export function ownerTabHref(pathname: string, current: URLSearchParams | null): string {
   const search = new URLSearchParams();
   for (const key of ['range', 'from', 'to']) {
     const value = current?.get(key);
     if (value) search.set(key, value);
   }
+  const kind = readOwnerKind(current);
+  if (kind !== 'ALL') search.set('kind', kind);
   return href(pathname, search);
 }
 
@@ -164,9 +213,24 @@ export function shortRangeText(range: OwnerDateRange): string {
   return `${a.d} to ${end}`;
 }
 
-/** The top bar's line: "1 to 6 Dec 2026 compared with 1 to 6 Nov 2026", or "All time". */
-export function ownerComparisonText(choice: OwnerRangeChoice): string {
+/** "Normal deals", "At a location" or "Products shipped": the deal type as the top bar says it. */
+export function ownerKindText(kind: OwnerKindFilter): string {
+  if (kind === 'ALL') return '';
+  return kind === 'PAID' ? 'Normal deals' : OWNER_KIND_SHORT[kind];
+}
+
+/**
+ * The top bar's line: "1 to 6 Dec 2026 compared with 1 to 6 Nov 2026", or "All time". A deal
+ * type other than All comes first: "Normal deals, 1 to 6 Dec 2026 compared with 1 to 6 Nov 2026".
+ */
+export function ownerComparisonText(
+  choice: OwnerRangeChoice,
+  kind: OwnerKindFilter = 'ALL',
+): string {
   const previous = ownerPreviousRange(choice);
-  if (!choice.range || !previous) return 'All time';
-  return `${shortRangeText(choice.range)} compared with ${shortRangeText(previous)}`;
+  const base =
+    !choice.range || !previous
+      ? 'All time'
+      : `${shortRangeText(choice.range)} compared with ${shortRangeText(previous)}`;
+  return kind === 'ALL' ? base : `${ownerKindText(kind)}, ${base}`;
 }

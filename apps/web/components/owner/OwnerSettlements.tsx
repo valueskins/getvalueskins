@@ -9,6 +9,7 @@ import { formatDate } from '@/lib/format';
 import { useOwnerSessionExpiry } from './OwnerFrame';
 import { RAZORPAY_UNAVAILABLE } from './OwnerMoney';
 import { useOwnerSettlements } from './ownerApi';
+import { InfoTip } from './ui/InfoTip';
 
 /** Razorpay's settlement statuses in words; anything else is shown as Razorpay sent it. */
 const STATUS: Record<string, { kind: 'ok' | 'wait' | 'error'; text: string }> = {
@@ -61,8 +62,9 @@ export function OwnerSettlements() {
   return (
     <section className="owner-section" aria-labelledby="owner-settlements-heading">
       <div className="owner-section-head">
-        <h2 id="owner-settlements-heading" className="hm-h3">
+        <h2 id="owner-settlements-heading" className="hm-h3 owner-heading-tip">
           Settlements
+          <InfoTip label="Settlements">All deal types</InfoTip>
         </h2>
         <p className="hm-small">
           The latest 10 transfers from Razorpay to the bank account. A transfer covers many
