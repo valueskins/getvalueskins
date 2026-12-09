@@ -2,6 +2,7 @@ import {
   OWNER_LEADERBOARD_ROWS,
   withCompetitionRanks,
   type OwnerDateRange,
+  type OwnerKindFilter,
   type OwnerLeaderboardsResponse,
 } from '@valueskins/shared';
 import { and, asc, desc, eq, gte, isNotNull, lt, sql, type SQL } from 'drizzle-orm';
@@ -9,6 +10,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { deals, users } from '../db/schema/index.js';
 import { notHiddenFromOwner } from './hidden.js';
+import { kindCondition } from './kind.js';
 import { ownerRangeInstants } from './range.js';
 import { toSafeInteger } from './summary.js';
 
@@ -16,8 +18,10 @@ const brand = alias(users, 'leaderboard_brand');
 const creator = alias(users, 'leaderboard_creator');
 
 /** Fee-paid deals of the range, hidden deals left out. The range is on the date the fee was paid. */
-function feePaidIn(range: OwnerDateRange | null): SQL[] {
+function feePaidIn(range: OwnerDateRange | null, kind: OwnerKindFilter): SQL[] {
   const conditions: SQL[] = [isNotNull(deals.commissionPaidAt), notHiddenFromOwner];
+  const ofKind = kindCondition(kind);
+  if (ofKind) conditions.push(ofKind);
   const instants = ownerRangeInstants(range);
   if (instants) {
     conditions.push(
@@ -36,8 +40,9 @@ function feePaidIn(range: OwnerDateRange | null): SQL[] {
  */
 export async function ownerLeaderboards(
   range: OwnerDateRange | null,
+  kind: OwnerKindFilter = 'ALL',
 ): Promise<OwnerLeaderboardsResponse> {
-  const feePaid = feePaidIn(range);
+  const feePaid = feePaidIn(range, kind);
   const completed = and(...feePaid, eq(deals.status, 'COMPLETED'), isNotNull(deals.creatorId))!;
   const limit = OWNER_LEADERBOARD_ROWS;
 
@@ -120,6 +125,7 @@ export async function ownerLeaderboards(
     );
 
   return {
+    kind,
     range: { from: range?.from ?? null, to: range?.to ?? null },
     brandsBySpend: money(spend),
     brandsByDeals: counts(brandCounts),

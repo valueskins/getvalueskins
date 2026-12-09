@@ -2,6 +2,7 @@ import {
   averagePaise,
   netAfterFeesPaise,
   type OwnerDateRange,
+  type OwnerKindFilter,
   type OwnerSummaryMonth,
   type OwnerSummaryResponse,
 } from '@valueskins/shared';
@@ -9,6 +10,7 @@ import { and, eq, gte, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-
 import { db } from '../db/client.js';
 import { deals, payments } from '../db/schema/index.js';
 import { notHiddenFromOwner } from './hidden.js';
+import { kindCondition } from './kind.js';
 import { istMonthOf, monthsBetween, ownerRangeInstants } from './range.js';
 import { MAX_LIVE_FEES, UNAVAILABLE, type OwnerRazorpay } from './razorpayData.js';
 
@@ -29,25 +31,58 @@ export const TOTALS = {
   creatorsEarnedPaise: sql<string>`coalesce(sum(${deals.creatorAmountPaise}), 0)::text`,
   revenuePaise: sql<string>`coalesce(sum(${deals.commissionBasePaise}), 0)::text`,
   gstPaise: sql<string>`coalesce(sum(${deals.commissionGstPaise}), 0)::text`,
+  // Normal (PAID) deals alone, for the take rate of normal deals (SPEC 12a).
+  paidKindRevenuePaise: sql<string>`coalesce(sum(${deals.commissionBasePaise}) filter (where ${deals.kind} = 'PAID'), 0)::text`,
+  paidKindValuePaise: sql<string>`coalesce(sum(${deals.budgetPaise}) filter (where ${deals.kind} = 'PAID'), 0)::text`,
 };
 
+/** The deals of a query counted by kind. */
+export const KIND_COUNTS = {
+  paidKind: sql<string>`(count(*) filter (where ${deals.kind} = 'PAID'))::text`,
+  locationKind: sql<string>`(count(*) filter (where ${deals.kind} = 'BARTER_LOCATION'))::text`,
+  productsKind: sql<string>`(count(*) filter (where ${deals.kind} = 'BARTER_PRODUCTS'))::text`,
+};
+
+export function dealsByKindOf(
+  row:
+    | {
+        paidKind?: string | null;
+        locationKind?: string | null;
+        productsKind?: string | null;
+      }
+    | undefined,
+) {
+  return {
+    PAID: toSafeInteger(row?.paidKind ?? 0),
+    BARTER_LOCATION: toSafeInteger(row?.locationKind ?? 0),
+    BARTER_PRODUCTS: toSafeInteger(row?.productsKind ?? 0),
+  };
+}
+
 /** The money cards and the months: the part of the summary that has no previous period or series. */
-export type OwnerSummaryBase = Pick<OwnerSummaryResponse, 'range' | 'cards' | 'months'>;
+export type OwnerSummaryBase = Pick<OwnerSummaryResponse, 'range' | 'cards' | 'months'> & {
+  /** Normal (PAID) deals alone, for the take rate of normal deals. Not part of the response. */
+  paidOnly: { revenuePaise: number; totalDealValuePaise: number };
+};
 
 /**
  * The cards and the months of GET /api/owner/summary (SPEC 12a); `ownerSummaryWithTrends` adds the
  * previous period and the series. Every number counts the deals whose ValueSkins fee was paid
  * (`commission_paid_at`) inside the range, in any status (a deal cancelled after the fee was paid
- * keeps its fee), and leaves out the deals the owner hid. The months run from the range's first
+ * keeps its fee), and leaves out the deals the owner hid, and the deals of a kind other than the
+ * deal type filter's (`ALL` leaves none out). The months run from the range's first
  * month (all time: the first paid deal's month) to its last month, never past the current one.
  */
 export async function ownerSummary(
   range: OwnerDateRange | null,
   now: Date,
   razorpay: OwnerRazorpay,
+  kind: OwnerKindFilter = 'ALL',
 ): Promise<OwnerSummaryBase> {
   const instants = ownerRangeInstants(range);
   const conditions: SQL[] = [isNotNull(deals.commissionPaidAt), notHiddenFromOwner];
+  const ofKind = kindCondition(kind);
+  if (ofKind) conditions.push(ofKind);
   if (instants) {
     conditions.push(gte(deals.commissionPaidAt, instants.start));
     conditions.push(lt(deals.commissionPaidAt, instants.end));
@@ -58,9 +93,7 @@ export async function ownerSummary(
     .select({
       ...TOTALS,
       brandsPaidPaise: sql<string>`coalesce(sum(${deals.commissionTotalPaise}), 0)::text`,
-      paidKind: sql<string>`(count(*) filter (where ${deals.kind} = 'PAID'))::text`,
-      locationKind: sql<string>`(count(*) filter (where ${deals.kind} = 'BARTER_LOCATION'))::text`,
-      productsKind: sql<string>`(count(*) filter (where ${deals.kind} = 'BARTER_PRODUCTS'))::text`,
+      ...KIND_COUNTS,
       cancelledAfterFee: sql<string>`(count(*) filter (where ${deals.status} = 'CANCELLED'))::text`,
       firstPaidAt: sql<Date | null>`min(${deals.commissionPaidAt})`,
     })
@@ -111,11 +144,7 @@ export async function ownerSummary(
     range: { from: range?.from ?? null, to: range?.to ?? null },
     cards: {
       paidDeals,
-      dealsByKind: {
-        PAID: toSafeInteger(totals?.paidKind ?? 0),
-        BARTER_LOCATION: toSafeInteger(totals?.locationKind ?? 0),
-        BARTER_PRODUCTS: toSafeInteger(totals?.productsKind ?? 0),
-      },
+      dealsByKind: dealsByKindOf(totals),
       totalDealValuePaise,
       creatorsEarnedPaise: toSafeInteger(totals?.creatorsEarnedPaise ?? 0),
       revenuePaise,
@@ -128,6 +157,10 @@ export async function ownerSummary(
       netPaise: feesPaise === null ? null : netAfterFeesPaise(revenuePaise, feesPaise),
     },
     months,
+    paidOnly: {
+      revenuePaise: toSafeInteger(totals?.paidKindRevenuePaise ?? 0),
+      totalDealValuePaise: toSafeInteger(totals?.paidKindValuePaise ?? 0),
+    },
   };
 }
 

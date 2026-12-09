@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, isNotNull, lt, notExists, or } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNotNull, lt, notExists, or, type SQL } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { dealShippingAddresses, deals, disputes, users } from '../db/schema/index.js';
 import { clearShippingAddresses } from './clear.js';
@@ -29,12 +29,26 @@ export async function sweepShippingAddresses(at: Date): Promise<number> {
   return clearShippingAddresses(db, inArray(dealShippingAddresses.dealId, over), at);
 }
 
-/** Products deals whose fee was paid before `cutoff` and that still have no address. */
-export async function dealsWaitingForAddress(cutoff: Date) {
+/**
+ * The one rule for a products deal still waiting for its address: its fee was paid before `cutoff`
+ * and no address was entered. The reminder job and the owner page's "address missing" alert both
+ * use it.
+ */
+export function waitingForAddressCondition(cutoff: Date): SQL {
   const address = db
     .select({ id: dealShippingAddresses.id })
     .from(dealShippingAddresses)
     .where(eq(dealShippingAddresses.dealId, deals.id));
+  return and(
+    eq(deals.kind, 'BARTER_PRODUCTS'),
+    eq(deals.status, 'COMMISSION_PAID'),
+    lt(deals.commissionPaidAt, cutoff),
+    notExists(address),
+  )!;
+}
+
+/** Products deals whose fee was paid before `cutoff` and that still have no address. */
+export async function dealsWaitingForAddress(cutoff: Date) {
   return db
     .select({
       id: deals.id,
@@ -43,12 +57,5 @@ export async function dealsWaitingForAddress(cutoff: Date) {
       creatorId: deals.creatorId,
     })
     .from(deals)
-    .where(
-      and(
-        eq(deals.kind, 'BARTER_PRODUCTS'),
-        eq(deals.status, 'COMMISSION_PAID'),
-        lt(deals.commissionPaidAt, cutoff),
-        notExists(address),
-      ),
-    );
+    .where(waitingForAddressCondition(cutoff));
 }

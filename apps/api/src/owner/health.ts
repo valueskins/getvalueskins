@@ -3,6 +3,7 @@ import {
   type EmailProvider,
   type OwnerDateRange,
   type OwnerHealthResponse,
+  type OwnerKindFilter,
 } from '@valueskins/shared';
 import { and, count, desc, eq, gte, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -14,7 +15,9 @@ import {
   payments,
   webhookEvents,
 } from '../db/schema/index.js';
+import { loadBarterAlerts, type BarterAlertDeal } from './barterAlerts.js';
 import { notHiddenFromOwner } from './hidden.js';
+import { kindCondition } from './kind.js';
 import { ownerRangeInstants } from './range.js';
 
 /** An event younger than this may still be in flight; the webhook sweeper waits as long (SPEC 14). */
@@ -28,30 +31,38 @@ function within(column: Parameters<typeof gte>[0], range: OwnerDateRange | null)
 
 /**
  * GET /api/owner/health?from=&to= (SPEC 12a): what went wrong. Everything is for the range except
- * open disputes, which are always right now. Anything that has a deal leaves hidden deals out.
+ * open disputes and the four barter alerts, which are always right now. Anything that has a deal
+ * leaves hidden deals out and follows the deal type filter; webhook events and emails with no deal
+ * never do.
  */
 export async function ownerHealth(
   range: OwnerDateRange | null,
   now: Date,
+  kind: OwnerKindFilter = 'ALL',
 ): Promise<OwnerHealthResponse> {
   const shown = OWNER_HEALTH_ROWS_SHOWN;
+  const ofKind = kindCondition(kind);
 
-  const disputeWhere = and(eq(disputes.status, 'OPEN'), notHiddenFromOwner);
+  const disputeWhere = and(eq(disputes.status, 'OPEN'), notHiddenFromOwner, ofKind);
   const paymentWhere = and(
     eq(payments.status, 'FAILED'),
     ...within(payments.updatedAt, range),
     notHiddenFromOwner,
+    ofKind,
   );
   const notReceivedWhere = and(
     isNotNull(directPayments.disputedAt),
     ...within(directPayments.disputedAt, range),
     notHiddenFromOwner,
+    ofKind,
   );
   // An email with no deal has nothing to hide, and the hidden-deal test passes for it.
   const emailWhere = and(
     eq(emailLog.status, 'FAILED'),
     ...within(emailLog.createdAt, range),
     notHiddenFromOwner,
+    // An email with no deal has no kind, so it always counts.
+    ofKind ? or(isNull(deals.id), ofKind) : undefined,
   );
   const graceEnd = new Date(now.getTime() - WEBHOOK_GRACE_MS);
   const neverProcessed = and(
@@ -75,6 +86,7 @@ export async function ownerHealth(
     emailRows,
     [webhookCounts],
     webhookRows,
+    alerts,
   ] = await Promise.all([
     db
       .select({ n: count() })
@@ -173,13 +185,27 @@ export async function ownerHealth(
       .where(webhookWhere)
       .orderBy(desc(webhookEvents.receivedAt), desc(webhookEvents.id))
       .limit(shown),
+    loadBarterAlerts(now, kind),
   ]);
+
+  const alertSection = (list: BarterAlertDeal[]) => ({
+    total: list.length,
+    rows: list.slice(0, shown).map((d) => ({
+      dealId: d.id,
+      shortId: d.shortId,
+      title: d.title,
+      brandUsername: d.brandUsername,
+      creatorUsername: d.creatorUsername,
+      startedAt: d.startedAt.toISOString(),
+    })),
+  });
 
   const byProvider = emailProviders
     .map((r) => ({ provider: r.provider as EmailProvider | null, count: r.n }))
     .sort((a, b) => b.count - a.count || String(a.provider).localeCompare(String(b.provider)));
 
   return {
+    kind,
     range: { from: range?.from ?? null, to: range?.to ?? null },
     openDisputes: {
       total: disputeCount?.n ?? 0,
@@ -233,5 +259,9 @@ export async function ownerHealth(
         receivedAt: r.receivedAt.toISOString(),
       })),
     },
+    shippingOverdue: alertSection(alerts.SHIPPING_OVERDUE),
+    productsNotReceived: alertSection(alerts.PRODUCTS_NOT_RECEIVED),
+    returnsNotReceived: alertSection(alerts.RETURNS_NOT_RECEIVED),
+    addressMissing: alertSection(alerts.ADDRESS_MISSING),
   };
 }

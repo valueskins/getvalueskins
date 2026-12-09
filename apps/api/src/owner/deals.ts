@@ -1,10 +1,14 @@
 import {
   OWNER_DEALS_PAGE,
   netAfterFeesPaise,
+  ownerKindOf,
   type OwnerDealDetailResponse,
   type OwnerDealListQuery,
   type OwnerDealListResponse,
   type OwnerDealRow,
+  type OwnerKindFilter,
+  type ReturnStatus,
+  type ShipmentStatus,
 } from '@valueskins/shared';
 import {
   and,
@@ -37,7 +41,11 @@ import {
 import { findDeal, notFound, parseId } from '../deals/access.js';
 import { decodeCursor, encodeCursor } from '../deals/cursor.js';
 import { DELETED_USER_NAME, iso } from '../deals/dealView.js';
+import { loadDealProducts } from '../deals/products.js';
+import { listReturns, latestReturnStatuses } from '../shipping/returnView.js';
+import { listShipments, latestShipmentStatuses } from '../shipping/shipmentView.js';
 import { notHiddenFromOwner } from './hidden.js';
+import { kindCondition } from './kind.js';
 import { ownerRangeInstants } from './range.js';
 import { isValidFee, UNAVAILABLE, type Maybe, type OwnerRazorpay } from './razorpayData.js';
 import type { ShippingKeyEnv } from '../shipping/encryption.js';
@@ -62,6 +70,7 @@ const rowColumns = {
   feeRazorpayPaymentId: payments.razorpayPaymentId,
   savedFeePaise: payments.razorpayFeePaise,
   applicationCount: sql<number>`(select count(*) from applications where applications.deal_id = ${deals.id})::int`,
+  productLineCount: sql<number>`(select count(*) from deal_products where deal_products.deal_id = ${deals.id})::int`,
 };
 
 type RowData = {
@@ -79,6 +88,7 @@ type RowData = {
   feeRazorpayPaymentId: string | null;
   savedFeePaise: number | null;
   applicationCount: number;
+  productLineCount: number;
 };
 
 function selectRows() {
@@ -148,10 +158,32 @@ async function invoicesOf(dealIds: string[]): Promise<Map<string, OwnerDealRow['
   return byDeal;
 }
 
+/** Where a products deal's latest shipment and latest return stand; none for any other kind. */
+interface BarterStatus {
+  shipment: ShipmentStatus | null;
+  productReturn: ReturnStatus | null;
+}
+
+/** The latest shipment and return of the products deals among these rows, two queries in all. */
+async function barterStatusesOf(rows: RowData[]): Promise<Map<string, BarterStatus>> {
+  const ids = rows.filter((r) => r.deal.kind === 'BARTER_PRODUCTS').map((r) => r.deal.id);
+  const [shipments, returns] = await Promise.all([
+    latestShipmentStatuses(ids),
+    latestReturnStatuses(ids),
+  ]);
+  return new Map(
+    ids.map((id) => [
+      id,
+      { shipment: shipments.get(id) ?? null, productReturn: returns.get(id) ?? null },
+    ]),
+  );
+}
+
 function toRow(
   r: RowData,
   invoiceList: OwnerDealRow['invoices'],
   fee: Maybe<number> | undefined,
+  barter: BarterStatus | undefined,
 ): OwnerDealRow {
   const d = r.deal;
   const feePaise = fee === undefined || fee === UNAVAILABLE ? null : fee;
@@ -178,6 +210,10 @@ function toRow(
           : { username: r.creatorUsername, name: r.creatorName },
     applicationCount: r.applicationCount,
     kind: d.kind,
+    productDisposition: d.kind === 'BARTER_PRODUCTS' ? d.productDisposition : null,
+    productLineCount: r.productLineCount,
+    latestShipmentStatus: barter?.shipment ?? null,
+    latestReturnStatus: barter?.productReturn ?? null,
     budgetPaise: d.budgetPaise,
     creatorAmountPaise: d.creatorAmountPaise,
     advancePaise: d.advancePaise,
@@ -211,11 +247,14 @@ export async function listOwnerDeals(
   pageSize: number = OWNER_DEALS_PAGE,
 ): Promise<OwnerDealListResponse> {
   const filters: SQL[] = [];
+  const kind = ownerKindOf(query);
   const range = query.from && query.to ? { from: query.from, to: query.to } : null;
   const instants = ownerRangeInstants(range);
   if (instants) {
     filters.push(gte(deals.createdAt, instants.start), lt(deals.createdAt, instants.end));
   }
+  const ofKind = kindCondition(kind);
+  if (ofKind) filters.push(ofKind);
   if (query.status) filters.push(eq(deals.status, query.status));
   if (query.q) {
     const contains = `%${escapeLike(query.q)}%`;
@@ -248,13 +287,17 @@ export async function listOwnerDeals(
   ]);
 
   const page = rows.slice(0, pageSize);
-  const [invoiceMap, fees] = await Promise.all([
+  const [invoiceMap, fees, barter] = await Promise.all([
     invoicesOf(page.map((r) => r.deal.id)),
     razorpayFeesOf(page, razorpay),
+    barterStatusesOf(page),
   ]);
   const last = page[page.length - 1];
   return {
-    items: page.map((r) => toRow(r, invoiceMap.get(r.deal.id) ?? [], fees.get(r.deal.id))),
+    kind,
+    items: page.map((r) =>
+      toRow(r, invoiceMap.get(r.deal.id) ?? [], fees.get(r.deal.id), barter.get(r.deal.id)),
+    ),
     nextCursor: rows.length > pageSize && last ? encodeCursor({ i: last.deal.id }) : null,
     total: totalRow?.n ?? 0,
   };
@@ -262,17 +305,21 @@ export async function listOwnerDeals(
 
 /**
  * GET /api/owner/deals/:id (SPEC 12a): read only, hidden or not. The records are the same as the
- * admin deal page's (`loadDealActivity`); UPI IDs appear only masked.
+ * admin deal page's (`loadDealActivity`); UPI IDs appear only masked, and a products deal's
+ * address only as initials, city and state. A deal of a kind other than the deal type filter's is
+ * a 404, as an unknown deal is.
  */
 export async function getOwnerDeal(
   rawId: unknown,
   razorpay: OwnerRazorpay,
   env: ShippingKeyEnv,
+  kind: OwnerKindFilter = 'ALL',
 ): Promise<OwnerDealDetailResponse> {
   const deal = await findDeal(parseId(rawId));
-  if (!deal) throw notFound();
+  if (!deal || (kind !== 'ALL' && deal.kind !== kind)) throw notFound();
+  const isProducts = deal.kind === 'BARTER_PRODUCTS';
 
-  const [[row], invoiceMap, activity, uploads] = await Promise.all([
+  const [[row], invoiceMap, activity, uploads, products, shipments, returns] = await Promise.all([
     selectRows().where(eq(deals.id, deal.id)).limit(1),
     invoicesOf([deal.id]),
     loadDealActivity(deal),
@@ -281,15 +328,27 @@ export async function getOwnerDeal(
       .from(contentUploads)
       .where(eq(contentUploads.dealId, deal.id))
       .orderBy(asc(contentUploads.uploadedAt), asc(contentUploads.id)),
+    loadDealProducts(deal.id),
+    isProducts ? listShipments(deal.id) : [],
+    isProducts ? listReturns(deal.id) : [],
   ]);
   if (!row) throw notFound();
   const fees = await razorpayFeesOf([row], razorpay);
 
+  const barter = (await barterStatusesOf([row])).get(deal.id);
   return {
-    deal: toRow(row, invoiceMap.get(deal.id) ?? [], fees.get(deal.id)),
+    kind,
+    deal: toRow(row, invoiceMap.get(deal.id) ?? [], fees.get(deal.id), barter),
     contentLink: deal.contentLink,
     contentUploads: uploads.map((u) => ({ link: u.link, uploadedAt: u.uploadedAt.toISOString() })),
     ...activity,
     shippingAddress: await shippingSummary(env, deal),
+    products,
+    productValueInformation:
+      isProducts && deal.productValuePaise !== null
+        ? { retailPricePaise: deal.productValuePaise, informationOnly: true }
+        : null,
+    shipments,
+    returns,
   };
 }

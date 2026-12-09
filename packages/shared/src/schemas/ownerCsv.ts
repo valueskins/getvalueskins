@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ownerDateRangeShape, ownerDealFilterShape, withOwnerDateRange } from './owner.js';
+import { ownerDealFilterShape, ownerDealRangeShape, withOwnerDateRange } from './owner.js';
 import { ownerBrandFilterShape, ownerCreatorFilterShape } from './ownerUsers.js';
 
 /** The four tables of the owner page that can be downloaded as a CSV file (SPEC 12a). */
@@ -26,20 +26,20 @@ export function ownerCsvFilename(
 
 /** GET /api/owner/export/deals: the filters of the deal table on screen, without a cursor. */
 export const ownerExportDealsQuerySchema = withOwnerDateRange(
-  z.object({ ...ownerDateRangeShape, ...ownerDealFilterShape }).strict(),
+  z.object({ ...ownerDealRangeShape, ...ownerDealFilterShape }).strict(),
 );
 
 /** GET /api/owner/export/months: the range of the money numbers. */
 export const ownerExportMonthsQuerySchema = withOwnerDateRange(
-  z.object(ownerDateRangeShape).strict(),
+  z.object(ownerDealRangeShape).strict(),
 );
 
 /** GET /api/owner/export/creators: the filters of the creators list on screen, without a cursor. */
 export const ownerExportCreatorsQuerySchema = withOwnerDateRange(
-  z.object({ ...ownerDateRangeShape, ...ownerCreatorFilterShape }).strict(),
+  z.object({ ...ownerDealRangeShape, ...ownerCreatorFilterShape }).strict(),
 );
 
 /** GET /api/owner/export/brands: the filters of the brands list on screen, without a cursor. */
 export const ownerExportBrandsQuerySchema = withOwnerDateRange(
-  z.object({ ...ownerDateRangeShape, ...ownerBrandFilterShape }).strict(),
+  z.object({ ...ownerDealRangeShape, ...ownerBrandFilterShape }).strict(),
 );

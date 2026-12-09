@@ -13,6 +13,8 @@ import {
   type OwnerCreatorListResponse,
   type OwnerCreatorRow,
   type OwnerDateRange,
+  type OwnerKindFilter,
+  ownerKindOf,
   type OwnerUsersSummaryResponse,
   type UserRole,
 } from '@valueskins/shared';
@@ -39,6 +41,7 @@ import { decodeCursor, encodeCursor } from '../deals/cursor.js';
 import { iso } from '../deals/dealView.js';
 import { upiIdSavedSql } from '../payout/payoutUpi.service.js';
 import { notHiddenFromOwner } from './hidden.js';
+import { kindCondition } from './kind.js';
 import { istMonthOf, monthsBetween, ownerRangeInstants } from './range.js';
 import { toSafeInteger } from './summary.js';
 
@@ -337,7 +340,8 @@ export async function listOwnerCreators(
 
   const page = rows.slice(0, pageSize);
   const ids = page.map((r) => r.id);
-  const figures = await creatorFigures(ids);
+  const kind = ownerKindOf(query);
+  const figures = await creatorFigures(ids, kind);
   const last = page[page.length - 1];
 
   const items = page.map((r): OwnerCreatorRow => {
@@ -365,6 +369,7 @@ export async function listOwnerCreators(
     };
   });
   return {
+    kind,
     items,
     nextCursor: rows.length > pageSize && last ? encodeCursor({ i: last.id }) : null,
     total: totalRow?.n ?? 0,
@@ -375,7 +380,7 @@ export async function listOwnerCreators(
  * The deal figures of these creators (SPEC 12a), one query for the page. Hidden deals are left out
  * of every one of them, applications on hidden deals included.
  */
-async function creatorFigures(ids: string[]) {
+async function creatorFigures(ids: string[], kind: OwnerKindFilter) {
   const figures = new Map<
     string,
     { applications: number; confirmed: number; completed: number; earned: number; owed: number }
@@ -400,7 +405,7 @@ async function creatorFigures(ids: string[]) {
         earned: sql<string>`coalesce(sum(${deals.creatorAmountPaise}) filter (where ${deals.status} = 'COMPLETED'), 0)::text`,
       })
       .from(deals)
-      .where(and(inArray(deals.creatorId, ids), notHiddenFromOwner))
+      .where(and(inArray(deals.creatorId, ids), notHiddenFromOwner, kindCondition(kind)))
       .groupBy(deals.creatorId),
     // One row for each deal the creator is still owed on; the amount is worked out in money.ts.
     db
@@ -414,6 +419,7 @@ async function creatorFigures(ids: string[]) {
         and(
           inArray(deals.creatorId, ids),
           notHiddenFromOwner,
+          kindCondition(kind),
           sql`${deals.status} in (${owedStatuses})`,
         ),
       ),
@@ -421,7 +427,7 @@ async function creatorFigures(ids: string[]) {
       .select({ creatorId: applications.creatorId, n: count() })
       .from(applications)
       .innerJoin(deals, eq(deals.id, applications.dealId))
-      .where(and(inArray(applications.creatorId, ids), notHiddenFromOwner))
+      .where(and(inArray(applications.creatorId, ids), notHiddenFromOwner, kindCondition(kind)))
       .groupBy(applications.creatorId),
   ]);
 
@@ -495,7 +501,11 @@ export async function listOwnerBrands(
   ]);
 
   const page = rows.slice(0, pageSize);
-  const figures = await brandFigures(page.map((r) => r.id));
+  const kind = ownerKindOf(query);
+  const figures = await brandFigures(
+    page.map((r) => r.id),
+    kind,
+  );
   const last = page[page.length - 1];
 
   const items = page.map((r): OwnerBrandRow => {
@@ -522,6 +532,7 @@ export async function listOwnerBrands(
     };
   });
   return {
+    kind,
     items,
     nextCursor: rows.length > pageSize && last ? encodeCursor({ i: last.id }) : null,
     total: totalRow?.n ?? 0,
@@ -532,7 +543,7 @@ export async function listOwnerBrands(
  * The deal figures of these brands (SPEC 12a): hidden deals are left out. Total spend is the
  * budget of each fee-paid deal; the ValueSkins fee is inside the budget, so it is not added.
  */
-async function brandFigures(ids: string[]) {
+async function brandFigures(ids: string[], kind: OwnerKindFilter) {
   const figures = new Map<
     string,
     {
@@ -556,7 +567,7 @@ async function brandFigures(ids: string[]) {
       fees: sql<string>`coalesce(sum(${deals.commissionTotalPaise}) filter (where ${deals.commissionPaidAt} is not null), 0)::text`,
     })
     .from(deals)
-    .where(and(inArray(deals.brandId, ids), notHiddenFromOwner))
+    .where(and(inArray(deals.brandId, ids), notHiddenFromOwner, kindCondition(kind)))
     .groupBy(deals.brandId);
   for (const id of ids) {
     figures.set(id, { posted: 0, feePaid: 0, completed: 0, cancelled: 0, spend: 0, fees: 0 });

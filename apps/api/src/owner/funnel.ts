@@ -8,11 +8,14 @@ import {
   type OwnerDateRange,
   type OwnerFunnelResponse,
   type OwnerFunnelStageKey,
+  type OwnerKindFilter,
+  ownerFunnelStagesFor,
 } from '@valueskins/shared';
 import { and, gte, lt, sql, type SQL } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { deals } from '../db/schema/index.js';
 import { notHiddenFromOwner } from './hidden.js';
+import { kindCondition } from './kind.js';
 import { ownerRangeInstants } from './range.js';
 import { toSafeInteger } from './summary.js';
 
@@ -37,11 +40,21 @@ const STAGE_OF_STATUS: Partial<Record<DealStatus, OwnerFunnelStageKey>> = {
   CONFIRMED: 'CONFIRMED',
   COMMISSION_PAID: 'FEE_PAID',
   ADVANCE_PAID: 'ADVANCE_CONFIRMED',
-  PRODUCT_RECEIVED: 'FEE_PAID',
+  PRODUCT_RECEIVED: 'PRODUCT_RECEIVED',
   CONTENT_UPLOADED: 'CONTENT_UPLOADED',
   REVISION_REQUESTED: 'CONTENT_UPLOADED',
   APPROVED: 'APPROVED',
   COMPLETED: 'COMPLETED',
+};
+
+/**
+ * A stage the funnel of a deal type does not have counts as the stage before it: a normal deal at
+ * Advance confirmed, or a products deal at Products received, has reached Fee paid in the funnel of
+ * every deal type (SPEC 12a).
+ */
+const STAGE_BEFORE: Partial<Record<OwnerFunnelStageKey, OwnerFunnelStageKey>> = {
+  ADVANCE_CONFIRMED: 'FEE_PAID',
+  PRODUCT_RECEIVED: 'FEE_PAID',
 };
 
 /** The statuses whose history rows the funnel reads: one per stage that has a status of its own. */
@@ -50,6 +63,7 @@ type EventStatus =
   | 'CONFIRMED'
   | 'COMMISSION_PAID'
   | 'ADVANCE_PAID'
+  | 'PRODUCT_RECEIVED'
   | 'CONTENT_UPLOADED'
   | 'APPROVED'
   | 'COMPLETED';
@@ -70,6 +84,8 @@ export interface FunnelDealInput {
   confirmedAt: Date | null;
   commissionPaidAt: Date | null;
   advancePaidAt: Date | null;
+  /** Products deals; missing or null for every other kind. */
+  productReceivedAt?: Date | null;
   contentUploadedAt: Date | null;
   approvedAt: Date | null;
   completedAt: Date | null;
@@ -93,9 +109,20 @@ export interface FunnelDealResult {
  * Pure: the stages one deal reached. A stage is reached when the history has a row into it, or the
  * deal's own date for it is set, or the deal is in that status now, or it was cancelled from it.
  * A deal that reached a stage reached every stage before it, so the counts never rise from one
- * stage to the next. A deal sent back for a revision keeps every stage it reached.
+ * stage to the next. A deal sent back for a revision keeps every stage it reached. Only the stages
+ * of the funnel's deal type are counted (`ownerFunnelStagesFor`).
  */
-export function classifyFunnelDeal(input: FunnelDealInput): FunnelDealResult {
+export function classifyFunnelDeal(
+  input: FunnelDealInput,
+  kind: OwnerKindFilter = 'ALL',
+): FunnelDealResult {
+  const stages = ownerFunnelStagesFor(kind);
+  const inFunnel = new Set<OwnerFunnelStageKey>(stages.map((s) => s.key));
+  const stageOf = (status: DealStatus): OwnerFunnelStageKey | undefined => {
+    const stage = STAGE_OF_STATUS[status];
+    if (!stage) return undefined;
+    return inFunnel.has(stage) ? stage : STAGE_BEFORE[stage];
+  };
   const at: Record<OwnerFunnelStageKey, Date | null> = {
     DRAFTED: input.createdAt,
     PUBLISHED: input.eventAt.OPEN ?? input.publishedAt,
@@ -103,25 +130,33 @@ export function classifyFunnelDeal(input: FunnelDealInput): FunnelDealResult {
     CONFIRMED: input.eventAt.CONFIRMED ?? input.confirmedAt,
     FEE_PAID: input.eventAt.COMMISSION_PAID ?? input.commissionPaidAt,
     ADVANCE_CONFIRMED: input.eventAt.ADVANCE_PAID ?? input.advancePaidAt,
+    PRODUCT_RECEIVED: input.eventAt.PRODUCT_RECEIVED ?? input.productReceivedAt ?? null,
     CONTENT_UPLOADED: input.eventAt.CONTENT_UPLOADED ?? input.contentUploadedAt,
     APPROVED: input.eventAt.APPROVED ?? input.approvedAt,
     COMPLETED: input.eventAt.COMPLETED ?? input.completedAt,
   };
 
   const cancelled = input.status === 'CANCELLED' || input.cancelledEvent;
+  // A stage the funnel does not have is never reached; its deals count at the stage before it.
   const reached = Object.fromEntries(
-    OWNER_FUNNEL_STAGES.map(({ key }) => [key, at[key] !== null]),
+    OWNER_FUNNEL_STAGES.map(({ key }) => [key, inFunnel.has(key) && at[key] !== null]),
   ) as Record<OwnerFunnelStageKey, boolean>;
   reached.DRAFTED = true;
   if (input.applicationCount > 0) reached.APPLIED = true;
-  const current = STAGE_OF_STATUS[input.status];
+  const current = stageOf(input.status);
   if (current) reached[current] = true;
-  const leftFrom = input.cancelledFrom ? STAGE_OF_STATUS[input.cancelledFrom] : undefined;
+  const leftFrom = input.cancelledFrom ? stageOf(input.cancelledFrom) : undefined;
   if (leftFrom) reached[leftFrom] = true;
+  // A date or history row of a stage the funnel lacks still shows the stage before it was reached.
+  for (const [stage, before] of Object.entries(STAGE_BEFORE) as Array<
+    [OwnerFunnelStageKey, OwnerFunnelStageKey]
+  >) {
+    if (!inFunnel.has(stage) && at[stage] !== null) reached[before] = true;
+  }
 
   // Carry each stage back to the ones before it.
-  for (let i = OWNER_FUNNEL_STAGES.length - 2; i >= 0; i -= 1) {
-    if (reached[OWNER_FUNNEL_STAGES[i + 1]!.key]) reached[OWNER_FUNNEL_STAGES[i]!.key] = true;
+  for (let i = stages.length - 2; i >= 0; i -= 1) {
+    if (reached[stages[i + 1]!.key]) reached[stages[i]!.key] = true;
   }
 
   let cancelledFrom: OwnerCancelledFromKey | null = null;
@@ -138,17 +173,19 @@ export function classifyFunnelDeal(input: FunnelDealInput): FunnelDealResult {
 export function summarizeFunnel(
   inputs: readonly FunnelDealInput[],
   range: OwnerDateRange | null,
+  kind: OwnerKindFilter = 'ALL',
 ): OwnerFunnelResponse {
-  const results = inputs.map((input) => ({ input, result: classifyFunnelDeal(input) }));
-  const counts = new Map<OwnerFunnelStageKey, number>(OWNER_FUNNEL_STAGES.map((s) => [s.key, 0]));
+  const stages = ownerFunnelStagesFor(kind);
+  const results = inputs.map((input) => ({ input, result: classifyFunnelDeal(input, kind) }));
+  const counts = new Map<OwnerFunnelStageKey, number>(stages.map((s) => [s.key, 0]));
   const cancelledBy = new Map<OwnerCancelledFromKey, number>(
     OWNER_CANCELLED_FROM.map((c) => [c.key, 0]),
   );
   let cancelledTotal = 0;
   let applicationsOnPublished = 0;
   let revisionsOnUploaded = 0;
-  const pairs = OWNER_FUNNEL_STAGES.slice(1).map((stage, i) => ({
-    from: OWNER_FUNNEL_STAGES[i]!.key,
+  const pairs = stages.slice(1).map((stage, i) => ({
+    from: stages[i]!.key,
     to: stage.key,
     totalMs: 0,
     deals: 0,
@@ -156,7 +193,7 @@ export function summarizeFunnel(
   }));
 
   for (const { input, result } of results) {
-    for (const { key } of OWNER_FUNNEL_STAGES) {
+    for (const { key } of stages) {
       if (result.reached[key]) counts.set(key, counts.get(key)! + 1);
     }
     if (result.cancelled && result.cancelledFrom) {
@@ -177,15 +214,14 @@ export function summarizeFunnel(
   }
 
   return {
+    kind,
     range: { from: range?.from ?? null, to: range?.to ?? null },
-    stages: OWNER_FUNNEL_STAGES.map(({ key, label }, i) => ({
+    stages: stages.map(({ key, label }, i) => ({
       key,
       label,
       count: counts.get(key)!,
       conversionPercent:
-        i === 0
-          ? null
-          : conversionPercent(counts.get(key)!, counts.get(OWNER_FUNNEL_STAGES[i - 1]!.key)!),
+        i === 0 ? null : conversionPercent(counts.get(key)!, counts.get(stages[i - 1]!.key)!),
     })),
     cancelled: {
       total: cancelledTotal,
@@ -223,9 +259,14 @@ const toDate = (ms: string | null): Date | null => (ms === null ? null : new Dat
  * GET /api/owner/funnel?from=&to= (SPEC 12a): the deals created in the range, hidden deals left
  * out, and how far each got. Only history rows that change the status are read.
  */
-export async function ownerFunnel(range: OwnerDateRange | null): Promise<OwnerFunnelResponse> {
+export async function ownerFunnel(
+  range: OwnerDateRange | null,
+  kind: OwnerKindFilter = 'ALL',
+): Promise<OwnerFunnelResponse> {
   const instants = ownerRangeInstants(range);
   const conditions: SQL[] = [notHiddenFromOwner];
+  const ofKind = kindCondition(kind);
+  if (ofKind) conditions.push(ofKind);
   if (instants)
     conditions.push(gte(deals.createdAt, instants.start), lt(deals.createdAt, instants.end));
 
@@ -238,6 +279,7 @@ export async function ownerFunnel(range: OwnerDateRange | null): Promise<OwnerFu
       confirmedAt: deals.confirmedAt,
       commissionPaidAt: deals.commissionPaidAt,
       advancePaidAt: deals.advancePaidAt,
+      productReceivedAt: deals.productReceivedAt,
       contentUploadedAt: deals.contentUploadedAt,
       approvedAt: deals.approvedAt,
       completedAt: deals.completedAt,
@@ -249,6 +291,7 @@ export async function ownerFunnel(range: OwnerDateRange | null): Promise<OwnerFu
       confirmedMs: firstEntryMs('CONFIRMED'),
       commissionPaidMs: firstEntryMs('COMMISSION_PAID'),
       advancePaidMs: firstEntryMs('ADVANCE_PAID'),
+      productReceivedMs: firstEntryMs('PRODUCT_RECEIVED'),
       contentUploadedMs: firstEntryMs('CONTENT_UPLOADED'),
       approvedMs: firstEntryMs('APPROVED'),
       completedMs: firstEntryMs('COMPLETED'),
@@ -266,6 +309,7 @@ export async function ownerFunnel(range: OwnerDateRange | null): Promise<OwnerFu
       ['CONFIRMED', r.confirmedMs],
       ['COMMISSION_PAID', r.commissionPaidMs],
       ['ADVANCE_PAID', r.advancePaidMs],
+      ['PRODUCT_RECEIVED', r.productReceivedMs],
       ['CONTENT_UPLOADED', r.contentUploadedMs],
       ['APPROVED', r.approvedMs],
       ['COMPLETED', r.completedMs],
@@ -284,6 +328,7 @@ export async function ownerFunnel(range: OwnerDateRange | null): Promise<OwnerFu
       confirmedAt: r.confirmedAt,
       commissionPaidAt: r.commissionPaidAt,
       advancePaidAt: r.advancePaidAt,
+      productReceivedAt: r.productReceivedAt,
       contentUploadedAt: r.contentUploadedAt,
       approvedAt: r.approvedAt,
       completedAt: r.completedAt,
@@ -292,5 +337,5 @@ export async function ownerFunnel(range: OwnerDateRange | null): Promise<OwnerFu
       cancelledFrom: r.cancelledFrom as DealStatus | null,
     };
   });
-  return summarizeFunnel(inputs, range);
+  return summarizeFunnel(inputs, range, kind);
 }
