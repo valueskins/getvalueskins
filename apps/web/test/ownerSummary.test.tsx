@@ -1,9 +1,10 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OwnerCards, OwnerMonthTable, OwnerRevenueChart } from '@/components/owner/OwnerMoney';
 import { OwnerPage } from './helpers/ownerPage';
-import { apiError, json, mockApi } from './helpers/api';
+import { mockApi } from './helpers/api';
 import { nav, setSearch } from './helpers/nav';
-import { OWNER_PEOPLE_EMPTY } from './helpers/ownerPeople';
+import { overviewRoutes } from './helpers/ownerOverview';
 import { renderWithProviders } from './helpers/render';
 
 /** 9 October 2026, 10:00 India Standard Time. */
@@ -49,15 +50,6 @@ const SUMMARY = {
   ],
 };
 
-const EMPTY = {
-  ...SUMMARY,
-  cards: Object.fromEntries(Object.keys(SUMMARY.cards).map((k) => [k, 0])),
-  months: [],
-};
-
-const NO_DEALS = { items: [], nextCursor: null, total: 0 };
-const NO_SETTLEMENTS = { settlements: [] };
-
 /** The query string of every summary request, in order. */
 function summaryQueries(fetchMock: ReturnType<typeof mockApi>['fetchMock']): string[] {
   return fetchMock.mock.calls
@@ -74,54 +66,34 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('/owner money', () => {
-  it('says Razorpay data could not be loaded, never ₹0.00, when the fees are missing', async () => {
-    const unavailable = {
-      ...SUMMARY,
-      cards: { ...SUMMARY.cards, razorpayFeesPaise: null, netPaise: null },
-      months: SUMMARY.months.map((m) => ({ ...m, razorpayFeesPaise: null, netPaise: null })),
-    };
-    mockApi({
-      'GET /owner/me': { ok: true },
-      ...OWNER_PEOPLE_EMPTY,
-      'GET /owner/summary': unavailable,
-      'GET /owner/deals': NO_DEALS,
-      'GET /owner/settlements': NO_SETTLEMENTS,
-    });
-    renderWithProviders(<OwnerPage tab="overview" />);
-    const cards = (await screen.findByText('Deals with fee paid', { selector: 'dt' })).closest(
-      'dl',
-    )!;
-    const card = (label: string) => within(cards).getByText(label).closest('.owner-card')!;
+describe('the money cards and the months (shown on the Money tab from step 5)', () => {
+  it('say Razorpay data could not be loaded, never ₹0.00, when the fees are missing', () => {
+    const cards = { ...SUMMARY.cards, razorpayFeesPaise: null, netPaise: null };
+    const months = SUMMARY.months.map((m) => ({ ...m, razorpayFeesPaise: null, netPaise: null }));
+    renderWithProviders(
+      <>
+        <OwnerCards cards={cards} />
+        <OwnerMonthTable months={months} />
+      </>,
+    );
+    const grid = screen.getByText('Deals with fee paid', { selector: 'dt' }).closest('dl')!;
+    const card = (label: string) => within(grid).getByText(label).closest('.owner-card')!;
     expect(card('Razorpay fees')).toHaveTextContent('Razorpay data could not be loaded');
     expect(card('Net to ValueSkins')).toHaveTextContent('Razorpay data could not be loaded');
     expect(card('Razorpay fees')).not.toHaveTextContent('₹');
-    // The other cards still show their numbers.
     expect(card('ValueSkins revenue')).toHaveTextContent('₹3,000.00');
     const table = within(screen.getByRole('region', { name: 'Month by month' })).getByRole('table');
     expect(within(table).getAllByText('Razorpay data could not be loaded')).toHaveLength(4);
   });
 
-  it('shows all time by default, with every card, the cancelled note, the months and the chart text', async () => {
-    const api = mockApi({
-      'GET /owner/me': { ok: true },
-      ...OWNER_PEOPLE_EMPTY,
-      'GET /owner/summary': SUMMARY,
-      'GET /owner/deals': NO_DEALS,
-      'GET /owner/settlements': NO_SETTLEMENTS,
-    });
-    renderWithProviders(<OwnerPage tab="overview" />);
-
-    expect(await screen.findByText('Deals with fee paid', { selector: 'dt' })).toBeInTheDocument();
-    expect(summaryQueries(api.fetchMock)).toEqual(['']);
-    expect(screen.getByRole('button', { name: 'All time' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+  it('show every card, the cancelled note, the months and the chart text', () => {
+    renderWithProviders(
+      <>
+        <OwnerCards cards={SUMMARY.cards} />
+        <OwnerMonthTable months={SUMMARY.months} />
+        <OwnerRevenueChart months={SUMMARY.months} />
+      </>,
     );
-    expect(
-      screen.getByText('By the date the ValueSkins fee was paid. Dates in India Standard Time.'),
-    ).toBeInTheDocument();
-
     const cards = screen.getByText('Deals with fee paid', { selector: 'dt' }).closest('dl')!;
     const card = (label: string) => within(cards).getByText(label).closest('.owner-card')!;
     expect(card('Deals with fee paid')).toHaveTextContent('4');
@@ -166,16 +138,23 @@ describe('/owner money', () => {
     );
     expect(chart.querySelectorAll('rect')).toHaveLength(2);
   });
+});
+
+describe('/owner range', () => {
+  it('shows all time by default and asks for no dates', async () => {
+    const api = mockApi(overviewRoutes());
+    renderWithProviders(<OwnerPage tab="overview" />);
+    await screen.findByText('Completion rate', { selector: '.owner-headline-label' });
+    expect(summaryQueries(api.fetchMock)).toEqual(['']);
+    expect(screen.getByRole('button', { name: 'All time' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
 
   it('reads a preset from the page URL and asks for its India Standard Time dates', async () => {
     setSearch('range=last-month');
-    const api = mockApi({
-      'GET /owner/me': { ok: true },
-      ...OWNER_PEOPLE_EMPTY,
-      'GET /owner/summary': SUMMARY,
-      'GET /owner/deals': NO_DEALS,
-      'GET /owner/settlements': NO_SETTLEMENTS,
-    });
+    const api = mockApi(overviewRoutes());
     renderWithProviders(<OwnerPage tab="overview" />);
     expect(
       await screen.findByText('1 to 30 Sep 2026 compared with 1 to 31 Aug 2026'),
@@ -191,13 +170,7 @@ describe('/owner money', () => {
 
   it('reads a custom range from the page URL', async () => {
     setSearch('range=custom&from=2026-01-01&to=2026-03-31');
-    const api = mockApi({
-      'GET /owner/me': { ok: true },
-      ...OWNER_PEOPLE_EMPTY,
-      'GET /owner/summary': SUMMARY,
-      'GET /owner/deals': NO_DEALS,
-      'GET /owner/settlements': NO_SETTLEMENTS,
-    });
+    const api = mockApi(overviewRoutes());
     renderWithProviders(<OwnerPage tab="overview" />);
     expect(
       await screen.findByText('1 Jan to 31 Mar 2026 compared with 3 Oct to 31 Dec 2025'),
@@ -211,15 +184,11 @@ describe('/owner money', () => {
 
   it('falls back to all time for a broken URL', async () => {
     setSearch('range=custom&from=2026-02-31&to=2026-03-01');
-    const api = mockApi({
-      'GET /owner/me': { ok: true },
-      ...OWNER_PEOPLE_EMPTY,
-      'GET /owner/summary': SUMMARY,
-      'GET /owner/deals': NO_DEALS,
-      'GET /owner/settlements': NO_SETTLEMENTS,
-    });
+    const api = mockApi(overviewRoutes());
     renderWithProviders(<OwnerPage tab="overview" />);
-    expect(await screen.findByText('Deals with fee paid', { selector: 'dt' })).toBeInTheDocument();
+    expect(
+      await screen.findByText('Completion rate', { selector: '.owner-headline-label' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'All time' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -228,13 +197,7 @@ describe('/owner money', () => {
   });
 
   it('puts a chosen range in the page URL', async () => {
-    mockApi({
-      'GET /owner/me': { ok: true },
-      ...OWNER_PEOPLE_EMPTY,
-      'GET /owner/summary': SUMMARY,
-      'GET /owner/deals': NO_DEALS,
-      'GET /owner/settlements': NO_SETTLEMENTS,
-    });
+    mockApi(overviewRoutes());
     renderWithProviders(<OwnerPage tab="overview" />);
     fireEvent.click(await screen.findByRole('button', { name: 'This month' }));
     expect(nav.replace).toHaveBeenLastCalledWith('/owner?range=this-month');
@@ -245,13 +208,7 @@ describe('/owner money', () => {
   });
 
   it('asks for both custom dates in order before applying them', async () => {
-    mockApi({
-      'GET /owner/me': { ok: true },
-      ...OWNER_PEOPLE_EMPTY,
-      'GET /owner/summary': SUMMARY,
-      'GET /owner/deals': NO_DEALS,
-      'GET /owner/settlements': NO_SETTLEMENTS,
-    });
+    mockApi(overviewRoutes());
     renderWithProviders(<OwnerPage tab="overview" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Custom' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
@@ -268,68 +225,5 @@ describe('/owner money', () => {
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-10-08' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(nav.replace).toHaveBeenCalledWith('/owner?range=custom&from=2026-10-05&to=2026-10-08');
-  });
-
-  it('says when no fee was paid in the range', async () => {
-    mockApi({
-      'GET /owner/me': { ok: true },
-      ...OWNER_PEOPLE_EMPTY,
-      'GET /owner/summary': EMPTY,
-      'GET /owner/deals': NO_DEALS,
-      'GET /owner/settlements': NO_SETTLEMENTS,
-    });
-    renderWithProviders(<OwnerPage tab="overview" />);
-    expect(await screen.findByText('No fees paid in this range yet')).toBeInTheDocument();
-    const money = screen.getByRole('region', { name: 'Money' });
-    expect(within(money).queryByRole('table')).not.toBeInTheDocument();
-    expect(within(money).queryByRole('img')).not.toBeInTheDocument();
-  });
-
-  it('shows placeholders while loading', async () => {
-    mockApi({
-      'GET /owner/me': { ok: true },
-      ...OWNER_PEOPLE_EMPTY,
-      'GET /owner/summary': () => new Promise<Response>(() => {}),
-      'GET /owner/deals': NO_DEALS,
-      'GET /owner/settlements': NO_SETTLEMENTS,
-    });
-    renderWithProviders(<OwnerPage tab="overview" />);
-    expect(await screen.findByLabelText('Loading the money numbers')).toHaveAttribute(
-      'aria-busy',
-      'true',
-    );
-  });
-
-  it('shows a load error with Try again', async () => {
-    let fail = true;
-    mockApi({
-      'GET /owner/me': { ok: true },
-      ...OWNER_PEOPLE_EMPTY,
-      'GET /owner/summary': () =>
-        fail ? apiError(500, 'INTERNAL', 'Something went wrong') : json(200, SUMMARY),
-      'GET /owner/deals': NO_DEALS,
-      'GET /owner/settlements': NO_SETTLEMENTS,
-    });
-    renderWithProviders(<OwnerPage tab="overview" />);
-    expect(await screen.findByText('We could not load the money numbers')).toBeInTheDocument();
-    fail = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('Deals with fee paid', { selector: 'dt' })).toBeInTheDocument();
-  });
-
-  it('goes to /owner/login when the owner session runs out', async () => {
-    let live = true;
-    mockApi({
-      'GET /owner/me': () =>
-        live ? json(200, { ok: true }) : apiError(401, 'UNAUTHENTICATED', 'Owner login required'),
-      'GET /owner/summary': () => {
-        live = false;
-        return apiError(401, 'UNAUTHENTICATED', 'Owner login required');
-      },
-      'GET /owner/deals': NO_DEALS,
-      'GET /owner/settlements': NO_SETTLEMENTS,
-    });
-    renderWithProviders(<OwnerPage tab="overview" />);
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/owner/login'));
   });
 });

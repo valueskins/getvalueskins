@@ -8,28 +8,10 @@ import OwnerLoginPage from '@/app/owner/login/page';
 import { metadata } from '@/app/owner/layout';
 import { apiError, json, mockApi } from './helpers/api';
 import { nav } from './helpers/nav';
+import { overviewRoutes } from './helpers/ownerOverview';
 import { renderWithProviders } from './helpers/render';
 
 const NOT_LOGGED_IN = apiError(401, 'UNAUTHENTICATED', 'Owner login required');
-
-const EMPTY_SUMMARY = {
-  range: { from: null, to: null },
-  cards: {
-    paidDeals: 0,
-    dealsByKind: { PAID: 0, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
-    totalDealValuePaise: 0,
-    creatorsEarnedPaise: 0,
-    revenuePaise: 0,
-    gstPaise: 0,
-    brandsPaidPaise: 0,
-    averageBudgetPaise: 0,
-    averageFeePaise: 0,
-    cancelledAfterFeeCount: 0,
-    razorpayFeesPaise: 0,
-    netPaise: 0,
-  },
-  months: [],
-};
 
 describe('/owner/login', () => {
   it('sends a code, then logs in with it and goes to /owner', async () => {
@@ -125,15 +107,17 @@ describe('/owner', () => {
     expect(screen.queryByRole('heading', { name: 'Money' })).not.toBeInTheDocument();
   });
 
-  it('shows the sidebar with every tab and Log out, and the Overview with its money section', async () => {
+  it('shows the sidebar with every tab and Log out, and the Overview with its five numbers', async () => {
     mockApi({
-      'GET /owner/me': { ok: true },
-      'GET /owner/summary': EMPTY_SUMMARY,
-      'GET /owner/deals': { items: [], nextCursor: null, total: 0 },
+      ...overviewRoutes(),
     });
     renderWithProviders(<OwnerPage tab="overview" />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Money' })).toBeInTheDocument();
+    expect(
+      await screen.findByText('Completion rate', { selector: '.owner-headline-label' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Latest deals' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Money' })).not.toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Owner' });
     for (const name of ['Overview', 'Money', 'Deals', 'Creators', 'Brands', 'Health']) {
       expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
