@@ -926,6 +926,15 @@ describe('no owner response ever holds an address, a phone number or a UPI ID', 
       disputedAt: ago(1),
       disputeReason: 'It did not arrive',
     });
+    await db.insert(emailLog).values({
+      dealId: deal.id,
+      toEmail: 'someone@example.com',
+      template: 'DEAL_CONFIRMED',
+      subject: 'Subject',
+      bodyText: 'Body',
+      status: 'FAILED',
+      createdAt: ago(1),
+    });
     await db.insert(directPayments).values({
       dealId: deal.id,
       stage: 'FINAL',

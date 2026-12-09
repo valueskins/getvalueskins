@@ -5,11 +5,14 @@ import { db } from '../db/client.js';
 import { dealReturns, dealShipments, deals, users } from '../db/schema/index.js';
 import { DELETED_USER_NAME } from '../deals/dealView.js';
 import { latestShipmentStatuses } from '../shipping/shipmentView.js';
-import { waitingForAddressCondition } from '../shipping/jobs.js';
+import {
+  ADDRESS_WAIT_MS,
+  addressWaitCutoff,
+  waitingForAddressCondition,
+} from '../shipping/jobs.js';
 import { notHiddenFromOwner } from './hidden.js';
 import { kindCondition } from './kind.js';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const brand = alias(users, 'alert_brand');
 const creator = alias(users, 'alert_creator');
 
@@ -103,7 +106,7 @@ export async function loadBarterAlerts(
   kind: OwnerKindFilter = 'ALL',
 ): Promise<Record<BarterAlertType, BarterAlertDeal[]>> {
   const base = productsDeals(kind);
-  const addressCutoff = new Date(now.getTime() - DAY_MS);
+  const addressCutoff = addressWaitCutoff(now);
 
   // Refused and not replaced: the deal's latest shipment (or return) is the one that was refused.
   const newerShipment = sql`exists (select 1 from deal_shipments n where n.deal_id = ${dealShipments.dealId} and (n.recorded_at, n.id) > (${dealShipments.recordedAt}, ${dealShipments.id}))`;
@@ -160,7 +163,7 @@ export async function loadBarterAlerts(
     PRODUCTS_NOT_RECEIVED: oldestFirst(shipmentRows.map((r) => toDeal(r, r.startedAt!))),
     RETURNS_NOT_RECEIVED: oldestFirst(returnRows.map((r) => toDeal(r, r.startedAt!))),
     ADDRESS_MISSING: oldestFirst(
-      addressRows.map((r) => toDeal(r, new Date(r.commissionPaidAt!.getTime() + DAY_MS))),
+      addressRows.map((r) => toDeal(r, new Date(r.commissionPaidAt!.getTime() + ADDRESS_WAIT_MS))),
     ),
   };
 }
