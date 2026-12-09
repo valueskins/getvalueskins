@@ -17,6 +17,7 @@ const EMPTY_SUMMARY = {
   range: { from: null, to: null },
   cards: {
     paidDeals: 0,
+    dealsByKind: { PAID: 0, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
     totalDealValuePaise: 0,
     creatorsEarnedPaise: 0,
     revenuePaise: 0,
@@ -45,6 +46,7 @@ function row(over: Partial<OwnerDealRow> = {}): OwnerDealRow {
     },
     creator: { username: 'testcreator', name: 'Test Creator' },
     applicationCount: 3,
+    kind: 'PAID',
     budgetPaise: 1_000_000,
     creatorAmountPaise: 925_000,
     advancePaise: 277_500,
@@ -491,6 +493,35 @@ describe('/owner settlements', () => {
 });
 
 describe('/owner/deals/<id>', () => {
+  it('shows a barter deal with no advance and only the masked address', async () => {
+    mockApi({
+      'GET /owner/me': { ok: true },
+      ...OWNER_PEOPLE_EMPTY,
+      [`GET /owner/deals/${DEAL_ID}`]: detail({
+        deal: row({
+          kind: 'BARTER_PRODUCTS',
+          creatorAmountPaise: 0,
+          advancePaise: 0,
+          finalPaise: 0,
+          advancePaidAt: null,
+          invoices: [],
+        }),
+        directPayments: [],
+        shippingAddress: {
+          entered: true,
+          masked: { recipientInitials: 'A. K.', city: 'Pune', state: 'Maharashtra' },
+        },
+      }),
+    });
+    renderWithProviders(<OwnerPage tab="deals" dealId={DEAL_ID} />);
+
+    expect(await screen.findByText('A. K., Pune, Maharashtra')).toBeInTheDocument();
+    const facts = screen.getByText('Net to ValueSkins', { selector: 'dt' }).closest('dl')!;
+    expect(facts).toHaveTextContent('Deal typeBarter deal, Products shipped');
+    expect(facts).toHaveTextContent('Money for the creatorNone');
+    expect(facts).not.toHaveTextContent(/Advance|Final/);
+  });
+
   it('shows every section, read only, with masked UPI IDs', async () => {
     mockApi({
       'GET /owner/me': { ok: true },

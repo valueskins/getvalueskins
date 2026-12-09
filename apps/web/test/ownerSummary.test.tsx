@@ -13,6 +13,7 @@ const SUMMARY = {
   range: { from: null, to: null },
   cards: {
     paidDeals: 4,
+    dealsByKind: { PAID: 2, BARTER_LOCATION: 1, BARTER_PRODUCTS: 1 },
     totalDealValuePaise: 3_833_300,
     creatorsEarnedPaise: 3_492_800,
     revenuePaise: 300_000,
@@ -88,7 +89,9 @@ describe('/owner money', () => {
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage tab="overview" />);
-    const cards = (await screen.findByText('Paid deals', { selector: 'dt' })).closest('dl')!;
+    const cards = (await screen.findByText('Deals with fee paid', { selector: 'dt' })).closest(
+      'dl',
+    )!;
     const card = (label: string) => within(cards).getByText(label).closest('.owner-card')!;
     expect(card('Razorpay fees')).toHaveTextContent('Razorpay data could not be loaded');
     expect(card('Net to ValueSkins')).toHaveTextContent('Razorpay data could not be loaded');
@@ -109,7 +112,7 @@ describe('/owner money', () => {
     });
     renderWithProviders(<OwnerPage tab="overview" />);
 
-    expect(await screen.findByText('Paid deals', { selector: 'dt' })).toBeInTheDocument();
+    expect(await screen.findByText('Deals with fee paid', { selector: 'dt' })).toBeInTheDocument();
     expect(summaryQueries(api.fetchMock)).toEqual(['']);
     expect(screen.getByRole('button', { name: 'All time' })).toHaveAttribute(
       'aria-pressed',
@@ -119,9 +122,12 @@ describe('/owner money', () => {
       screen.getByText('By the date the ValueSkins fee was paid. Dates in India Standard Time.'),
     ).toBeInTheDocument();
 
-    const cards = screen.getByText('Paid deals', { selector: 'dt' }).closest('dl')!;
+    const cards = screen.getByText('Deals with fee paid', { selector: 'dt' }).closest('dl')!;
     const card = (label: string) => within(cards).getByText(label).closest('.owner-card')!;
-    expect(card('Paid deals')).toHaveTextContent('4');
+    expect(card('Deals with fee paid')).toHaveTextContent('4');
+    expect(card('Deals with fee paid')).toHaveTextContent(
+      'Normal deal 2, At a location 1, Products shipped 1',
+    );
     expect(card('Total deal value')).toHaveTextContent('₹38,333.00');
     expect(card('Creators earned')).toHaveTextContent('₹34,928.00');
     expect(card('ValueSkins revenue')).toHaveTextContent('₹3,000.00');
@@ -213,7 +219,7 @@ describe('/owner money', () => {
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage tab="overview" />);
-    expect(await screen.findByText('Paid deals', { selector: 'dt' })).toBeInTheDocument();
+    expect(await screen.findByText('Deals with fee paid', { selector: 'dt' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'All time' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -273,7 +279,7 @@ describe('/owner money', () => {
       'GET /owner/settlements': NO_SETTLEMENTS,
     });
     renderWithProviders(<OwnerPage tab="overview" />);
-    expect(await screen.findByText('No paid deals in this range yet')).toBeInTheDocument();
+    expect(await screen.findByText('No fees paid in this range yet')).toBeInTheDocument();
     const money = screen.getByRole('region', { name: 'Money' });
     expect(within(money).queryByRole('table')).not.toBeInTheDocument();
     expect(within(money).queryByRole('img')).not.toBeInTheDocument();
@@ -308,7 +314,7 @@ describe('/owner money', () => {
     expect(await screen.findByText('We could not load the money numbers')).toBeInTheDocument();
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('Paid deals', { selector: 'dt' })).toBeInTheDocument();
+    expect(await screen.findByText('Deals with fee paid', { selector: 'dt' })).toBeInTheDocument();
   });
 
   it('goes to /owner/login when the owner session runs out', async () => {

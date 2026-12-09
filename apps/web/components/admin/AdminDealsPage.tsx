@@ -3,7 +3,14 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { DEAL_STATUSES, formatInr, type DealStatus } from '@valueskins/shared';
+import {
+  DEAL_KINDS,
+  DEAL_KIND_LABELS,
+  DEAL_STATUSES,
+  formatInr,
+  type DealKind,
+  type DealStatus,
+} from '@valueskins/shared';
 import { useAdminDeals, type AdminDealFilter, type AdminDealItem } from '@/lib/api/admin';
 import { STATUS_LABEL } from '@/lib/dealStatus';
 import { formatDate } from '@/lib/format';
@@ -12,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Field';
 import { LoadError } from '@/components/ui/LoadError';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { BarterBadge } from '@/components/deal/BarterTerms';
 import { StatusBadge } from '@/components/deal/StatusBadge';
 import { Pager, useCursorPages } from './Pager';
 
@@ -20,6 +28,10 @@ const DEBOUNCE_MS = 300;
 
 function isStatus(value: string | null | undefined): value is DealStatus {
   return Boolean(value) && (DEAL_STATUSES as readonly string[]).includes(value!);
+}
+
+function isKind(value: string | null | undefined): value is DealKind {
+  return Boolean(value) && (DEAL_KINDS as readonly string[]).includes(value!);
 }
 
 /** Short ids are letters and digits; anything else is dropped as it is typed. */
@@ -34,6 +46,7 @@ function Flags({ deal }: { deal: AdminDealItem }) {
   const flags: Array<[string, 'error' | 'wait']> = [];
   if (deal.hasOpenDispute) flags.push(['Open dispute', 'error']);
   if (deal.contentOverdue) flags.push(['Content overdue', 'wait']);
+  if (deal.shippingOverdue) flags.push(['Shipping overdue', 'wait']);
   if (deal.awaitingConfirmation) flags.push(['Waiting for creator', 'wait']);
   if (!flags.length) return null;
   return (
@@ -84,6 +97,11 @@ function Rows({ items }: { items: AdminDealItem[] }) {
                 <Link href={`/admin/deals/${d.id}`} className="ttl">
                   {d.title ?? 'Untitled draft'}
                 </Link>
+                {d.kind && d.kind !== 'PAID' ? (
+                  <div className="mt-1.5">
+                    <BarterBadge kind={d.kind} />
+                  </div>
+                ) : null}
                 <Flags deal={d} />
               </td>
               <td data-label="Status">
@@ -127,8 +145,10 @@ export function AdminDealsPage() {
   const router = useRouter();
   const params = useSearchParams();
   const urlStatus = params?.get('status');
+  const urlKind = params?.get('kind');
   const filter: AdminDealFilter = {
     status: isStatus(urlStatus) ? urlStatus : '',
+    kind: isKind(urlKind) ? urlKind : '',
     q: cleanShortId(params?.get('q') ?? ''),
   };
   const [text, setText] = useState(filter.q);
@@ -139,6 +159,7 @@ export function AdminDealsPage() {
   const setFilter = (next: AdminDealFilter) => {
     const search = new URLSearchParams();
     if (next.status) search.set('status', next.status);
+    if (next.kind) search.set('kind', next.kind);
     if (next.q) search.set('q', next.q);
     const qs = search.toString();
     reset();
@@ -152,10 +173,10 @@ export function AdminDealsPage() {
     return () => clearTimeout(timer);
   }, [text]);
 
-  const filtered = Boolean(filter.q || filter.status);
+  const filtered = Boolean(filter.q || filter.status || filter.kind);
   const clear = () => {
     setText('');
-    setFilter({ status: '', q: '' });
+    setFilter({ status: '', kind: '', q: '' });
   };
   const items = list.data?.items ?? [];
 
@@ -187,6 +208,20 @@ export function AdminDealsPage() {
             {DEAL_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {STATUS_LABEL[s]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field id="adm-kind" label="Deal type" className="w-full md:w-60">
+          <Select
+            id="adm-kind"
+            value={filter.kind}
+            onChange={(e) => setFilter({ ...filter, kind: e.target.value as DealKind | '' })}
+          >
+            <option value="">All types</option>
+            {DEAL_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {k === 'PAID' ? DEAL_KIND_LABELS[k] : `Barter: ${DEAL_KIND_LABELS[k]}`}
               </option>
             ))}
           </Select>
@@ -243,16 +278,20 @@ export function AdminDealsPage() {
               <h2 className="t-h3">
                 {filter.q
                   ? `No deals start with ${filter.q}`
-                  : filter.status
-                    ? 'No deals with this status'
-                    : 'No deals yet'}
+                  : filter.kind
+                    ? 'No deals match these filters'
+                    : filter.status
+                      ? 'No deals with this status'
+                      : 'No deals yet'}
               </h2>
               <p className="t-small c-ink-2 max-w-[56ch]">
                 {filter.q
                   ? 'Check the id on the email or the PDF. It has 8 letters and digits, like 8K2M4QXZ.'
-                  : filter.status
-                    ? 'Pick another status, or clear the filter to see every deal.'
-                    : 'Deals show here as soon as a brand saves one.'}
+                  : filter.kind
+                    ? 'Pick other filters, or clear them to see every deal.'
+                    : filter.status
+                      ? 'Pick another status, or clear the filter to see every deal.'
+                      : 'Deals show here as soon as a brand saves one.'}
               </p>
               {filtered ? (
                 <Button variant="secondary" className="mt-1.5" onClick={clear}>
@@ -264,7 +303,7 @@ export function AdminDealsPage() {
         </section>
       )}
       <p className="t-small c-ink-2 mt-3">
-        Open dispute and Content overdue marks help to pick what to look at first.
+        Open dispute and overdue marks help to pick what to look at first.
       </p>
     </div>
   );

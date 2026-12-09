@@ -28,6 +28,7 @@ import { cx } from '@/components/ui/cx';
 import { LoadError } from '@/components/ui/LoadError';
 import { PageSkeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
+import { BarterBadge } from '@/components/deal/BarterTerms';
 import { StatusBadge } from '@/components/deal/StatusBadge';
 import { DisputeBadge, roleWord } from './AdminDealPage';
 
@@ -176,7 +177,8 @@ function moneyRow(paise: number | null, doneAt: string | null, word: string, pen
 function DealCard({ deal }: { deal: DisputeDeal }) {
   const cancelled = deal.status === 'CANCELLED';
   const later = cancelled ? 'not paid' : 'not due';
-  const rows = [
+  const barter = deal.kind !== 'PAID';
+  const allRows = [
     {
       label: 'Fee',
       lime: '',
@@ -198,6 +200,12 @@ function DealCard({ deal }: { deal: DisputeDeal }) {
       ...moneyRow(deal.finalPaise, deal.completedAt, 'confirmed', later),
     },
   ];
+  // A barter deal has no advance, and its one payment only when it has money.
+  const rows = barter
+    ? allRows
+        .filter((r) => r.label !== 'Advance' && (r.label !== 'Final' || (deal.finalPaise ?? 0) > 0))
+        .map((r) => (r.label === 'Final' ? { ...r, label: 'Money' } : r))
+    : allRows;
   return (
     <section className="card" aria-labelledby="deal-h">
       <div className="flex flex-col gap-1.5 px-5 py-4">
@@ -207,6 +215,7 @@ function DealCard({ deal }: { deal: DisputeDeal }) {
         <p className="t-h3">{deal.title ?? 'Untitled deal'}</p>
         <div className="flex items-center gap-2.5">
           <StatusBadge status={deal.status} />
+          <BarterBadge kind={deal.kind} />
           <span className="t-mono t-small c-ink-3">{deal.shortId}</span>
         </div>
       </div>

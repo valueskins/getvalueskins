@@ -12,6 +12,7 @@ const PAID_MONTH = {
   range: { from: null, to: null },
   cards: {
     paidDeals: 1,
+    dealsByKind: { PAID: 0, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
     totalDealValuePaise: 1_000_000,
     creatorsEarnedPaise: 911_500,
     revenuePaise: 75_000,

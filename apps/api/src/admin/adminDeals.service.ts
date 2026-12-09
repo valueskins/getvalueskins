@@ -27,7 +27,8 @@ import { standingShipment } from '../shipping/shipmentView.js';
 import { AppError } from '../errors/AppError.js';
 
 /**
- * GET /admin/deals: newest first, optional status, short id search (prefix, case-insensitive).
+ * GET /admin/deals: newest first, optional status and deal type, short id search (prefix,
+ * case-insensitive).
  * Each item carries the marks the table shows: an open dispute, content or shipping past its date, and a
  * payment waiting for the creator. `total` counts every deal that matches the filters, not just
  * this page.
@@ -38,6 +39,7 @@ export async function listAdminDeals(
 ): Promise<AdminDealListResponse> {
   const filters: SQL[] = [];
   if (query.status) filters.push(eq(deals.status, query.status));
+  if (query.kind) filters.push(eq(deals.kind, query.kind));
   if (query.q) filters.push(like(deals.shortId, `${escapeLike(query.q.toUpperCase())}%`));
   const pageConditions = [...filters];
   if (query.cursor) {

@@ -138,7 +138,7 @@ export async function monthsCsv(
   return toCsv(
     [
       'Month',
-      'Paid deals',
+      'Deals with fee paid',
       'Total deal value',
       'Creators earned',
       'Revenue',

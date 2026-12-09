@@ -1,9 +1,14 @@
 import {
+  BARTER_DEAL_LABEL,
+  DEAL_KIND_LABELS,
   PAYMENT_RECORD_DISCLAIMER,
+  PRODUCT_DISPOSITION_LABELS,
   formatInr,
   formatIst,
   formatIstDate,
   type DirectPaymentView,
+  type ReturnView,
+  type ShipmentView,
 } from '@valueskins/shared';
 import type { AdpData } from './adpData.js';
 import type { Block } from './blocks.js';
@@ -36,6 +41,76 @@ function paymentStatusText(p: DirectPaymentView): string {
   return 'Awaiting the creator';
 }
 
+function shipmentStatusText(s: ShipmentView): string {
+  if (s.receivedAt) return `Received ${formatIst(new Date(s.receivedAt))}`;
+  if (s.disputedAt) return `Not received ${refused(s.disputedAt, s.disputeReason)}`;
+  return 'Awaiting the creator';
+}
+
+function returnStatusText(r: ReturnView): string {
+  if (r.returnedAt) return `Returned ${formatIst(new Date(r.returnedAt))}`;
+  if (r.disputedAt) return `Not received back ${refused(r.disputedAt, r.disputeReason)}`;
+  return 'Awaiting the brand';
+}
+
+function refused(at: string, reason: string | null): string {
+  return `${formatIst(new Date(at))}: ${reason ?? 'no reason given'}`;
+}
+
+/** The shipments or the returns of a products deal, oldest first. */
+function parcelBlocks<T extends ShipmentView | ReturnView>(
+  heading: string,
+  records: readonly T[],
+  statusText: (record: T) => string,
+): Block[] {
+  return [
+    { kind: 'heading', text: heading },
+    records.length === 0
+      ? { kind: 'text', text: `${heading}: ${NONE_YET}` }
+      : {
+          kind: 'table',
+          head: ['Courier', 'Tracking ID', 'Recorded', 'Status'],
+          widths: [0.2, 0.22, 0.23, 0.35],
+          rows: records.map((p) => [
+            p.courierName,
+            p.trackingId,
+            formatIst(new Date(p.recordedAt)),
+            statusText(p),
+          ]),
+        },
+  ];
+}
+
+/** The terms only a products deal has: what is sent, and what happens to it. */
+function productTermBlocks({ deal, products }: AdpData): Block[] {
+  return [
+    products.length === 0
+      ? { kind: 'text', text: `Products: ${NONE_YET}` }
+      : {
+          kind: 'table',
+          head: ['Product', 'Quantity'],
+          widths: [0.75, 0.25],
+          alignRight: [1],
+          rows: products.map((p) => [p.name, String(p.quantity)]),
+        },
+    {
+      kind: 'row',
+      label: 'Total retail price of the products',
+      value: money(deal.productValuePaise),
+    },
+    {
+      kind: 'row',
+      label: 'Keep or return',
+      value: deal.productDisposition
+        ? PRODUCT_DISPOSITION_LABELS[deal.productDisposition]
+        : 'Not set',
+    },
+    { kind: 'row', label: 'Courier partner', value: deal.courierPartner ?? 'Not set' },
+    { kind: 'row', label: 'Ship by', value: dateOnly(deal.shipByDate) },
+    { kind: 'row', label: 'Products received', value: instant(deal.productReceivedAt) },
+  ];
+}
+
 function fee(paise: number | null): string {
   return paise === null ? NOT_RECORDED : formatInr(paise);
 }
@@ -43,6 +118,9 @@ function fee(paise: number | null): string {
 /** The deal record (SPEC 17), section by section. It never throws on a deal that is not finished: parts that do not exist yet say so. */
 export function adpBlocks(data: AdpData, generatedAt: Date): Block[] {
   const { deal, brand, creator } = data;
+  const barter = deal.kind !== 'PAID';
+  const productsDeal = deal.kind === 'BARTER_PRODUCTS';
+  const hasMoney = !barter || (deal.creatorAmountPaise ?? 0) > 0;
   const blocks: Block[] = [
     {
       kind: 'title',
@@ -79,14 +157,39 @@ export function adpBlocks(data: AdpData, generatedAt: Date): Block[] {
         ? (creator.instagramUserId ?? 'No Instagram account linked')
         : 'Not applicable',
     },
-
+  );
+  if (productsDeal && data.creatorPlace) {
+    const { city, state } = data.creatorPlace;
+    blocks.push({ kind: 'row', label: 'Creator city and state', value: `${city}, ${state}` });
+  }
+  blocks.push(
     { kind: 'heading', text: 'Terms' },
+    {
+      kind: 'row',
+      label: 'Deal type',
+      value: barter
+        ? `${BARTER_DEAL_LABEL}, ${DEAL_KIND_LABELS[deal.kind]}`
+        : DEAL_KIND_LABELS[deal.kind],
+    },
     { kind: 'row', label: 'Title', value: deal.title ?? 'Not set' },
     { kind: 'text', text: deal.description ?? 'No description' },
     { kind: 'row', label: 'Budget', value: money(deal.budgetPaise) },
     { kind: 'row', label: 'Application deadline', value: dateOnly(deal.applicationDeadline) },
-    { kind: 'row', label: 'Content upload deadline', value: dateOnly(deal.contentUploadDeadline) },
-    { kind: 'row', label: 'Deal deadline', value: dateOnly(deal.dealDeadline) },
+    {
+      kind: 'row',
+      label: 'Content upload deadline',
+      value:
+        productsDeal && deal.contentUploadDeadline === null
+          ? 'Set when the products are received'
+          : dateOnly(deal.contentUploadDeadline),
+    },
+  );
+  // A products deal has no "deal ends" date (BARTER_PLAN section 2).
+  if (!productsDeal) {
+    blocks.push({ kind: 'row', label: 'Deal deadline', value: dateOnly(deal.dealDeadline) });
+  }
+  if (productsDeal) blocks.push(...productTermBlocks(data));
+  blocks.push(
     { kind: 'row', label: 'Published', value: instant(deal.publishedAt) },
     { kind: 'row', label: 'Confirmed', value: instant(deal.confirmedAt) },
 
@@ -95,16 +198,32 @@ export function adpBlocks(data: AdpData, generatedAt: Date): Block[] {
     { kind: 'row', label: 'ValueSkins fee base', value: money(deal.commissionBasePaise) },
     { kind: 'row', label: 'GST', value: money(deal.commissionGstPaise) },
     { kind: 'row', label: 'ValueSkins fee total', value: money(deal.commissionTotalPaise) },
-    { kind: 'row', label: 'Creator amount', value: money(deal.creatorAmountPaise) },
-    { kind: 'row', label: 'Advance', value: money(deal.advancePaise) },
-    { kind: 'row', label: 'Final', value: money(deal.finalPaise) },
   );
+  if (barter) {
+    blocks.push({
+      kind: 'row',
+      label: 'Money for the creator',
+      value: hasMoney ? money(deal.creatorAmountPaise) : 'None',
+    });
+  } else {
+    blocks.push(
+      { kind: 'row', label: 'Creator amount', value: money(deal.creatorAmountPaise) },
+      { kind: 'row', label: 'Advance', value: money(deal.advancePaise) },
+      { kind: 'row', label: 'Final', value: money(deal.finalPaise) },
+    );
+  }
 
-  const documents = [
+  const documents: Array<[string, AdpData['invoices'][keyof AdpData['invoices']]]> = [
     ['ValueSkins fee tax invoice', data.invoices.commission],
-    ['Advance payment record', data.invoices.advance],
-    ['Final payment record', data.invoices.final],
-  ] as const;
+  ];
+  if (!barter) {
+    documents.push(
+      ['Advance payment record', data.invoices.advance],
+      ['Final payment record', data.invoices.final],
+    );
+  } else if (hasMoney) {
+    documents.push(['Payment record', data.invoices.final]);
+  }
   for (const [heading, snapshot] of documents) {
     blocks.push({ kind: 'pageBreak' });
     if (snapshot) {
@@ -135,18 +254,30 @@ export function adpBlocks(data: AdpData, generatedAt: Date): Block[] {
           rows: data.feedbacks.map((f) => [f.text, formatIst(f.at)]),
         },
     { kind: 'row', label: 'Final approval', value: instant(deal.approvedAt) },
-
+  );
+  if (productsDeal) {
+    blocks.push(...parcelBlocks('Shipments', data.shipments, shipmentStatusText));
+    if (deal.productDisposition === 'RETURN') {
+      blocks.push(...parcelBlocks('Returns', data.returns, returnStatusText));
+    }
+  }
+  blocks.push(
     { kind: 'heading', text: 'Direct payments (brand to creator, by UPI)' },
     { kind: 'text', text: PAYMENT_RECORD_DISCLAIMER },
     data.directPayments.length === 0
-      ? { kind: 'text', text: `Direct payments: ${NONE_YET}` }
+      ? {
+          kind: 'text',
+          text: hasMoney
+            ? `Direct payments: ${NONE_YET}`
+            : 'This deal has no money for the creator.',
+        }
       : {
           kind: 'table',
           head: ['Stage', 'Amount', 'UPI reference', 'Paid to', 'Recorded', 'Status'],
           widths: [0.1, 0.14, 0.2, 0.2, 0.18, 0.18],
           alignRight: [1],
           rows: data.directPayments.map((p) => [
-            p.stage,
+            barter ? 'Payment' : p.stage,
             formatInr(p.amountPaise),
             p.reference,
             p.maskedVpa,

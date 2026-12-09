@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ADMIN_DEAL_ACTIONS } from '../adminActions.js';
 import { DEAL_STATUSES } from '../dealStateMachine.js';
 import {
+  DEAL_KINDS,
   DISPUTE_STATUSES,
   EMAIL_LOG_STATUSES,
   EMAIL_PROVIDERS,
@@ -17,10 +18,11 @@ import { disputeViewSchema, REFUND_REFERENCE_MAX } from './dispute.js';
 /** Short ids are 8 characters, so a search longer than that can never match. */
 const SHORT_ID_SEARCH_MAX = 8;
 
-/** GET /admin/deals (SPEC 12): optional status filter and short id search. */
+/** GET /admin/deals (SPEC 12): optional status and deal type filters, and short id search. */
 export const adminDealListQuerySchema = cursorPageQuerySchema
   .extend({
     status: z.enum(DEAL_STATUSES).optional(),
+    kind: z.enum(DEAL_KINDS).optional(),
     q: z.string().trim().min(1).max(SHORT_ID_SEARCH_MAX).optional(),
   })
   .strict();
@@ -126,6 +128,7 @@ export const disputeDealSchema = z.object({
   id: z.string(),
   shortId: z.string(),
   title: z.string().nullable(),
+  kind: z.enum(DEAL_KINDS),
   status: z.enum(DEAL_STATUSES),
   brand: dealPartySchema,
   creator: dealPartySchema.nullable(),

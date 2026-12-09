@@ -6,7 +6,7 @@ import { db } from '../../src/db/client.js';
 import { ownerHiddenDeals } from '../../src/db/schema/index.js';
 import { adminUser } from '../admin/helpers.js';
 import { closeDb, resetDb, truncateAll } from '../db/testDb.js';
-import { NOW, brandWithBilling, http, insertDeal } from '../helpers/deals.js';
+import { insertBarterDeal, NOW, brandWithBilling, http, insertDeal } from '../helpers/deals.js';
 import { ownerSessionCookie } from '../helpers/owner.js';
 import { buildTestEnv } from '../testEnv.js';
 
@@ -118,6 +118,7 @@ describe('GET /api/owner/summary', () => {
       range: { from: null, to: null },
       cards: {
         paidDeals: 0,
+        dealsByKind: { PAID: 0, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
         totalDealValuePaise: 0,
         creatorsEarnedPaise: 0,
         revenuePaise: 0,
@@ -143,6 +144,30 @@ describe('GET /api/owner/summary', () => {
     });
   });
 
+  it('counts barter deals by kind, and never the retail price of the products as money', async () => {
+    const brand = await brandWithBilling();
+    const paidAt = { commissionPaidAt: ist('2026-10-05T12:00:00') };
+    const products = await insertBarterDeal(brand.user.id, 'BARTER_PRODUCTS', 'COMPLETED', 500, {
+      ...paidAt,
+      productValuePaise: 987_600,
+    });
+    await insertBarterDeal(brand.user.id, 'BARTER_LOCATION', 'COMPLETED', 0, paidAt);
+
+    const res = await summary();
+    expect(res.body.cards).toMatchObject({
+      paidDeals: 2,
+      dealsByKind: { PAID: 0, BARTER_LOCATION: 1, BARTER_PRODUCTS: 1 },
+      // Each budget is the ₹750 fee plus the money; only the money is a creator payout.
+      totalDealValuePaise: 75_000 + 50_000 + 75_000,
+      creatorsEarnedPaise: 50_000,
+      revenuePaise: 150_000,
+    });
+    expect(JSON.stringify(res.body)).not.toContain('987600');
+    const detail = await http(app).get(`/api/owner/deals/${products.id}`, owner);
+    expect(detail.body.deal.kind).toBe('BARTER_PRODUCTS');
+    expect(JSON.stringify(detail.body)).not.toContain('987600');
+  });
+
   it('counts every paid deal for all time, the cancelled one included, and leaves out unpaid and hidden deals', async () => {
     await seed();
     const res = await summary();
@@ -150,6 +175,7 @@ describe('GET /api/owner/summary', () => {
     // completed + cancelled + lastYear + monthStart.
     expect(res.body.cards).toEqual({
       paidDeals: 4,
+      dealsByKind: { PAID: 4, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
       totalDealValuePaise: 1_000_000 + 2_000_000 + 500_000 + 333_300,
       creatorsEarnedPaise: 911_500 + 1_911_500 + 425_000 + 244_800,
       revenuePaise: 4 * 75_000,

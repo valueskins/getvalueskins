@@ -37,6 +37,7 @@ export interface EmailTemplateDataMap {
     dealShortId: string;
     dealTitle: string;
     stage: 'ADVANCE' | 'FINAL';
+    barter: boolean;
     amountPaise: number;
     reference: string;
   };
@@ -44,6 +45,7 @@ export interface EmailTemplateDataMap {
     dealShortId: string;
     dealTitle: string;
     stage: 'ADVANCE' | 'FINAL';
+    barter: boolean;
     amountPaise: number;
     reference: string;
     reason: string;
@@ -94,12 +96,14 @@ export interface EmailTemplateDataMap {
     dealShortId: string;
     dealTitle: string;
     stage: 'ADVANCE' | 'FINAL';
+    barter: boolean;
     amountPaise: number;
   };
   DIRECT_PAYMENT_CONFIRM_REMINDER: {
     dealShortId: string;
     dealTitle: string;
     stage: 'ADVANCE' | 'FINAL';
+    barter: boolean;
     amountPaise: number;
   };
   SHIPPING_ADDRESS_REMINDER: { dealShortId: string; dealTitle: string };

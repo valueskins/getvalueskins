@@ -23,14 +23,7 @@ export const feeReminderJob: JobDefinition = {
         commissionTotalPaise: deals.commissionTotalPaise,
       })
       .from(deals)
-      .where(
-        and(
-          eq(deals.status, 'CONFIRMED'),
-          lt(deals.confirmedAt, cutoff),
-          // A barter fee cannot be paid yet, so nobody is reminded of it (SPEC 9a).
-          eq(deals.kind, 'PAID'),
-        ),
-      );
+      .where(and(eq(deals.status, 'CONFIRMED'), lt(deals.confirmedAt, cutoff)));
 
     const counts: JobCounts = { selected: rows.length };
     for (const deal of rows) {

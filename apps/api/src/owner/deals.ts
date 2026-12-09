@@ -177,6 +177,7 @@ function toRow(
           ? { username: DELETED_USER_NAME, name: null }
           : { username: r.creatorUsername, name: r.creatorName },
     applicationCount: r.applicationCount,
+    kind: d.kind,
     budgetPaise: d.budgetPaise,
     creatorAmountPaise: d.creatorAmountPaise,
     advancePaise: d.advancePaise,

@@ -58,6 +58,9 @@ export async function ownerSummary(
     .select({
       ...TOTALS,
       brandsPaidPaise: sql<string>`coalesce(sum(${deals.commissionTotalPaise}), 0)::text`,
+      paidKind: sql<string>`(count(*) filter (where ${deals.kind} = 'PAID'))::text`,
+      locationKind: sql<string>`(count(*) filter (where ${deals.kind} = 'BARTER_LOCATION'))::text`,
+      productsKind: sql<string>`(count(*) filter (where ${deals.kind} = 'BARTER_PRODUCTS'))::text`,
       cancelledAfterFee: sql<string>`(count(*) filter (where ${deals.status} = 'CANCELLED'))::text`,
       firstPaidAt: sql<Date | null>`min(${deals.commissionPaidAt})`,
     })
@@ -108,6 +111,11 @@ export async function ownerSummary(
     range: { from: range?.from ?? null, to: range?.to ?? null },
     cards: {
       paidDeals,
+      dealsByKind: {
+        PAID: toSafeInteger(totals?.paidKind ?? 0),
+        BARTER_LOCATION: toSafeInteger(totals?.locationKind ?? 0),
+        BARTER_PRODUCTS: toSafeInteger(totals?.productsKind ?? 0),
+      },
       totalDealValuePaise,
       creatorsEarnedPaise: toSafeInteger(totals?.creatorsEarnedPaise ?? 0),
       revenuePaise,

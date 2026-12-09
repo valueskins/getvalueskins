@@ -149,6 +149,7 @@ export async function getAdminDisputeDetail(rawId: unknown): Promise<AdminDisput
       id: deal.id,
       shortId: deal.shortId,
       title: deal.title,
+      kind: deal.kind,
       status: deal.status,
       brand,
       creator: deal.creatorId ? (parties.get(deal.creatorId) ?? null) : null,

@@ -22,6 +22,7 @@ export const confirmPaymentReminderJob: JobDefinition = {
         shortId: deals.shortId,
         title: deals.title,
         creatorId: deals.creatorId,
+        kind: deals.kind,
         stage: directPayments.stage,
         amountPaise: directPayments.amountPaise,
       })
@@ -51,6 +52,7 @@ export const confirmPaymentReminderJob: JobDefinition = {
           dealShortId: row.shortId,
           dealTitle: row.title ?? '',
           stage: row.stage,
+          barter: row.kind !== 'PAID',
           amountPaise: row.amountPaise,
         },
       });
