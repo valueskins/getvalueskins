@@ -109,6 +109,22 @@ describe('/owner deal funnel', () => {
     expect(within(days).getByText('No deals yet')).toBeInTheDocument();
   });
 
+  it('shows the eight stages the API lists for all deal types, with no Advance confirmed row', async () => {
+    const all: OwnerFunnelResponse = {
+      ...FUNNEL,
+      kind: 'ALL',
+      stages: FUNNEL.stages.filter((s) => s.key !== 'ADVANCE_CONFIRMED'),
+    };
+    mock({ 'GET /owner/funnel': all });
+    renderWithProviders(<OwnerPage tab="deals" />);
+    const section = await screen.findByRole('region', { name: 'Deal funnel' });
+    const table = await within(section).findByRole('region', { name: 'Deal funnel table' });
+    expect(within(table).getAllByRole('rowheader')).toHaveLength(8);
+    expect(within(table).getByRole('rowheader', { name: 'Fee paid' })).toBeInTheDocument();
+    expect(within(table).queryByRole('rowheader', { name: 'Advance confirmed' })).toBeNull();
+    expect(within(table).getByRole('rowheader', { name: 'Content uploaded' })).toBeInTheDocument();
+  });
+
   it('says so when no deal was created in the range, and sends the range', async () => {
     setSearch('range=custom&from=2026-10-01&to=2026-10-05');
     const api = mock({
