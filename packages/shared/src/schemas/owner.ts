@@ -1,9 +1,15 @@
 import { z } from 'zod';
 import { DEAL_STATUSES } from '../dealStateMachine.js';
-import { DEAL_KINDS, INVOICE_KINDS } from '../enums.js';
+import {
+  DEAL_KINDS,
+  INVOICE_KINDS,
+  PRODUCT_DISPOSITIONS,
+  RETURN_STATUSES,
+  SHIPMENT_STATUSES,
+} from '../enums.js';
 import { isOwnerCalendarDate } from '../ownerRange.js';
 import { adminEmailSchema, adminPaymentSchema } from './admin.js';
-import { dealShippingAddressSchema } from './barter.js';
+import { dealShippingAddressSchema, returnViewSchema, shipmentViewSchema } from './barter.js';
 import { directPaymentViewSchema } from './directPayment.js';
 import { disputeViewSchema } from './dispute.js';
 import { dealEventSchema } from './documents.js';
@@ -59,8 +65,26 @@ export const ownerDateRangeShape = {
   to: ownerDate.optional(),
 };
 
-/** GET /api/owner/summary?from=&to= (SPEC 12a). */
-export const ownerSummaryQuerySchema = withOwnerDateRange(z.object(ownerDateRangeShape).strict());
+/**
+ * The deal type filter (SPEC 12a): every deal, or one kind. `ALL` is the default. One definition, used
+ * by every owner query that reads deals; the queries that are not about deals (the sign-up counts, the
+ * settlements) do not take it.
+ */
+export const OWNER_KIND_FILTERS = ['ALL', ...DEAL_KINDS] as const;
+export type OwnerKindFilter = (typeof OWNER_KIND_FILTERS)[number];
+export const ownerKindSchema = z.enum(OWNER_KIND_FILTERS);
+export const ownerKindShape = { kind: ownerKindSchema.optional() };
+
+/** The range and the deal type, for every owner query that reads deals. */
+export const ownerDealRangeShape = { ...ownerDateRangeShape, ...ownerKindShape };
+
+/** The filter a query asked for: `ALL` when it gave none. */
+export function ownerKindOf(query: { kind?: OwnerKindFilter | undefined }): OwnerKindFilter {
+  return query.kind ?? 'ALL';
+}
+
+/** GET /api/owner/summary?from=&to=&kind= (SPEC 12a). */
+export const ownerSummaryQuerySchema = withOwnerDateRange(z.object(ownerDealRangeShape).strict());
 
 export type OwnerSummaryQuery = z.infer<typeof ownerSummaryQuerySchema>;
 
@@ -93,17 +117,30 @@ export type OwnerSummaryMonth = z.infer<typeof ownerSummaryMonthSchema>;
 /** A percentage to one decimal; null when there is nothing to divide by. */
 const percentTenth = z.number().nonnegative().nullable();
 
+/** Deals counted by kind. The three add up to the deals counted. */
+export const ownerDealsByKindSchema = z.object({
+  PAID: z.number().int().nonnegative(),
+  BARTER_LOCATION: z.number().int().nonnegative(),
+  BARTER_PRODUCTS: z.number().int().nonnegative(),
+});
+
+export type OwnerDealsByKind = z.infer<typeof ownerDealsByKindSchema>;
+
 /**
  * The headline numbers of one period (SPEC 12a). `netRevenuePaise` is the fee before GST minus
- * Razorpay's fees, or null when Razorpay data could not be loaded. `takeRatePercent` is revenue
- * over total deal value, null when that is 0. `completionRatePercent` is, of the deals published
- * in the period, the share that reached Completed, null when none were published.
+ * Razorpay's fees, or null when Razorpay data could not be loaded. `takeRatePercent` is the take
+ * rate of normal (`PAID`) deals only: their revenue over their total deal value, null when there
+ * are none. `takeRateAllPercent` is revenue over total deal value of every deal in the period (the
+ * kind filter's deals). `completionRatePercent` is, of the deals published in the period, the share
+ * that reached Completed, null when none were published.
  */
 export const ownerPeriodNumbersSchema = z.object({
   netRevenuePaise: netPaise,
   totalDealValuePaise: paise,
   paidDeals: z.number().int().nonnegative(),
+  dealsByKind: ownerDealsByKindSchema,
   takeRatePercent: percentTenth,
+  takeRateAllPercent: percentTenth,
   completionRatePercent: percentTenth,
 });
 
@@ -120,6 +157,7 @@ export const ownerSeriesPointSchema = z.object({
   creatorsEarnedPaise: paise,
   netRevenuePaise: netPaise,
   takeRatePercent: percentTenth,
+  takeRateAllPercent: percentTenth,
   completionRatePercent: percentTenth,
 });
 
@@ -127,16 +165,14 @@ export type OwnerSeriesPoint = z.infer<typeof ownerSeriesPointSchema>;
 
 /** The money cards and the months of GET /api/owner/summary. Definitions in SPEC 12a. */
 export const ownerSummaryResponseSchema = z.object({
+  /** The deal type every number below was computed for. */
+  kind: ownerKindSchema,
   range: z.object({ from: z.string().nullable(), to: z.string().nullable() }),
   cards: z.object({
     /** Deals whose ValueSkins fee was paid, of every kind. */
     paidDeals: z.number().int().nonnegative(),
     /** The same deals by kind. The three add up to `paidDeals`. */
-    dealsByKind: z.object({
-      PAID: z.number().int().nonnegative(),
-      BARTER_LOCATION: z.number().int().nonnegative(),
-      BARTER_PRODUCTS: z.number().int().nonnegative(),
-    }),
+    dealsByKind: ownerDealsByKindSchema,
     totalDealValuePaise: paise,
     creatorsEarnedPaise: paise,
     revenuePaise: paise,
@@ -192,7 +228,7 @@ export const ownerDealFilterShape = {
 export const ownerDealListQuerySchema = withOwnerDateRange(
   z
     .object({
-      ...ownerDateRangeShape,
+      ...ownerDealRangeShape,
       ...ownerDealFilterShape,
       cursor: z.string().min(1).max(500).optional(),
     })
@@ -227,6 +263,13 @@ export const ownerDealRowSchema = z.object({
     .nullable(),
   applicationCount: z.number().int().nonnegative(),
   kind: z.enum(DEAL_KINDS),
+  /** Products deals: keep or return. Null for every other kind. */
+  productDisposition: z.enum(PRODUCT_DISPOSITIONS).nullable(),
+  /** How many product lines a products deal has; 0 for every other kind. */
+  productLineCount: z.number().int().nonnegative(),
+  /** Products deals only: where the latest shipment and the latest return stand. Else null. */
+  latestShipmentStatus: z.enum(SHIPMENT_STATUSES).nullable(),
+  latestReturnStatus: z.enum(RETURN_STATUSES).nullable(),
   /** A draft's budget may be empty, and its breakdown is empty until it is published. */
   budgetPaise: nullablePaise,
   creatorAmountPaise: nullablePaise,
@@ -255,6 +298,8 @@ export const ownerDealRowSchema = z.object({
 export type OwnerDealRow = z.infer<typeof ownerDealRowSchema>;
 
 export const ownerDealListResponseSchema = z.object({
+  /** The deal type the list was filtered by. */
+  kind: ownerKindSchema,
   items: z.array(ownerDealRowSchema),
   nextCursor: z.string().nullable(),
   /** Every deal that matches the filters, on every page. */
@@ -268,6 +313,8 @@ export type OwnerDealListResponse = z.infer<typeof ownerDealListResponseSchema>;
  * `directPayments`; no PAN or bank detail is stored anywhere.
  */
 export const ownerDealDetailResponseSchema = z.object({
+  /** The deal type the request asked about (`ALL` when none); a deal of another kind is a 404. */
+  kind: ownerKindSchema,
   deal: ownerDealRowSchema,
   contentLink: z.string().nullable(),
   contentUploads: z.array(z.object({ link: z.string(), uploadedAt: z.string() })),
@@ -278,7 +325,23 @@ export const ownerDealDetailResponseSchema = z.object({
   events: z.array(dealEventSchema),
   /** Products deals only, else null. Never the full address. */
   shippingAddress: dealShippingAddressSchema.nullable().optional(),
+  /** Products deals: what is sent, in the order the brand typed it. Empty for every other kind. */
+  products: z.array(z.object({ name: z.string(), quantity: z.number().int().positive() })),
+  /**
+   * Products deals: the printed retail price of the products. Information only: it is never money,
+   * is in no total, and `informationOnly` says so. Null for every other kind.
+   */
+  productValueInformation: z
+    .object({ retailPricePaise: paise, informationOnly: z.literal(true) })
+    .nullable(),
+  shipments: z.array(shipmentViewSchema),
+  returns: z.array(returnViewSchema),
 });
+
+/** GET /api/owner/deals/:id?kind=: a deal whose kind is not the one given is a 404. */
+export const ownerDealDetailQuerySchema = z.object(ownerKindShape).strict();
+
+export type OwnerDealDetailQuery = z.infer<typeof ownerDealDetailQuerySchema>;
 
 export type OwnerDealDetailResponse = z.infer<typeof ownerDealDetailResponseSchema>;
 

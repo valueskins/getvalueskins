@@ -47,6 +47,10 @@ function row(over: Partial<OwnerDealRow> = {}): OwnerDealRow {
     creator: { username: 'testcreator', name: 'Test Creator' },
     applicationCount: 3,
     kind: 'PAID',
+    productDisposition: null,
+    productLineCount: 0,
+    latestShipmentStatus: null,
+    latestReturnStatus: null,
     budgetPaise: 1_000_000,
     creatorAmountPaise: 925_000,
     advancePaise: 277_500,
@@ -352,7 +356,12 @@ describe('/owner every deal', () => {
 
 function detail(over: Partial<OwnerDealDetailResponse> = {}): OwnerDealDetailResponse {
   return {
+    kind: 'ALL',
     deal: row(),
+    products: [],
+    productValueInformation: null,
+    shipments: [],
+    returns: [],
     contentLink: 'https://www.instagram.com/reel/TESTREEL02/',
     contentUploads: [
       {

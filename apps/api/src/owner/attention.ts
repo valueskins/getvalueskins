@@ -4,6 +4,7 @@ import {
   OWNER_PROGRESS_GROUPS,
   type OwnerAttentionItem,
   type OwnerAttentionResponse,
+  type OwnerKindFilter,
 } from '@valueskins/shared';
 import { and, count, desc, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -15,8 +16,10 @@ import {
   payments,
   webhookEvents,
 } from '../db/schema/index.js';
+import { loadBarterAlerts, BARTER_ALERT_TYPES } from './barterAlerts.js';
 import { WEBHOOK_GRACE_MS } from './health.js';
 import { notHiddenFromOwner } from './hidden.js';
+import { kindCondition } from './kind.js';
 import { loadProgressBuckets } from './progress.js';
 import { toSafeInteger } from './summary.js';
 
@@ -35,14 +38,20 @@ function firstIds(ids: ReadonlyArray<string | null>): string[] {
 /**
  * GET /api/owner/attention (SPEC 12a): what needs the owner, always right now. Hidden deals are
  * left out, and only items that exist are listed. Failed fee payments and failed emails count the
- * last 7 days; webhook events with a problem too. Money owed is listed for each stage.
+ * last 7 days; webhook events with a problem too. Money owed is listed for each stage. The four
+ * barter alerts list the deals they cover and no amount. Everything that belongs to a deal follows
+ * the deal type filter; webhook events and emails with no deal never do.
  */
-export async function ownerAttention(now: Date): Promise<OwnerAttentionResponse> {
+export async function ownerAttention(
+  now: Date,
+  kind: OwnerKindFilter = 'ALL',
+): Promise<OwnerAttentionResponse> {
+  const ofKind = kindCondition(kind);
   const since = new Date(now.getTime() - OWNER_ATTENTION_DAYS * DAY_MS);
   const graceEnd = new Date(now.getTime() - WEBHOOK_GRACE_MS);
   const items: OwnerAttentionItem[] = [];
 
-  const buckets = await loadProgressBuckets(now);
+  const buckets = await loadProgressBuckets(now, kind);
   for (const { key } of OWNER_PROGRESS_GROUPS) {
     const group = buckets.get(key)!;
     if (group.length > 0) {
@@ -57,22 +66,26 @@ export async function ownerAttention(now: Date): Promise<OwnerAttentionResponse>
     }
   }
 
-  const disputeWhere = and(eq(disputes.status, 'OPEN'), notHiddenFromOwner);
+  const disputeWhere = and(eq(disputes.status, 'OPEN'), notHiddenFromOwner, ofKind);
   const failedFeeWhere = and(
     eq(payments.status, 'FAILED'),
     gte(payments.updatedAt, since),
     notHiddenFromOwner,
+    ofKind,
   );
   // Marked "Not received" and not replaced: no live record is left for that deal and stage.
   const notReceivedWhere = and(
     isNotNull(directPayments.disputedAt),
     notHiddenFromOwner,
+    ofKind,
     sql`not exists (select 1 from direct_payments live where live.deal_id = ${directPayments.dealId} and live.stage = ${directPayments.stage} and live.disputed_at is null)`,
   );
   const emailWhere = and(
     eq(emailLog.status, 'FAILED'),
     gte(emailLog.createdAt, since),
     notHiddenFromOwner,
+    // An email with no deal has no kind, so it always counts.
+    ofKind ? or(isNull(deals.id), ofKind) : undefined,
   );
   const neverProcessed = and(
     isNull(webhookEvents.error),
@@ -189,5 +202,15 @@ export async function ownerAttention(now: Date): Promise<OwnerAttentionResponse>
     emailIds.map((r) => r.dealId),
   );
   add('WEBHOOK_PROBLEMS', webhookCount?.n, null, []);
-  return { items: items.filter((i) => i.count > 0) };
+
+  const alerts = await loadBarterAlerts(now, kind);
+  for (const type of BARTER_ALERT_TYPES) {
+    add(
+      type,
+      alerts[type].length,
+      null,
+      alerts[type].map((d) => d.id),
+    );
+  }
+  return { kind, items: items.filter((i) => i.count > 0) };
 }

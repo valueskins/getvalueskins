@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { USER_GENDERS } from '../enums.js';
-import { ownerDateRangeShape, withOwnerDateRange } from './owner.js';
+import {
+  ownerDateRangeShape,
+  ownerDealRangeShape,
+  ownerKindSchema,
+  withOwnerDateRange,
+} from './owner.js';
 
 /** The owner creators and brands lists show 25 a page (SPEC 12a). */
 export const OWNER_USERS_PAGE = 25;
@@ -38,7 +43,7 @@ export const ownerCreatorFilterShape = {
 export const ownerCreatorListQuerySchema = withOwnerDateRange(
   z
     .object({
-      ...ownerDateRangeShape,
+      ...ownerDealRangeShape,
       ...ownerCreatorFilterShape,
       cursor: z.string().min(1).max(500).optional(),
     })
@@ -56,7 +61,7 @@ export const ownerBrandFilterShape = {
 export const ownerBrandListQuerySchema = withOwnerDateRange(
   z
     .object({
-      ...ownerDateRangeShape,
+      ...ownerDealRangeShape,
       ...ownerBrandFilterShape,
       cursor: z.string().min(1).max(500).optional(),
     })
@@ -136,6 +141,8 @@ export const ownerCreatorRowSchema = z.object({
 export type OwnerCreatorRow = z.infer<typeof ownerCreatorRowSchema>;
 
 export const ownerCreatorListResponseSchema = z.object({
+  /** The deal type the deal columns (confirmed, completed, earned, owed) were computed for. */
+  kind: ownerKindSchema,
   items: z.array(ownerCreatorRowSchema),
   nextCursor: z.string().nullable(),
   /** Every creator that matches the filters, on every page. */
@@ -171,6 +178,8 @@ export const ownerBrandRowSchema = z.object({
 export type OwnerBrandRow = z.infer<typeof ownerBrandRowSchema>;
 
 export const ownerBrandListResponseSchema = z.object({
+  /** The deal type the deal columns (posted, fee paid, spend, fees) were computed for. */
+  kind: ownerKindSchema,
   items: z.array(ownerBrandRowSchema),
   nextCursor: z.string().nullable(),
   total: count,

@@ -282,12 +282,17 @@ describe('GET /api/owner/health: all time, empty and access', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body).toEqual({
+      kind: 'ALL',
       range: { from: null, to: null },
       openDisputes: { total: 0, rows: [] },
       failedPayments: { total: 0, rows: [] },
       notReceived: { total: 0, rows: [] },
       failedEmails: { total: 0, byProvider: [], rows: [] },
       webhooks: { withError: 0, neverProcessed: 0, rows: [] },
+      shippingOverdue: { total: 0, rows: [] },
+      productsNotReceived: { total: 0, rows: [] },
+      returnsNotReceived: { total: 0, rows: [] },
+      addressMissing: { total: 0, rows: [] },
     });
     expect((await health(OCTOBER)).body.range).toEqual({ from: '2026-10-01', to: '2026-10-31' });
   });

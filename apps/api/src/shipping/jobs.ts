@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, isNotNull, lt, notExists, or } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNotNull, lt, notExists, or, type SQL } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { dealShippingAddresses, deals, disputes, users } from '../db/schema/index.js';
 import { clearShippingAddresses } from './clear.js';
@@ -29,12 +29,32 @@ export async function sweepShippingAddresses(at: Date): Promise<number> {
   return clearShippingAddresses(db, inArray(dealShippingAddresses.dealId, over), at);
 }
 
-/** Products deals whose fee was paid before `cutoff` and that still have no address. */
-export async function dealsWaitingForAddress(cutoff: Date) {
+/**
+ * The one rule for a products deal still waiting for its address: its fee was paid before `cutoff`
+ * and no address was entered. The reminder job and the owner page's "address missing" alert both
+ * use it.
+ */
+/** How long after the fee a products deal may wait for its address before it counts as missing. */
+export const ADDRESS_WAIT_MS = 24 * 60 * 60 * 1000;
+
+/** The fee must have been paid before this instant for a deal to be waiting for its address. */
+export const addressWaitCutoff = (now: Date): Date => new Date(now.getTime() - ADDRESS_WAIT_MS);
+
+export function waitingForAddressCondition(cutoff: Date): SQL {
   const address = db
     .select({ id: dealShippingAddresses.id })
     .from(dealShippingAddresses)
     .where(eq(dealShippingAddresses.dealId, deals.id));
+  return and(
+    eq(deals.kind, 'BARTER_PRODUCTS'),
+    eq(deals.status, 'COMMISSION_PAID'),
+    lt(deals.commissionPaidAt, cutoff),
+    notExists(address),
+  )!;
+}
+
+/** Products deals whose fee was paid before `cutoff` and that still have no address. */
+export async function dealsWaitingForAddress(cutoff: Date) {
   return db
     .select({
       id: deals.id,
@@ -43,12 +63,5 @@ export async function dealsWaitingForAddress(cutoff: Date) {
       creatorId: deals.creatorId,
     })
     .from(deals)
-    .where(
-      and(
-        eq(deals.kind, 'BARTER_PRODUCTS'),
-        eq(deals.status, 'COMMISSION_PAID'),
-        lt(deals.commissionPaidAt, cutoff),
-        notExists(address),
-      ),
-    );
+    .where(waitingForAddressCondition(cutoff));
 }

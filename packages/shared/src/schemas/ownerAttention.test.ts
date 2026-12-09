@@ -11,10 +11,18 @@ describe('ownerAttentionQuerySchema', () => {
 
 describe('ownerAttentionResponseSchema', () => {
   it('accepts an empty list and an item with its deals', () => {
-    expect(ownerAttentionResponseSchema.safeParse({ items: [] }).success).toBe(true);
+    expect(ownerAttentionResponseSchema.safeParse({ kind: 'ALL', items: [] }).success).toBe(true);
     expect(
       ownerAttentionResponseSchema.safeParse({
+        kind: 'BARTER_PRODUCTS',
         items: [
+          {
+            type: 'SHIPPING_OVERDUE',
+            group: null,
+            count: 1,
+            amountPaise: null,
+            dealIds: ['c'],
+          },
           {
             type: 'OWED_TO_CREATORS',
             group: 'FINAL_DUE',
@@ -30,6 +38,7 @@ describe('ownerAttentionResponseSchema', () => {
   it('refuses an item with a zero count', () => {
     expect(
       ownerAttentionResponseSchema.safeParse({
+        kind: 'ALL',
         items: [{ type: 'OPEN_DISPUTES', group: null, count: 0, amountPaise: null, dealIds: [] }],
       }).success,
     ).toBe(false);

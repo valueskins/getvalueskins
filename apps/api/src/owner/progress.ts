@@ -5,6 +5,7 @@ import {
   type DealKind,
   type DealStatus,
   type OwnerInProgressResponse,
+  type OwnerKindFilter,
   type OwnerProgressDeal,
   type OwnerProgressGroupKey,
 } from '@valueskins/shared';
@@ -14,6 +15,7 @@ import { db } from '../db/client.js';
 import { dealEvents, deals, directPayments, disputes, users } from '../db/schema/index.js';
 import { DELETED_USER_NAME } from '../deals/dealView.js';
 import { notHiddenFromOwner } from './hidden.js';
+import { kindCondition } from './kind.js';
 import { OWED_STATUSES } from './people.js';
 import { toSafeInteger } from './summary.js';
 
@@ -85,15 +87,21 @@ export function daysSince(since: Date, now: Date): number {
  * GET /api/owner/in-progress (SPEC 12a): what creators are still owed on deals whose ValueSkins fee
  * is paid, by stage, right now. Hidden deals are left out. No UPI ID is selected.
  */
-export async function ownerMoneyInProgress(now: Date): Promise<OwnerInProgressResponse> {
-  const buckets = await loadProgressBuckets(now);
-  return summarizeProgress(buckets);
+export async function ownerMoneyInProgress(
+  now: Date,
+  kind: OwnerKindFilter = 'ALL',
+): Promise<OwnerInProgressResponse> {
+  const buckets = await loadProgressBuckets(now, kind);
+  return summarizeProgress(buckets, kind);
 }
 
 type ProgressBuckets = Map<OwnerProgressGroupKey, Array<OwnerProgressDeal & { since: number }>>;
 
 /** Every deal that is owed something, in its one group, with no limit on how many (SPEC 12a). */
-export async function loadProgressBuckets(now: Date): Promise<ProgressBuckets> {
+export async function loadProgressBuckets(
+  now: Date,
+  kind: OwnerKindFilter = 'ALL',
+): Promise<ProgressBuckets> {
   const owedStatuses = sql.join(
     OWED_STATUSES.map((s) => sql`${s}`),
     sql`, `,
@@ -130,6 +138,7 @@ export async function loadProgressBuckets(now: Date): Promise<ProgressBuckets> {
         isNotNull(deals.commissionPaidAt),
         sql`${deals.status} in (${owedStatuses})`,
         notHiddenFromOwner,
+        kindCondition(kind),
       ),
     );
 
@@ -229,7 +238,10 @@ export async function loadProgressBuckets(now: Date): Promise<ProgressBuckets> {
   return buckets;
 }
 
-function summarizeProgress(buckets: ProgressBuckets): OwnerInProgressResponse {
+function summarizeProgress(
+  buckets: ProgressBuckets,
+  kind: OwnerKindFilter,
+): OwnerInProgressResponse {
   let totalCount = 0;
   let totalOwed = 0;
   const groups = OWNER_PROGRESS_GROUPS.map(({ key }) => {
@@ -244,5 +256,5 @@ function summarizeProgress(buckets: ProgressBuckets): OwnerInProgressResponse {
       .map(({ since: _since, ...deal }) => deal);
     return { key, count: all.length, owedPaise: owed, deals: shown };
   });
-  return { groups, totalCount, totalOwedPaise: totalOwed };
+  return { kind, groups, totalCount, totalOwedPaise: totalOwed };
 }

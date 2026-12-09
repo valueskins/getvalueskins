@@ -1036,6 +1036,8 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 
 **Who:** the Founders choose the address, the Engineer sets it.
 
+**Deal type filter and barter analytics.** This part changes the API and `packages/shared` only. It needs no migration, no environment variable and no dashboard setting; deploy the API and the web application as usual. The web application ignores the new fields until a later step shows them, but two things it already shows change meaning: the Deal funnel table has eight stages (it has no Advance confirmed row, because the page sends no deal type, which means all kinds), and Take rate is now the take rate of normal deals only.
+
 **Setting `OWNER_EMAIL` on Render.**
 
 1. Render > service `valueskins-api` > **Environment**. When the Blueprint is applied, Render prompts for `OWNER_EMAIL` (`sync: false` in `render.yaml`); otherwise add it there.

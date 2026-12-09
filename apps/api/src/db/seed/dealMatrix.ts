@@ -566,13 +566,11 @@ export async function insertSeedBarterStep(
     await db.insert(dealProducts).values({ dealId, position: 0, name: 'Face wash', quantity: 1 });
   }
   if (uploaded) {
-    await db
-      .insert(contentUploads)
-      .values({
-        dealId,
-        link: 'https://drive.google.com/file/d/seed-barter/view',
-        uploadedAt: now,
-      });
+    await db.insert(contentUploads).values({
+      dealId,
+      link: 'https://drive.google.com/file/d/seed-barter/view',
+      uploadedAt: now,
+    });
   }
   await db.insert(applications).values({ dealId, creatorId, status: 'CONFIRMED' });
 

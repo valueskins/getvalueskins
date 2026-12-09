@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  OWNER_KIND_FILTERS,
   ownerDealListQuerySchema,
+  ownerKindOf,
   ownerLoginCodeSchema,
   ownerLoginVerifySchema,
   ownerSummaryQuerySchema,
@@ -106,5 +108,26 @@ describe('ownerDealListQuerySchema', () => {
     ]) {
       expect(ownerDealListQuerySchema.safeParse(query).success, JSON.stringify(query)).toBe(false);
     }
+  });
+});
+
+describe('the deal type filter', () => {
+  it('has four values, and ALL when none is given', () => {
+    expect([...OWNER_KIND_FILTERS]).toEqual(['ALL', 'PAID', 'BARTER_LOCATION', 'BARTER_PRODUCTS']);
+    expect(ownerKindOf({})).toBe('ALL');
+    expect(ownerKindOf({ kind: 'BARTER_PRODUCTS' })).toBe('BARTER_PRODUCTS');
+  });
+  it('is taken by the summary and the deal list, and refused when unknown', () => {
+    for (const schema of [ownerSummaryQuerySchema, ownerDealListQuerySchema]) {
+      for (const kind of OWNER_KIND_FILTERS) expect(schema.safeParse({ kind }).success).toBe(true);
+      expect(schema.safeParse({ kind: 'GIFT' }).success).toBe(false);
+      expect(schema.safeParse({ kind: 'paid' }).success).toBe(false);
+    }
+  });
+  it('can be combined with the dates', () => {
+    expect(
+      ownerSummaryQuerySchema.safeParse({ from: '2026-10-01', to: '2026-10-31', kind: 'PAID' })
+        .success,
+    ).toBe(true);
   });
 });

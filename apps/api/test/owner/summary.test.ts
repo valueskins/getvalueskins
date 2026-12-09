@@ -115,6 +115,7 @@ describe('GET /api/owner/summary', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body).toEqual({
+      kind: 'ALL',
       range: { from: null, to: null },
       cards: {
         paidDeals: 0,
@@ -136,7 +137,9 @@ describe('GET /api/owner/summary', () => {
         netRevenuePaise: 0,
         totalDealValuePaise: 0,
         paidDeals: 0,
+        dealsByKind: { PAID: 0, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
         takeRatePercent: null,
+        takeRateAllPercent: null,
         completionRatePercent: null,
       },
       previous: null,
@@ -165,7 +168,13 @@ describe('GET /api/owner/summary', () => {
     expect(JSON.stringify(res.body)).not.toContain('987600');
     const detail = await http(app).get(`/api/owner/deals/${products.id}`, owner);
     expect(detail.body.deal.kind).toBe('BARTER_PRODUCTS');
-    expect(JSON.stringify(detail.body)).not.toContain('987600');
+    // The retail price is information only: it is in the one field that says so, and nowhere else.
+    expect(detail.body.productValueInformation).toEqual({
+      retailPricePaise: 987_600,
+      informationOnly: true,
+    });
+    const rest = { ...detail.body, productValueInformation: null };
+    expect(JSON.stringify(rest)).not.toContain('987600');
   });
 
   it('counts every paid deal for all time, the cancelled one included, and leaves out unpaid and hidden deals', async () => {
@@ -412,7 +421,9 @@ describe('GET /api/owner/summary: the previous period, the new numbers and the s
       netRevenuePaise: 150_000,
       totalDealValuePaise: 1_333_300,
       paidDeals: 2,
+      dealsByKind: { PAID: 2, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
       takeRatePercent: 11.3,
+      takeRateAllPercent: 11.3,
       // Published in the range: a and f. Only a reached Completed. b was published in September.
       completionRatePercent: 50,
     });
@@ -421,7 +432,9 @@ describe('GET /api/owner/summary: the previous period, the new numbers and the s
       netRevenuePaise: 150_000,
       totalDealValuePaise: 2_500_000,
       paidDeals: 2,
+      dealsByKind: { PAID: 2, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
       takeRatePercent: 6,
+      takeRateAllPercent: 6,
       // Published 1 to 9 September: c and d (e is hidden). Only d reached Completed.
       completionRatePercent: 50,
     });
@@ -444,7 +457,9 @@ describe('GET /api/owner/summary: the previous period, the new numbers and the s
       netRevenuePaise: 0,
       totalDealValuePaise: 0,
       paidDeals: 0,
+      dealsByKind: { PAID: 0, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
       takeRatePercent: null,
+      takeRateAllPercent: null,
       completionRatePercent: null,
     });
   });
@@ -498,6 +513,7 @@ describe('GET /api/owner/summary: the previous period, the new numbers and the s
       creatorsEarnedPaise: 244_800,
       netRevenuePaise: 75_000,
       takeRatePercent: 22.5,
+      takeRateAllPercent: 22.5,
       completionRatePercent: null,
     });
     expect(at('2026-10-05')).toMatchObject({
@@ -514,6 +530,7 @@ describe('GET /api/owner/summary: the previous period, the new numbers and the s
       creatorsEarnedPaise: 0,
       netRevenuePaise: 0,
       takeRatePercent: null,
+      takeRateAllPercent: null,
       completionRatePercent: null,
     });
     // Completion is by the publish date: a on 3 October reached Completed, f on 6 October did not.

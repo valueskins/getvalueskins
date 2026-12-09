@@ -7,6 +7,8 @@ import {
   ownerExportMonthsQuerySchema,
   type OwnerCsvSection,
   ownerAttentionQuerySchema,
+  ownerDealDetailQuerySchema,
+  ownerKindOf,
   ownerFunnelQuerySchema,
   ownerLeaderboardsQuerySchema,
   ownerHealthQuerySchema,
@@ -67,7 +69,7 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
       const query = ownerSummaryQuerySchema.parse(req.query);
       const range = query.from && query.to ? { from: query.from, to: query.to } : null;
       res.set('Cache-Control', 'no-store');
-      res.json(await ownerSummaryWithTrends(range, ctx.now(), razorpay));
+      res.json(await ownerSummaryWithTrends(range, ctx.now(), razorpay, ownerKindOf(query)));
     } catch (error) {
       next(error);
     }
@@ -106,9 +108,9 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
 
   router.get('/api/owner/in-progress', guard, async (req, res, next) => {
     try {
-      ownerInProgressQuerySchema.parse(req.query);
+      const query = ownerInProgressQuerySchema.parse(req.query);
       res.set('Cache-Control', 'no-store');
-      res.json(await ownerMoneyInProgress(ctx.now()));
+      res.json(await ownerMoneyInProgress(ctx.now(), ownerKindOf(query)));
     } catch (error) {
       next(error);
     }
@@ -116,9 +118,9 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
 
   router.get('/api/owner/attention', guard, async (req, res, next) => {
     try {
-      ownerAttentionQuerySchema.parse(req.query);
+      const query = ownerAttentionQuerySchema.parse(req.query);
       res.set('Cache-Control', 'no-store');
-      res.json(await ownerAttention(ctx.now()));
+      res.json(await ownerAttention(ctx.now(), ownerKindOf(query)));
     } catch (error) {
       next(error);
     }
@@ -129,7 +131,7 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
       const query = ownerHealthQuerySchema.parse(req.query);
       const range = query.from && query.to ? { from: query.from, to: query.to } : null;
       res.set('Cache-Control', 'no-store');
-      res.json(await ownerHealth(range, ctx.now()));
+      res.json(await ownerHealth(range, ctx.now(), ownerKindOf(query)));
     } catch (error) {
       next(error);
     }
@@ -140,7 +142,7 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
       const query = ownerFunnelQuerySchema.parse(req.query);
       const range = query.from && query.to ? { from: query.from, to: query.to } : null;
       res.set('Cache-Control', 'no-store');
-      res.json(await ownerFunnel(range));
+      res.json(await ownerFunnel(range, ownerKindOf(query)));
     } catch (error) {
       next(error);
     }
@@ -151,7 +153,7 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
       const query = ownerLeaderboardsQuerySchema.parse(req.query);
       const range = query.from && query.to ? { from: query.from, to: query.to } : null;
       res.set('Cache-Control', 'no-store');
-      res.json(await ownerLeaderboards(range));
+      res.json(await ownerLeaderboards(range, ownerKindOf(query)));
     } catch (error) {
       next(error);
     }
@@ -182,8 +184,9 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
 
   router.get('/api/owner/deals/:id', guard, async (req, res, next) => {
     try {
+      const query = ownerDealDetailQuerySchema.parse(req.query);
       res.set('Cache-Control', 'no-store');
-      res.json(await getOwnerDeal(req.params.id, razorpay, ctx.env));
+      res.json(await getOwnerDeal(req.params.id, razorpay, ctx.env, ownerKindOf(query)));
     } catch (error) {
       next(error);
     }
@@ -201,7 +204,12 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
   router.get('/api/owner/export/months', guard, ownerExportLimiter, async (req, res, next) => {
     try {
       const query = ownerExportMonthsQuerySchema.parse(req.query);
-      sendCsv(res, 'months', query, await monthsCsv(rangeOf(query), ctx.now(), razorpay));
+      sendCsv(
+        res,
+        'months',
+        query,
+        await monthsCsv(rangeOf(query), ctx.now(), razorpay, ownerKindOf(query)),
+      );
     } catch (error) {
       next(error);
     }

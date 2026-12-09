@@ -9,6 +9,7 @@ import {
   type OwnerCreatorListQuery,
   type OwnerDateRange,
   type OwnerDealListQuery,
+  type OwnerKindFilter,
 } from '@valueskins/shared';
 import { AppError } from '../errors/AppError.js';
 import { csvCount, csvMoney, toCsv, type CsvCell } from './csv.js';
@@ -131,8 +132,9 @@ export async function monthsCsv(
   range: OwnerDateRange | null,
   now: Date,
   razorpay: OwnerRazorpay,
+  kind: OwnerKindFilter = 'ALL',
 ): Promise<string> {
-  const { months } = await ownerSummary(range, now, razorpay);
+  const { months } = await ownerSummary(range, now, razorpay, kind);
   const razorpayCell = (paise: number | null): CsvCell =>
     paise === null ? UNAVAILABLE_TEXT : csvMoney(paise);
   return toCsv(

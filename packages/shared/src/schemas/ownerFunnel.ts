@@ -1,13 +1,19 @@
 import { z } from 'zod';
 import { roundHalfUp } from '../money.js';
-import { ownerDateRangeShape, withOwnerDateRange } from './owner.js';
+import {
+  ownerDealRangeShape,
+  ownerKindSchema,
+  type OwnerKindFilter,
+  withOwnerDateRange,
+} from './owner.js';
 
 /** Each leaderboard shows this many rows (SPEC 12a). */
 export const OWNER_LEADERBOARD_ROWS = 10;
 
 /**
- * The stages of the deal funnel, in the order a deal moves through them (SPEC 12a). A deal counts
- * at every stage it ever reached. Cancelled is not a stage of this chain; it is shown apart.
+ * Every stage a deal of any kind can pass, in the order a deal moves through them (SPEC 12a). A
+ * funnel shows only the stages of its deal type, `ownerFunnelStagesFor`. A deal counts at every
+ * stage it ever reached. Cancelled is not a stage of this chain; it is shown apart.
  */
 export const OWNER_FUNNEL_STAGES = [
   { key: 'DRAFTED', label: 'Drafted' },
@@ -16,12 +22,30 @@ export const OWNER_FUNNEL_STAGES = [
   { key: 'CONFIRMED', label: 'Confirmed' },
   { key: 'FEE_PAID', label: 'Fee paid' },
   { key: 'ADVANCE_CONFIRMED', label: 'Advance confirmed' },
+  { key: 'PRODUCT_RECEIVED', label: 'Products received' },
   { key: 'CONTENT_UPLOADED', label: 'Content uploaded' },
   { key: 'APPROVED', label: 'Approved' },
   { key: 'COMPLETED', label: 'Completed' },
 ] as const;
 
-export type OwnerFunnelStageKey = (typeof OWNER_FUNNEL_STAGES)[number]['key'];
+export type OwnerFunnelStage = (typeof OWNER_FUNNEL_STAGES)[number];
+export type OwnerFunnelStageKey = OwnerFunnelStage['key'];
+
+/**
+ * The stages of the funnel for a deal type (SPEC 12a). The common stages are Drafted, Published, Got
+ * at least one application, Confirmed, Fee paid, Content uploaded, Approved and Completed. Advance
+ * confirmed is a stage only for normal (`PAID`) deals, and Products received only for products
+ * deals. `ALL` and the location kind have the common stages alone. A barter deal that completes
+ * with nothing owed skips Approved but still counts at it, as every deal counts at the stages
+ * before one it reached.
+ */
+export function ownerFunnelStagesFor(kind: OwnerKindFilter): readonly OwnerFunnelStage[] {
+  return OWNER_FUNNEL_STAGES.filter(({ key }) => {
+    if (key === 'ADVANCE_CONFIRMED') return kind === 'PAID';
+    if (key === 'PRODUCT_RECEIVED') return kind === 'BARTER_PRODUCTS';
+    return true;
+  });
+}
 
 export const OWNER_FUNNEL_STAGE_KEYS = OWNER_FUNNEL_STAGES.map((s) => s.key) as [
   OwnerFunnelStageKey,
@@ -89,14 +113,14 @@ export function withCompetitionRanks<T>(
 const count = z.number().int().nonnegative();
 const paise = z.number().int().nonnegative();
 
-/** GET /api/owner/funnel?from=&to= (SPEC 12a): the range is on the date the deal was created. */
-export const ownerFunnelQuerySchema = withOwnerDateRange(z.object(ownerDateRangeShape).strict());
+/** GET /api/owner/funnel?from=&to=&kind= (SPEC 12a): the range is on the date the deal was created. */
+export const ownerFunnelQuerySchema = withOwnerDateRange(z.object(ownerDealRangeShape).strict());
 
 export type OwnerFunnelQuery = z.infer<typeof ownerFunnelQuerySchema>;
 
 /** GET /api/owner/leaderboards?from=&to= (SPEC 12a): the range is on the date the fee was paid. */
 export const ownerLeaderboardsQuerySchema = withOwnerDateRange(
-  z.object(ownerDateRangeShape).strict(),
+  z.object(ownerDealRangeShape).strict(),
 );
 
 export type OwnerLeaderboardsQuery = z.infer<typeof ownerLeaderboardsQuerySchema>;
@@ -112,6 +136,8 @@ export const ownerFunnelStageSchema = z.object({
 });
 
 export const ownerFunnelResponseSchema = z.object({
+  /** The deal type the funnel was computed for; `stages` are that type's stages, in order. */
+  kind: ownerKindSchema,
   range: rangeSchema,
   stages: z.array(ownerFunnelStageSchema),
   cancelled: z.object({
@@ -158,6 +184,7 @@ export const ownerLeaderboardCityRowSchema = z.object({
 });
 
 export const ownerLeaderboardsResponseSchema = z.object({
+  kind: ownerKindSchema,
   range: rangeSchema,
   brandsBySpend: z.array(ownerLeaderboardMoneyRowSchema),
   brandsByDeals: z.array(ownerLeaderboardCountRowSchema),

@@ -129,7 +129,7 @@ describe('GET /api/owner/attention', () => {
     const res = await attention();
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
-    expect(res.body).toEqual({ items: [] });
+    expect(res.body).toEqual({ kind: 'ALL', items: [] });
   });
 
   it('is empty when everything has been dealt with', async () => {
@@ -139,7 +139,7 @@ describe('GET /api/owner/attention', () => {
     await w.dispute(done.id, { status: 'RESOLVED', resolution: 'Done', resolvedAt: NOW });
     await w.email({ createdAt: ago(1), status: 'SENT', dealId: done.id });
     await w.webhook({ receivedAt: ago(1), processedAt: ago(1) });
-    expect((await attention()).body).toEqual({ items: [] });
+    expect((await attention()).body).toEqual({ kind: 'ALL', items: [] });
   });
 
   it('lists the money owed for each stage with the deals and the amount', async () => {
@@ -218,7 +218,7 @@ describe('GET /api/owner/attention', () => {
     await w.payment(hidden.id, ago(1));
     await w.record(hidden.id, { recordedAt: ago(2), disputedAt: ago(1), disputeReason: 'No' });
     await w.email({ createdAt: ago(1), dealId: hidden.id });
-    expect((await attention()).body).toEqual({ items: [] });
+    expect((await attention()).body).toEqual({ kind: 'ALL', items: [] });
   });
 
   it('counts failed payments and emails for 7 days, at the edge, and webhooks for the same', async () => {
@@ -242,7 +242,7 @@ describe('GET /api/owner/attention', () => {
     const w = await world();
     await w.webhook({ receivedAt: new Date(NOW.getTime() - 60 * 1000) });
     await w.webhook({ receivedAt: ago(1), processedAt: ago(1) });
-    expect((await attention()).body).toEqual({ items: [] });
+    expect((await attention()).body).toEqual({ kind: 'ALL', items: [] });
   });
 
   it('stops listing a Not received payment once the brand records a new one for that stage', async () => {

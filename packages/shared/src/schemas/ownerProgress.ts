@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { DEAL_STATUSES } from '../dealStateMachine.js';
 import { DIRECT_PAYMENT_STAGES, EMAIL_PROVIDERS } from '../enums.js';
-import { ownerDateRangeShape, withOwnerDateRange } from './owner.js';
+import {
+  ownerDealRangeShape,
+  ownerKindSchema,
+  ownerKindShape,
+  withOwnerDateRange,
+} from './owner.js';
 
 /** Money in progress shows at most this many deals in a group; the group's count is the real one. */
 export const OWNER_PROGRESS_DEALS_SHOWN = 50;
@@ -32,8 +37,11 @@ export const OWNER_PROGRESS_GROUP_KEYS = OWNER_PROGRESS_GROUPS.map((g) => g.key)
 const count = z.number().int().nonnegative();
 const paise = z.number().int().nonnegative();
 
-/** GET /api/owner/in-progress takes no query: it is always "right now" (SPEC 12a). */
-export const ownerInProgressQuerySchema = z.object({}).strict();
+/**
+ * GET /api/owner/in-progress takes only the deal type: it is always "right now", so the date range
+ * does not apply (SPEC 12a).
+ */
+export const ownerInProgressQuerySchema = z.object(ownerKindShape).strict();
 
 export type OwnerInProgressQuery = z.infer<typeof ownerInProgressQuerySchema>;
 
@@ -64,6 +72,8 @@ export const ownerProgressGroupSchema = z.object({
 export type OwnerProgressGroup = z.infer<typeof ownerProgressGroupSchema>;
 
 export const ownerInProgressResponseSchema = z.object({
+  /** The deal type the groups were computed for. */
+  kind: ownerKindSchema,
   groups: z.array(ownerProgressGroupSchema),
   totalCount: count,
   totalOwedPaise: paise,
@@ -71,8 +81,11 @@ export const ownerInProgressResponseSchema = z.object({
 
 export type OwnerInProgressResponse = z.infer<typeof ownerInProgressResponseSchema>;
 
-/** GET /api/owner/health?from=&to= (SPEC 12a). Open disputes ignore the range. */
-export const ownerHealthQuerySchema = withOwnerDateRange(z.object(ownerDateRangeShape).strict());
+/**
+ * GET /api/owner/health?from=&to=&kind= (SPEC 12a). Open disputes and the four barter alerts are
+ * always right now and ignore the range.
+ */
+export const ownerHealthQuerySchema = withOwnerDateRange(z.object(ownerDealRangeShape).strict());
 
 export type OwnerHealthQuery = z.infer<typeof ownerHealthQuerySchema>;
 
@@ -123,7 +136,26 @@ export const ownerWebhookRowSchema = z.object({
   receivedAt: z.string(),
 });
 
+/**
+ * One deal of a barter alert (SPEC 12a). `startedAt` is when it became a problem. No address, not
+ * even the masked form, is ever part of it.
+ */
+export const ownerBarterAlertRowSchema = z.object({
+  ...dealRef,
+  title: z.string().nullable(),
+  brandUsername: z.string(),
+  creatorUsername: z.string().nullable(),
+  startedAt: z.string(),
+});
+
+export const ownerBarterAlertSectionSchema = z.object({
+  total: count,
+  rows: z.array(ownerBarterAlertRowSchema),
+});
+
 export const ownerHealthResponseSchema = z.object({
+  /** The deal type the rows that belong to a deal were computed for. */
+  kind: ownerKindSchema,
   range: z.object({ from: z.string().nullable(), to: z.string().nullable() }),
   openDisputes: z.object({ total: count, rows: z.array(ownerOpenDisputeRowSchema) }),
   failedPayments: z.object({ total: count, rows: z.array(ownerFailedPaymentRowSchema) }),
@@ -138,6 +170,14 @@ export const ownerHealthResponseSchema = z.object({
     neverProcessed: count,
     rows: z.array(ownerWebhookRowSchema),
   }),
+  /** Products deals past their ship-by date with nothing shipped (the shared `shippingOverdue` rule). */
+  shippingOverdue: ownerBarterAlertSectionSchema,
+  /** Products the creator refused, with no newer shipment from the brand. */
+  productsNotReceived: ownerBarterAlertSectionSchema,
+  /** Returns the brand refused, with no newer return from the creator. */
+  returnsNotReceived: ownerBarterAlertSectionSchema,
+  /** Products deals more than 24 hours past the fee with no shipping address entered. */
+  addressMissing: ownerBarterAlertSectionSchema,
 });
 
 export type OwnerHealthResponse = z.infer<typeof ownerHealthResponseSchema>;
@@ -146,3 +186,4 @@ export type OwnerFailedPaymentRow = z.infer<typeof ownerFailedPaymentRowSchema>;
 export type OwnerNotReceivedRow = z.infer<typeof ownerNotReceivedRowSchema>;
 export type OwnerFailedEmailRow = z.infer<typeof ownerFailedEmailRowSchema>;
 export type OwnerWebhookRow = z.infer<typeof ownerWebhookRowSchema>;
+export type OwnerBarterAlertRow = z.infer<typeof ownerBarterAlertRowSchema>;

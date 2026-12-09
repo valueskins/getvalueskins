@@ -1,5 +1,5 @@
-import { dealsWaitingForAddress } from '../shipping/jobs.js';
-import { DAY_MS, sendOncePerDay, tally } from './dailyOnce.js';
+import { addressWaitCutoff, dealsWaitingForAddress } from '../shipping/jobs.js';
+import { sendOncePerDay, tally } from './dailyOnce.js';
 import type { JobCounts, JobDefinition } from './types.js';
 
 /**
@@ -11,7 +11,7 @@ export const shippingAddressReminderJob: JobDefinition = {
   schedule: '0 10 * * *',
   description: 'Email 22: the creator has not added a shipping address 24 hours after the fee',
   async run(ctx): Promise<JobCounts> {
-    const rows = await dealsWaitingForAddress(new Date(ctx.now().getTime() - DAY_MS));
+    const rows = await dealsWaitingForAddress(addressWaitCutoff(ctx.now()));
     const counts: JobCounts = { selected: rows.length };
     for (const deal of rows) {
       if (deal.creatorId === null) continue;
