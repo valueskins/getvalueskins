@@ -173,7 +173,7 @@ describe('GET /api/owner/summary', () => {
       retailPricePaise: 987_600,
       informationOnly: true,
     });
-    const { productValueInformation: _info, ...rest } = detail.body;
+    const rest = { ...detail.body, productValueInformation: null };
     expect(JSON.stringify(rest)).not.toContain('987600');
   });
 

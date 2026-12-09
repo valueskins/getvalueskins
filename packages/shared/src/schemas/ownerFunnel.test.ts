@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   OWNER_CANCELLED_FROM,
   OWNER_FUNNEL_STAGES,
+  ownerFunnelStagesFor,
   averageToTenth,
   conversionPercent,
   ownerFunnelQuerySchema,
@@ -50,6 +51,39 @@ describe('withCompetitionRanks', () => {
   });
 });
 
+describe('ownerFunnelStagesFor', () => {
+  const COMMON = [
+    'DRAFTED',
+    'PUBLISHED',
+    'APPLIED',
+    'CONFIRMED',
+    'FEE_PAID',
+    'CONTENT_UPLOADED',
+    'APPROVED',
+    'COMPLETED',
+  ];
+  const keys = (kind: Parameters<typeof ownerFunnelStagesFor>[0]) =>
+    ownerFunnelStagesFor(kind).map((s) => s.key);
+
+  it('has the common stages for every kind and for all kinds together', () => {
+    expect(keys('ALL')).toEqual(COMMON);
+    expect(keys('BARTER_LOCATION')).toEqual(COMMON);
+  });
+  it('adds Advance confirmed for normal deals only, and Products received for products deals only', () => {
+    expect(keys('PAID')).toEqual([...COMMON.slice(0, 5), 'ADVANCE_CONFIRMED', ...COMMON.slice(5)]);
+    expect(keys('BARTER_PRODUCTS')).toEqual([
+      ...COMMON.slice(0, 5),
+      'PRODUCT_RECEIVED',
+      ...COMMON.slice(5),
+    ]);
+  });
+  it('keeps the labels of the shared list', () => {
+    const labels = ownerFunnelStagesFor('BARTER_PRODUCTS').map((s) => s.label);
+    expect(labels).toContain('Products received');
+    expect(labels).not.toContain('Advance confirmed');
+  });
+});
+
 describe('the funnel and leaderboard queries', () => {
   for (const [name, schema] of [
     ['funnel', ownerFunnelQuerySchema],
@@ -62,12 +96,19 @@ describe('the funnel and leaderboard queries', () => {
       expect(schema.safeParse({ from: '2026-11-01', to: '2026-10-31' }).success).toBe(false);
       expect(schema.safeParse({ cursor: 'x' }).success).toBe(false);
     });
+    it(`${name} takes a deal type, and refuses an unknown one`, () => {
+      for (const kind of ['ALL', 'PAID', 'BARTER_LOCATION', 'BARTER_PRODUCTS']) {
+        expect(schema.safeParse({ kind }).success).toBe(true);
+      }
+      expect(schema.safeParse({ kind: 'paid' }).success).toBe(false);
+      expect(schema.safeParse({ kind: 'GIFT' }).success).toBe(false);
+    });
   }
 });
 
 describe('the stage lists', () => {
-  it('name nine funnel stages and nine cancelled-from lines, in order, without dashes', () => {
-    expect(OWNER_FUNNEL_STAGES).toHaveLength(9);
+  it('name ten funnel stages and nine cancelled-from lines, in order, without dashes', () => {
+    expect(OWNER_FUNNEL_STAGES).toHaveLength(10);
     expect(OWNER_CANCELLED_FROM.map((s) => s.key)).toEqual([
       'OPEN',
       'CONFIRMED',
