@@ -430,11 +430,19 @@ The owner page is a dashboard, not a report. A person opening it must see how th
 - Every tab has a sticky top bar holding:
   - the tab title (28 pixels, the body font, weight 600: not the giant display font)
   - the date range picker
+  - the deal type filter, a segmented control (All, Normal, At a location, Products shipped; the `owner-pill` look) that becomes a select under 640 pixels
   - the comparison text, for example "1 to 6 Dec 2026 compared with 1 to 6 Nov 2026"
 - Every tab follows three layers, top to bottom:
   1. a row of at most 5 headline number cards
   2. one or two charts
   3. a table, or a list of things to act on
+
+**Overview tab**
+
+- Headline cards in a grid: one column on a phone, two from 560 pixels, five from 1280 pixels.
+- Under them, a row of two parts: the "Revenue and deal value" chart (two thirds) and the "Needs you" panel (one third) from 1024 pixels, stacked with the chart first below that.
+- "Needs you" rows are 52 pixels or taller: a 20 pixel icon in `--hm-ink-3`, one sentence, and a View link (at least 44 pixels tall). An empty panel shows the one-line "All clear" tick.
+- "Latest deals" is the standard table with 6 columns; the deal type is a small grey pill (`--hm-bg-2`), never lime or accent.
 
 **Headline number card**
 

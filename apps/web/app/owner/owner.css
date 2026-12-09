@@ -506,6 +506,27 @@
   font-weight: 400;
   color: var(--hm-ink-3);
 }
+.owner-kind {
+  min-width: 0;
+}
+.owner-kind .owner-pills {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.owner-kind-pills {
+  display: none;
+}
+.owner-kind-select {
+  max-width: 280px;
+}
+@media (min-width: 640px) {
+  .owner-kind-pills {
+    display: flex;
+  }
+  .owner-kind-select {
+    display: none;
+  }
+}
 .owner-tab-body {
   display: flex;
   flex-direction: column;
@@ -585,6 +606,12 @@
   line-height: 38px;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+.owner-headline-sub {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--hm-ink-3);
 }
 .owner-headline-change {
   margin: 0;
@@ -793,4 +820,122 @@
   gap: 16px;
   padding: 20px;
   overflow-y: auto;
+}
+
+/* A section heading with a small information button beside it. */
+.owner-heading-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The Overview tab (docs/DESIGN.md section 5.13). */
+.owner-headlines {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+@media (min-width: 560px) {
+  .owner-headlines {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1280px) {
+  .owner-headlines {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.owner-overview-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .owner-overview-row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+.owner-skeleton-block {
+  height: 280px;
+  border-radius: var(--hm-r);
+  background: var(--hm-bg-2);
+}
+.owner-chart-tooltip {
+  padding: 8px 12px;
+  border: 1px solid var(--hm-line);
+  border-radius: 12px;
+  background: var(--hm-surface);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.owner-chart-tooltip p {
+  margin: 0;
+}
+.owner-chart-tooltip-date {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.owner-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+.owner-swatch-value {
+  background: var(--hm-ink);
+  opacity: 0.4;
+}
+.owner-swatch-revenue {
+  background: var(--hm-accent);
+}
+.owner-needs {
+  padding: 16px 20px;
+  border: 1px solid var(--hm-line);
+  border-radius: var(--hm-r);
+  background: var(--hm-surface);
+}
+.owner-needs-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.owner-needs-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+  border-top: 1px solid var(--hm-line);
+  font-size: 14px;
+}
+.owner-needs-row:first-child {
+  border-top: 0;
+}
+.owner-needs-icon {
+  color: var(--hm-ink-3);
+}
+.owner-needs-link,
+.owner-view-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--hm-accent-ink);
+  font-weight: 600;
+  text-decoration: underline;
+}
+.owner-kind-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: var(--hm-pill);
+  background: var(--hm-bg-2);
+  color: var(--hm-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.owner-section-head .owner-view-all {
+  margin-left: auto;
 }

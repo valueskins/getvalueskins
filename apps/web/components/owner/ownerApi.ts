@@ -1,8 +1,10 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'next/navigation';
 import type {
   DealStatus,
+  OwnerAttentionResponse,
   OwnerBrandListResponse,
   OwnerCreatorListResponse,
   OwnerDateRange,
@@ -11,17 +13,24 @@ import type {
   OwnerFunnelResponse,
   OwnerHealthResponse,
   OwnerInProgressResponse,
+  OwnerKindFilter,
   OwnerSettlementsResponse,
   OwnerSummaryResponse,
   OwnerUsersSummaryResponse,
 } from '@valueskins/shared';
 import { api } from '@/lib/api/client';
+import { readOwnerKind } from './ownerRange';
+
+/** The deal type in the page URL, which every tab shares (SPEC 12a). */
+export function useOwnerKind(): OwnerKindFilter {
+  return readOwnerKind(useSearchParams());
+}
 
 export const ownerKeys = {
   all: ['owner'] as const,
   summaries: ['owner', 'summary'] as const,
-  summary: (range: OwnerDateRange | null) =>
-    ['owner', 'summary', range?.from ?? null, range?.to ?? null] as const,
+  summary: (range: OwnerDateRange | null, kind: OwnerKindFilter) =>
+    ['owner', 'summary', range?.from ?? null, range?.to ?? null, kind] as const,
   deals: ['owner', 'deals'] as const,
   dealList: (filter: OwnerDealFilter, cursor: string | null) =>
     [
@@ -29,6 +38,7 @@ export const ownerKeys = {
       'deals',
       filter.range?.from ?? null,
       filter.range?.to ?? null,
+      filter.kind,
       filter.status,
       filter.q,
       filter.showHidden,
@@ -38,11 +48,13 @@ export const ownerKeys = {
   settlements: ['owner', 'settlements'] as const,
   /** Money in progress, platform health, and the funnel: one call reloads them all. */
   progress: ['owner', 'progress'] as const,
-  inProgress: ['owner', 'progress', 'in-progress'] as const,
-  health: (range: OwnerDateRange | null) =>
-    ['owner', 'progress', 'health', range?.from ?? null, range?.to ?? null] as const,
-  funnel: (range: OwnerDateRange | null) =>
-    ['owner', 'progress', 'funnel', range?.from ?? null, range?.to ?? null] as const,
+  inProgress: (kind: OwnerKindFilter) => ['owner', 'progress', 'in-progress', kind] as const,
+  /** What needs the owner now: reloaded with the rest of the progress group. */
+  attention: (kind: OwnerKindFilter) => ['owner', 'progress', 'attention', kind] as const,
+  health: (range: OwnerDateRange | null, kind: OwnerKindFilter) =>
+    ['owner', 'progress', 'health', range?.from ?? null, range?.to ?? null, kind] as const,
+  funnel: (range: OwnerDateRange | null, kind: OwnerKindFilter) =>
+    ['owner', 'progress', 'funnel', range?.from ?? null, range?.to ?? null, kind] as const,
   /** Everything of the creators and brands section, so one call reloads all of it. */
   people: ['owner', 'people'] as const,
   peopleSummary: (range: OwnerDateRange | null) =>
@@ -54,6 +66,7 @@ export const ownerKeys = {
       'creators',
       filter.range?.from ?? null,
       filter.range?.to ?? null,
+      filter.kind,
       filter.q,
       filter.city,
       filter.onboarded,
@@ -66,6 +79,7 @@ export const ownerKeys = {
       'brands',
       filter.range?.from ?? null,
       filter.range?.to ?? null,
+      filter.kind,
       filter.q,
       cursor,
     ] as const,
@@ -81,20 +95,19 @@ export function useOwnerSettlements() {
 
 /** GET /api/owner/summary for a range, or for all time. */
 export function useOwnerSummary(range: OwnerDateRange | null) {
+  const kind = useOwnerKind();
   return useQuery({
-    queryKey: ownerKeys.summary(range),
-    queryFn: () => {
-      const query = range
-        ? `?${new URLSearchParams({ from: range.from, to: range.to }).toString()}`
-        : '';
-      return api<OwnerSummaryResponse>('GET', `/owner/summary${query}`);
-    },
+    queryKey: ownerKeys.summary(range, kind),
+    queryFn: () =>
+      api<OwnerSummaryResponse>('GET', withQuery('/owner/summary', rangeSearch(range, kind))),
   });
 }
 
 /** The deal table filters, as the page URL holds them (SPEC 12a). */
 export interface OwnerDealFilter {
   range: OwnerDateRange | null;
+  /** The deal type, from the page URL. */
+  kind: OwnerKindFilter;
   status: DealStatus | '';
   q: string;
   showHidden: boolean;
@@ -105,11 +118,7 @@ export function useOwnerDeals(filter: OwnerDealFilter, cursor: string | null) {
   return useQuery({
     queryKey: ownerKeys.dealList(filter, cursor),
     queryFn: () => {
-      const search = new URLSearchParams();
-      if (filter.range) {
-        search.set('from', filter.range.from);
-        search.set('to', filter.range.to);
-      }
+      const search = rangeSearch(filter.range, filter.kind);
       if (filter.status) search.set('status', filter.status);
       if (filter.q) search.set('q', filter.q);
       if (filter.showHidden) search.set('showHidden', 'true');
@@ -129,12 +138,17 @@ export function useOwnerDeal(id: string) {
   });
 }
 
-function rangeSearch(range: OwnerDateRange | null): URLSearchParams {
+/** The range and, unless it is All, the deal type: what every owner query that follows them sends. */
+export function rangeSearch(
+  range: OwnerDateRange | null,
+  kind: OwnerKindFilter = 'ALL',
+): URLSearchParams {
   const search = new URLSearchParams();
   if (range) {
     search.set('from', range.from);
     search.set('to', range.to);
   }
+  if (kind !== 'ALL') search.set('kind', kind);
   return search;
 }
 
@@ -155,6 +169,7 @@ export function useOwnerUsersSummary(range: OwnerDateRange | null) {
 /** The creators list filters, as the page URL holds them (SPEC 12a). */
 export interface OwnerCreatorFilter {
   range: OwnerDateRange | null;
+  kind: OwnerKindFilter;
   q: string;
   city: string;
   onboarded: 'true' | 'false' | '';
@@ -165,7 +180,7 @@ export function useOwnerCreators(filter: OwnerCreatorFilter, cursor: string | nu
   return useQuery({
     queryKey: ownerKeys.creatorList(filter, cursor),
     queryFn: () => {
-      const search = rangeSearch(filter.range);
+      const search = rangeSearch(filter.range, filter.kind);
       if (filter.q) search.set('q', filter.q);
       if (filter.city) search.set('city', filter.city);
       if (filter.onboarded) search.set('onboarded', filter.onboarded);
@@ -179,6 +194,7 @@ export function useOwnerCreators(filter: OwnerCreatorFilter, cursor: string | nu
 /** The brands list filters, as the page URL holds them (SPEC 12a). */
 export interface OwnerBrandFilter {
   range: OwnerDateRange | null;
+  kind: OwnerKindFilter;
   q: string;
 }
 
@@ -187,7 +203,7 @@ export function useOwnerBrands(filter: OwnerBrandFilter, cursor: string | null) 
   return useQuery({
     queryKey: ownerKeys.brandList(filter, cursor),
     queryFn: () => {
-      const search = rangeSearch(filter.range);
+      const search = rangeSearch(filter.range, filter.kind);
       if (filter.q) search.set('q', filter.q);
       if (cursor) search.set('cursor', cursor);
       return api<OwnerBrandListResponse>('GET', withQuery('/owner/brands', search));
@@ -198,24 +214,40 @@ export function useOwnerBrands(filter: OwnerBrandFilter, cursor: string | null) 
 
 /** GET /api/owner/in-progress: what creators are still owed, by stage, right now. */
 export function useOwnerInProgress() {
+  const kind = useOwnerKind();
   return useQuery({
-    queryKey: ownerKeys.inProgress,
-    queryFn: () => api<OwnerInProgressResponse>('GET', '/owner/in-progress'),
+    queryKey: ownerKeys.inProgress(kind),
+    queryFn: () =>
+      api<OwnerInProgressResponse>('GET', withQuery('/owner/in-progress', rangeSearch(null, kind))),
+  });
+}
+
+/** GET /api/owner/attention: what needs the owner right now (the date range does not apply). */
+export function useOwnerAttention() {
+  const kind = useOwnerKind();
+  return useQuery({
+    queryKey: ownerKeys.attention(kind),
+    queryFn: () =>
+      api<OwnerAttentionResponse>('GET', withQuery('/owner/attention', rangeSearch(null, kind))),
   });
 }
 
 /** GET /api/owner/health: what went wrong in the range (open disputes are always right now). */
 export function useOwnerHealth(range: OwnerDateRange | null) {
+  const kind = useOwnerKind();
   return useQuery({
-    queryKey: ownerKeys.health(range),
-    queryFn: () => api<OwnerHealthResponse>('GET', withQuery('/owner/health', rangeSearch(range))),
+    queryKey: ownerKeys.health(range, kind),
+    queryFn: () =>
+      api<OwnerHealthResponse>('GET', withQuery('/owner/health', rangeSearch(range, kind))),
   });
 }
 
 /** GET /api/owner/funnel: how far the deals created in the range got. */
 export function useOwnerFunnel(range: OwnerDateRange | null) {
+  const kind = useOwnerKind();
   return useQuery({
-    queryKey: ownerKeys.funnel(range),
-    queryFn: () => api<OwnerFunnelResponse>('GET', withQuery('/owner/funnel', rangeSearch(range))),
+    queryKey: ownerKeys.funnel(range, kind),
+    queryFn: () =>
+      api<OwnerFunnelResponse>('GET', withQuery('/owner/funnel', rangeSearch(range, kind))),
   });
 }

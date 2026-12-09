@@ -4,39 +4,11 @@ import { OwnerPage } from './helpers/ownerPage';
 import { apiError, mockApi } from './helpers/api';
 import { setSearch } from './helpers/nav';
 import { OWNER_PEOPLE_EMPTY } from './helpers/ownerPeople';
+import { NO_ATTENTION, summary } from './helpers/ownerOverview';
 import { renderWithProviders } from './helpers/render';
 
 /** 9 October 2026, 10:00 India Standard Time. */
 const NOW = new Date('2026-10-09T04:30:00Z');
-const PAID_MONTH = {
-  range: { from: null, to: null },
-  cards: {
-    paidDeals: 1,
-    dealsByKind: { PAID: 0, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
-    totalDealValuePaise: 1_000_000,
-    creatorsEarnedPaise: 911_500,
-    revenuePaise: 75_000,
-    gstPaise: 13_500,
-    brandsPaidPaise: 88_500,
-    averageBudgetPaise: 1_000_000,
-    averageFeePaise: 88_500,
-    cancelledAfterFeeCount: 0,
-    razorpayFeesPaise: null,
-    netPaise: null,
-  },
-  months: [
-    {
-      month: '2026-10',
-      paidDeals: 1,
-      totalDealValuePaise: 1_000_000,
-      creatorsEarnedPaise: 911_500,
-      revenuePaise: 75_000,
-      gstPaise: 13_500,
-      razorpayFeesPaise: null,
-      netPaise: null,
-    },
-  ],
-};
 const NO_DEALS = { items: [], nextCursor: null, total: 0 };
 const CSV = () => new Response('﻿A,B\r\n1,2\r\n', { headers: { 'Content-Type': 'text/csv' } });
 
@@ -46,7 +18,8 @@ function mock(over: Record<string, unknown> = {}) {
   return mockApi({
     'GET /owner/me': { ok: true },
     ...OWNER_PEOPLE_EMPTY,
-    'GET /owner/summary': PAID_MONTH,
+    'GET /owner/summary': summary(),
+    'GET /owner/attention': NO_ATTENTION,
     'GET /owner/deals': NO_DEALS,
     'GET /owner/settlements': { settlements: [] },
     'GET /owner/export/deals': CSV,
@@ -95,7 +68,6 @@ describe('/owner Download CSV', () => {
   it('has one button on each of the four tables, each on its own tab', async () => {
     for (const [tab, name] of [
       ['deals', 'every deal'],
-      ['overview', 'month by month'],
       ['creators', 'every creator'],
       ['brands', 'every brand'],
     ] as const) {
@@ -126,11 +98,18 @@ describe('/owner Download CSV', () => {
 
   it('names an all-time file all-time and sends no filter that is not set', async () => {
     const api = mock();
-    renderWithProviders(<OwnerPage tab="overview" />);
-    fireEvent.click(await button('month by month'));
+    renderWithProviders(<OwnerPage tab="deals" />);
+    fireEvent.click(await button('every deal'));
     await waitFor(() => expect(saved).toHaveLength(1));
-    expect(lastUrl(api.fetchMock, '/owner/export/months').search).toBe('');
-    expect(saved[0]!.name).toBe('valueskins-months-all-time.csv');
+    expect(lastUrl(api.fetchMock, '/owner/export/deals').search).toBe('');
+    expect(saved[0]!.name).toBe('valueskins-deals-all-time.csv');
+  });
+
+  it('has no month by month download on Overview, which no longer shows the months', async () => {
+    mock();
+    renderWithProviders(<OwnerPage tab="overview" />);
+    await screen.findByText('Completion rate', { selector: '.owner-headline-label' });
+    expect(screen.queryByRole('button', { name: /Download CSV/ })).not.toBeInTheDocument();
   });
 
   it('downloads the creators and brands with their own filters', async () => {

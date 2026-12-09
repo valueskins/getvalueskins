@@ -13,12 +13,14 @@ export interface HeadlineCardProps {
   info: string;
   /** The value, already formatted. */
   value?: ReactNode;
+  /** One line of small text under the value, such as the deals by type. */
+  sub?: ReactNode;
   /** The numbers behind `value` and the previous period's, for the change line. */
   current?: number;
   previous?: number | null;
   lowerIsBetter?: boolean;
-  /** The value over the range, oldest first, for the sparkline. */
-  series?: number[];
+  /** The value over the range, oldest first, for the sparkline. A null is a gap. */
+  series?: (number | null)[];
   loading?: boolean;
   error?: unknown;
   onRetry?: () => void;
@@ -29,6 +31,7 @@ export function HeadlineCard({
   label,
   info,
   value,
+  sub,
   current,
   previous,
   lowerIsBetter,
@@ -70,6 +73,7 @@ export function HeadlineCard({
         <InfoTip label={label}>{info}</InfoTip>
       </p>
       <p className="owner-headline-value">{value}</p>
+      {sub ? <p className="owner-headline-sub">{sub}</p> : null}
       <p className="owner-headline-change">
         {current === undefined ? null : (
           <Change current={current} previous={previous} lowerIsBetter={lowerIsBetter} />

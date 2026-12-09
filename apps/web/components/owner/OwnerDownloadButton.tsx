@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { apiBlob } from '@/lib/api/client';
 import { errorText } from '@/lib/api/errors';
 import { useOwnerSessionExpiry } from './OwnerFrame';
+import { rangeSearch, useOwnerKind } from './ownerApi';
 
 /** Hands a file to the browser: a link to the bytes, clicked once and then forgotten. */
 function saveFile(blob: Blob, filename: string): void {
@@ -37,6 +38,7 @@ export function OwnerDownloadButton({
   /** The filters in use; an empty value is left out of the request. */
   filters?: Record<string, string>;
 }) {
+  const kind = useOwnerKind();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   useOwnerSessionExpiry(error);
@@ -45,11 +47,7 @@ export function OwnerDownloadButton({
     setBusy(true);
     setError(null);
     try {
-      const search = new URLSearchParams();
-      if (range) {
-        search.set('from', range.from);
-        search.set('to', range.to);
-      }
+      const search = rangeSearch(range, kind);
       for (const [key, value] of Object.entries(filters)) if (value) search.set(key, value);
       const qs = search.toString();
       const blob = await apiBlob(`/owner/export/${section}${qs ? `?${qs}` : ''}`);

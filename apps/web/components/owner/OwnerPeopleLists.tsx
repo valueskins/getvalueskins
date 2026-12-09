@@ -21,6 +21,7 @@ import { useOwnerSessionExpiry } from './OwnerFrame';
 import {
   useOwnerBrands,
   useOwnerCreators,
+  useOwnerKind,
   type OwnerBrandFilter,
   type OwnerCreatorFilter,
 } from './ownerApi';
@@ -354,6 +355,7 @@ export function OwnerCreatorsList({ range }: { range: OwnerDateRange | null }) {
   const urlOnboarded = params?.get('onboarded');
   const filter: OwnerCreatorFilter = {
     range,
+    kind: useOwnerKind(),
     q: cleanSearch(params?.get('cq') ?? ''),
     city: cleanCity(params?.get('city') ?? ''),
     onboarded: urlOnboarded === 'true' || urlOnboarded === 'false' ? urlOnboarded : '',
@@ -368,7 +370,14 @@ export function OwnerCreatorsList({ range }: { range: OwnerDateRange | null }) {
   useDebouncedChange(cleanSearch(search), filter.q, (value) => go({ cq: value }));
   useDebouncedChange(cleanCity(city), filter.city, (value) => go({ city: value }));
 
-  const filterKey = [range?.from, range?.to, filter.q, filter.city, filter.onboarded].join('|');
+  const filterKey = [
+    range?.from,
+    range?.to,
+    filter.kind,
+    filter.q,
+    filter.city,
+    filter.onboarded,
+  ].join('|');
   return (
     <div className="owner-people">
       <div className="owner-heading-row">
@@ -440,7 +449,11 @@ export function OwnerBrandsList({ range }: { range: OwnerDateRange | null }) {
   const router = useRouter();
   const params = useSearchParams();
   const pathname = (usePathname() ?? '/owner').replace(/^(\/owner\/deals)\/.*$/, '$1');
-  const filter: OwnerBrandFilter = { range, q: cleanSearch(params?.get('bq') ?? '') };
+  const filter: OwnerBrandFilter = {
+    range,
+    kind: useOwnerKind(),
+    q: cleanSearch(params?.get('bq') ?? ''),
+  };
   const [search, setSearch] = useState(filter.q);
   useSyncedBox(search, filter.q, cleanSearch, setSearch);
 
@@ -448,7 +461,7 @@ export function OwnerBrandsList({ range }: { range: OwnerDateRange | null }) {
     router.replace(ownerFilterHref(params, { bq: value }, pathname)),
   );
 
-  const filterKey = [range?.from, range?.to, filter.q].join('|');
+  const filterKey = [range?.from, range?.to, filter.kind, filter.q].join('|');
   return (
     <div className="owner-people">
       <div className="owner-heading-row">
