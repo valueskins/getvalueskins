@@ -116,6 +116,7 @@ describe('classifyFunnelDeal and summarizeFunnel (pure)', () => {
           CONTENT_UPLOADED: ago(5),
         },
       }),
+      'PAID',
     );
     expect(result.reached.CONTENT_UPLOADED).toBe(true);
     expect(result.reached.ADVANCE_CONFIRMED).toBe(true);
@@ -254,7 +255,7 @@ describe('GET /api/owner/funnel', () => {
 
   it('counts each deal at every stage it reached, with conversion between neighbours', async () => {
     await fixtures();
-    const res = await funnel();
+    const res = await funnel('?kind=PAID');
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(counts(res)).toEqual({
@@ -295,7 +296,7 @@ describe('GET /api/owner/funnel', () => {
 
   it('works out the averages from the first time each stage was reached', async () => {
     await fixtures();
-    const { averages } = (await funnel()).body;
+    const { averages } = (await funnel('?kind=PAID')).body;
     // Applications 2 + 1 on six published deals; one revision over the two deals with content.
     expect(averages.applicationsPerPublishedDeal).toBe(0.5);
     expect(averages.revisionRequestsPerDeal).toBe(0.5);
@@ -336,7 +337,9 @@ describe('GET /api/owner/funnel', () => {
   it('answers with zeros when there are no deals', async () => {
     const res = await funnel();
     expect(res.status).toBe(200);
-    expect(res.body.stages).toHaveLength(9);
+    // Every deal type: the common stages alone, with no Advance confirmed and no Products received.
+    expect(res.body.kind).toBe('ALL');
+    expect(res.body.stages).toHaveLength(8);
     expect(res.body.cancelled).toEqual({ total: 0, byStage: [] });
     expect(res.body.averages.applicationsPerPublishedDeal).toBeNull();
   });

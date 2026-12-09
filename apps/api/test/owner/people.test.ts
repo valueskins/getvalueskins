@@ -512,7 +512,7 @@ describe('GET /api/owner/creators', () => {
 
   it('answers an empty list when there are no creators', async () => {
     const res = await creators();
-    expect(res.body).toEqual({ items: [], nextCursor: null, total: 0 });
+    expect(res.body).toEqual({ kind: 'ALL', items: [], nextCursor: null, total: 0 });
   });
 });
 
@@ -616,7 +616,7 @@ describe('GET /api/owner/brands', () => {
     expect(second.body.nextCursor).toBeNull();
 
     const none = await brands('?from=2026-01-01&to=2026-01-31');
-    expect(none.body).toEqual({ items: [], nextCursor: null, total: 0 });
+    expect(none.body).toEqual({ kind: 'ALL', items: [], nextCursor: null, total: 0 });
   });
 });
 
