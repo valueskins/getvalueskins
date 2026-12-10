@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OwnerHealthResponse, OwnerInProgressResponse } from '@valueskins/shared';
+import type { OwnerHealthResponse } from '@valueskins/shared';
 import { OwnerPage } from './helpers/ownerPage';
 import { apiError, mockApi } from './helpers/api';
 import { setSearch } from './helpers/nav';
@@ -11,37 +11,6 @@ import { renderWithProviders } from './helpers/render';
 const NOW = new Date('2026-10-09T04:30:00Z');
 const EMPTY_MONEY = { range: { from: null, to: null }, cards: { paidDeals: 0 }, months: [] };
 const NO_DEALS = { items: [], nextCursor: null, total: 0 };
-
-const DEAL = {
-  id: '0190a1b2-0000-7000-8000-0000000000d1',
-  shortId: 'VS7K2M9P',
-  title: 'Test kurta reel',
-  status: 'COMMISSION_PAID' as const,
-  brandUsername: 'testbrand',
-  creatorUsername: 'testcreator',
-  owedPaise: 925_000,
-  daysInStage: 5,
-};
-
-const PROGRESS: OwnerInProgressResponse = {
-  kind: 'ALL',
-  groups: [
-    {
-      key: 'ADVANCE_DUE',
-      count: 2,
-      owedPaise: 1_850_000,
-      deals: [DEAL, { ...DEAL, id: 'second', shortId: 'VS3H8D2Q', daysInStage: 1 }],
-    },
-    { key: 'ADVANCE_RECORDED', count: 0, owedPaise: 0, deals: [] },
-    { key: 'ADVANCE_PAID', count: 0, owedPaise: 0, deals: [] },
-    { key: 'CONTENT', count: 0, owedPaise: 0, deals: [] },
-    { key: 'FINAL_DUE', count: 0, owedPaise: 0, deals: [] },
-    { key: 'FINAL_RECORDED', count: 0, owedPaise: 0, deals: [] },
-    { key: 'DISPUTED', count: 0, owedPaise: 0, deals: [] },
-  ],
-  totalCount: 2,
-  totalOwedPaise: 1_850_000,
-};
 
 const HEALTH: OwnerHealthResponse = {
   kind: 'ALL',
@@ -155,72 +124,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
-});
-
-describe('/owner money in progress', () => {
-  it('says it is right now, shows the total and a table for each group with links to the deals', async () => {
-    const api = mock({ 'GET /owner/in-progress': PROGRESS });
-    renderWithProviders(<OwnerPage tab="money" />);
-    const section = await screen.findByRole('region', { name: 'Money in progress' });
-    await within(section).findByText('Still owed to creators');
-    expect(
-      within(section).getByText(/Right now, so the date range does not apply/),
-    ).toBeInTheDocument();
-
-    const total = within(section).getByText('Still owed to creators').closest('.owner-card')!;
-    expect(total).toHaveTextContent('₹18,500.00');
-    expect(within(section).getByText('Deals in progress').closest('.owner-card')).toHaveTextContent(
-      '2',
-    );
-
-    const table = within(section).getByRole('region', { name: 'Advance due table' });
-    const link = within(table).getByRole('link', { name: 'VS7K2M9P' });
-    expect(link).toHaveAttribute('href', '/owner/deals/0190a1b2-0000-7000-8000-0000000000d1');
-    const row = link.closest('tr')!;
-    expect(row.querySelector('td[data-label="Brand"]')).toHaveTextContent('@testbrand');
-    expect(row.querySelector('td[data-label="Creator"]')).toHaveTextContent('@testcreator');
-    expect(row.querySelector('td[data-label="Still owed"]')).toHaveTextContent('₹9,250.00');
-    expect(row.querySelector('td[data-label="Days in this stage"]')).toHaveTextContent('5 days');
-    const second = within(table).getByRole('link', { name: 'VS3H8D2Q' }).closest('tr')!;
-    expect(second.querySelector('td[data-label="Days in this stage"]')).toHaveTextContent('1 day');
-
-    for (const name of ['Advance recorded, not yet confirmed', 'Disputed']) {
-      expect(within(section).getByRole('heading', { name })).toBeInTheDocument();
-    }
-    expect(within(section).getAllByText('None')).toHaveLength(6);
-    // The range plays no part: the request has no query.
-    expect(queries(api.fetchMock, '/owner/in-progress')).toEqual(['']);
-  });
-
-  it('says how many are shown when a group is longer than the list', async () => {
-    mock({
-      'GET /owner/in-progress': {
-        ...PROGRESS,
-        groups: [{ ...PROGRESS.groups[0]!, count: 52, deals: [DEAL] }, ...PROGRESS.groups.slice(1)],
-      },
-    });
-    renderWithProviders(<OwnerPage tab="money" />);
-    expect(
-      await screen.findByText(/Showing the 1 that have waited longest, of 52/),
-    ).toBeInTheDocument();
-  });
-
-  it('says when nothing is owed', async () => {
-    mock();
-    renderWithProviders(<OwnerPage tab="money" />);
-    expect(await screen.findByText('Nothing is owed right now')).toBeInTheDocument();
-  });
-
-  it('shows placeholders while loading and a load error with Try again', async () => {
-    mock({ 'GET /owner/in-progress': () => new Promise<Response>(() => {}) });
-    const first = renderWithProviders(<OwnerPage tab="money" />);
-    expect(await screen.findByLabelText('Loading money in progress')).toBeInTheDocument();
-    first.unmount();
-
-    mock({ 'GET /owner/in-progress': apiError(500, 'INTERNAL', 'Failed') });
-    renderWithProviders(<OwnerPage tab="money" />);
-    expect(await screen.findByText('We could not load money in progress')).toBeInTheDocument();
-  });
 });
 
 describe('/owner platform health', () => {

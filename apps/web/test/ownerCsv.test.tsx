@@ -67,6 +67,7 @@ const button = async (name: string) =>
 describe('/owner Download CSV', () => {
   it('has one button on each of the four tables, each on its own tab', async () => {
     for (const [tab, name] of [
+      ['money', 'month by month'],
       ['deals', 'every deal'],
       ['creators', 'every creator'],
       ['brands', 'every brand'],
@@ -103,6 +104,32 @@ describe('/owner Download CSV', () => {
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(lastUrl(api.fetchMock, '/owner/export/deals').search).toBe('');
     expect(saved[0]!.name).toBe('valueskins-deals-all-time.csv');
+  });
+
+  it('downloads the months for the range and the deal type on the Money tab', async () => {
+    setSearch('range=last-month&kind=PAID');
+    const api = mock();
+    renderWithProviders(<OwnerPage tab="money" />);
+    fireEvent.click(await button('month by month'));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    const url = lastUrl(api.fetchMock, '/owner/export/months');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      from: '2026-09-01',
+      to: '2026-09-30',
+      kind: 'PAID',
+    });
+    expect(saved[0]!.name).toBe('valueskins-months-2026-09-01-2026-09-30.csv');
+  });
+
+  it('downloads the deals of the deal type in the top bar', async () => {
+    setSearch('kind=BARTER_PRODUCTS');
+    const api = mock();
+    renderWithProviders(<OwnerPage tab="deals" />);
+    fireEvent.click(await button('every deal'));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(lastUrl(api.fetchMock, '/owner/export/deals').searchParams.get('kind')).toBe(
+      'BARTER_PRODUCTS',
+    );
   });
 
   it('has no month by month download on Overview, which no longer shows the months', async () => {

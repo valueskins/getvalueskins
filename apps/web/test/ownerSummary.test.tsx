@@ -1,6 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OwnerCards, OwnerMonthTable, OwnerRevenueChart } from '@/components/owner/OwnerMoney';
 import { OwnerPage } from './helpers/ownerPage';
 import { mockApi } from './helpers/api';
 import { nav, setSearch } from './helpers/nav';
@@ -9,46 +8,6 @@ import { renderWithProviders } from './helpers/render';
 
 /** 9 October 2026, 10:00 India Standard Time. */
 const NOW = new Date('2026-10-09T04:30:00Z');
-
-const SUMMARY = {
-  range: { from: null, to: null },
-  cards: {
-    paidDeals: 4,
-    dealsByKind: { PAID: 2, BARTER_LOCATION: 1, BARTER_PRODUCTS: 1 },
-    totalDealValuePaise: 3_833_300,
-    creatorsEarnedPaise: 3_492_800,
-    revenuePaise: 300_000,
-    gstPaise: 40_500,
-    brandsPaidPaise: 340_500,
-    averageBudgetPaise: 958_325,
-    averageFeePaise: 85_125,
-    cancelledAfterFeeCount: 1,
-    razorpayFeesPaise: 8_339,
-    netPaise: 291_661,
-  },
-  months: [
-    {
-      month: '2026-09',
-      paidDeals: 1,
-      totalDealValuePaise: 2_000_000,
-      creatorsEarnedPaise: 1_911_500,
-      revenuePaise: 75_000,
-      gstPaise: 13_500,
-      razorpayFeesPaise: 2_100,
-      netPaise: 72_900,
-    },
-    {
-      month: '2026-10',
-      paidDeals: 3,
-      totalDealValuePaise: 1_833_300,
-      creatorsEarnedPaise: 1_581_300,
-      revenuePaise: 225_000,
-      gstPaise: 27_000,
-      razorpayFeesPaise: 6_239,
-      netPaise: 218_761,
-    },
-  ],
-};
 
 /** The query string of every summary request, in order. */
 function summaryQueries(fetchMock: ReturnType<typeof mockApi>['fetchMock']): string[] {
@@ -64,80 +23,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
-});
-
-describe('the money cards and the months (shown on the Money tab from step 5)', () => {
-  it('say Razorpay data could not be loaded, never ₹0.00, when the fees are missing', () => {
-    const cards = { ...SUMMARY.cards, razorpayFeesPaise: null, netPaise: null };
-    const months = SUMMARY.months.map((m) => ({ ...m, razorpayFeesPaise: null, netPaise: null }));
-    renderWithProviders(
-      <>
-        <OwnerCards cards={cards} />
-        <OwnerMonthTable months={months} />
-      </>,
-    );
-    const grid = screen.getByText('Deals with fee paid', { selector: 'dt' }).closest('dl')!;
-    const card = (label: string) => within(grid).getByText(label).closest('.owner-card')!;
-    expect(card('Razorpay fees')).toHaveTextContent('Razorpay data could not be loaded');
-    expect(card('Net to ValueSkins')).toHaveTextContent('Razorpay data could not be loaded');
-    expect(card('Razorpay fees')).not.toHaveTextContent('₹');
-    expect(card('ValueSkins revenue')).toHaveTextContent('₹3,000.00');
-    const table = within(screen.getByRole('region', { name: 'Month by month' })).getByRole('table');
-    expect(within(table).getAllByText('Razorpay data could not be loaded')).toHaveLength(4);
-  });
-
-  it('show every card, the cancelled note, the months and the chart text', () => {
-    renderWithProviders(
-      <>
-        <OwnerCards cards={SUMMARY.cards} />
-        <OwnerMonthTable months={SUMMARY.months} />
-        <OwnerRevenueChart months={SUMMARY.months} />
-      </>,
-    );
-    const cards = screen.getByText('Deals with fee paid', { selector: 'dt' }).closest('dl')!;
-    const card = (label: string) => within(cards).getByText(label).closest('.owner-card')!;
-    expect(card('Deals with fee paid')).toHaveTextContent('4');
-    expect(card('Deals with fee paid')).toHaveTextContent(
-      'Normal deal 2, At a location 1, Products shipped 1',
-    );
-    expect(card('Total deal value')).toHaveTextContent('₹38,333.00');
-    expect(card('Creators earned')).toHaveTextContent('₹34,928.00');
-    expect(card('ValueSkins revenue')).toHaveTextContent('₹3,000.00');
-    expect(card('GST collected')).toHaveTextContent('₹405.00');
-    expect(card('Brands paid ValueSkins')).toHaveTextContent('₹3,405.00');
-    expect(card('Average deal budget')).toHaveTextContent('₹9,583.25');
-    expect(card('Average ValueSkins fee')).toHaveTextContent('₹851.25');
-    expect(card('Razorpay fees')).toHaveTextContent('₹83.39');
-    expect(card('Net to ValueSkins')).toHaveTextContent('₹2,916.61');
-    // Lime only on what the creators earned.
-    expect(card('Creators earned').querySelector('.money-creator')).not.toBeNull();
-    expect(card('ValueSkins revenue').querySelector('.money-creator')).toBeNull();
-    expect(cards.querySelectorAll('.money-creator')).toHaveLength(1);
-
-    expect(
-      screen.getByText(
-        '1 of these deals was cancelled after the fee was paid. It still counts, because the fee is kept.',
-      ),
-    ).toBeInTheDocument();
-
-    const table = within(screen.getByRole('region', { name: 'Month by month' })).getByRole('table');
-    const rows = within(table).getAllByRole('row');
-    expect(rows).toHaveLength(3);
-    expect(rows[1]).toHaveTextContent('Oct 2026');
-    expect(rows[1]).toHaveTextContent('₹18,333.00');
-    expect(rows[1]).toHaveTextContent('₹2,250.00');
-    expect(rows[1]).toHaveTextContent('₹62.39');
-    expect(rows[1]).toHaveTextContent('₹2,187.61');
-    expect(rows[2]).toHaveTextContent('Sep 2026');
-    expect(rows[2]).toHaveTextContent('₹729.00');
-    expect(rows[1]!.querySelectorAll('.money-creator')).toHaveLength(1);
-
-    const chart = screen.getByRole('img', { name: /ValueSkins revenue by month/ });
-    expect(chart).toHaveAccessibleName(
-      'ValueSkins revenue by month Sep 2026: ₹750.00; Oct 2026: ₹2,250.00',
-    );
-    expect(chart.querySelectorAll('rect')).toHaveLength(2);
-  });
 });
 
 describe('/owner range', () => {
