@@ -131,7 +131,13 @@ describe('the owner phone styles (390px)', () => {
     expect(tip).toContain('height: 44px');
     expect(block('.owner-dtable th button {')).toContain('min-height: 44px');
     expect(block('.owner-download .btn {')).toContain('min-height: 44px');
+    expect(block('.owner-dtable-pager button {')).toContain('min-height: 44px');
+    expect(block('.owner-shell .pager .btn {')).toContain('min-height: 44px');
     expect(block('.owner-needs-link,')).toContain('min-width: 44px');
+  });
+
+  it('draws the focus ring of a clickable row inside the row, where the table cannot clip it', () => {
+    expect(block('.owner-dtable-click:focus-visible {')).toContain('outline-offset: -3px');
   });
 
   it('shows the hidden header row of a stacked table while one of its sort buttons has focus', () => {

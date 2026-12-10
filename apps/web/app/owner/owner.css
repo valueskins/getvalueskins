@@ -566,6 +566,10 @@
 .owner-dtable-click:hover {
   background: var(--hm-bg-2);
 }
+/* The table clips what overflows it, so a focused row draws its ring inside itself. */
+.owner-dtable-click:focus-visible {
+  outline-offset: -3px;
+}
 /* Below 768 pixels a row is a stacked card: each cell on its own line, its header before it. */
 @media (max-width: 767px) {
   .owner-dtable thead {
@@ -623,6 +627,15 @@
   justify-content: space-between;
   padding: 8px 16px;
   font-size: 14px;
+}
+.owner-dtable-pager button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+}
+/* The admin pager's small buttons, as tall as a finger on the owner page. */
+.owner-shell .pager .btn {
+  min-height: 44px;
 }
 .owner-table-empty {
   margin: 0;
