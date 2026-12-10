@@ -1,7 +1,7 @@
 # Production web app on Netlify (docs/DEPLOYMENT.md section 21.6). The site has no Git link:
 # .github/workflows/deploy-web-production.yml builds and deploys it with the Netlify CLI, so this
-# file holds no Git, branch or deploy-preview settings and no environment values. Staging is on
-# Vercel (vercel.json) and does not use this file.
+# file holds no Git, branch or deploy-preview settings and no environment values. No staging
+# environment is set up; vercel.json is kept for one and is not used by this file.
 #
 # The workflow runs the CLI from the repo root with `--filter @valueskins/web`. In that mode the
 # command starts in the repo root and `publish` is relative to it.

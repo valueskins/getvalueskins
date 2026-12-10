@@ -1,6 +1,6 @@
 # Runbook
 
-What to do when something goes wrong in staging or production. Plain steps, in the order to do them. For how the system is built, see `docs/SPEC.md`. For setting it up, see `docs/DEPLOYMENT.md`.
+What to do when something goes wrong in production (no staging environment is set up). Plain steps, in the order to do them. For how the system is built, see `docs/SPEC.md`. For setting it up, see `docs/DEPLOYMENT.md`.
 
 ## Rules for everything below
 
@@ -14,7 +14,7 @@ What to do when something goes wrong in staging or production. Plain steps, in t
 
 You need: the Render dashboard, the Razorpay dashboard, Sentry, and an admin sign-in (an Instagram account listed in `ADMIN_INSTAGRAM_USER_IDS`).
 
-**Render Shell** (service `valueskins-api-staging`, or the production service once it is on a paid instance type). A **free** Render instance has no Shell: while production is on free hosting, run the same queries from your own machine against Neon with `read -rs DATABASE_URL && export DATABASE_URL` (the direct connection string, `docs/DEPLOYMENT.md` section 21.4), and `unset DATABASE_URL` afterwards. Define the query helper once per shell:
+**Render Shell** (the production service, once it is on a paid instance type). A **free** Render instance has no Shell: while production is on free hosting, run the same queries from your own machine against Neon with `read -rs DATABASE_URL && export DATABASE_URL` (the direct connection string, `docs/DEPLOYMENT.md` section 21.4), and `unset DATABASE_URL` afterwards. Define the query helper once per shell:
 
 ```bash
 q() { pnpm --filter @valueskins/api exec node -e "const {Pool}=require('pg');const p=new Pool({connectionString:process.env.DATABASE_URL});p.query(process.argv[1]).then(r=>{console.log(JSON.stringify(r.rows,null,1));return p.end()})" "$1"; }
@@ -141,8 +141,8 @@ A deal's brand or confirmed creator raises it from the deal page (from `CONFIRME
 
 **First check** what is actually down.
 
-- API: `https://api.valueskins.com/api/health` (staging: `api-staging...`) must answer `{"ok":true}`. Also check Render's status page.
-- Web: open the site. Check Netlify's status page (Vercel's, for staging). A "Site not available" page on production means the Netlify Free plan has run out of credits for the month and every site on the account is paused; see `docs/DEPLOYMENT.md` section 21.6.
+- API: `https://api.valueskins.com/api/health` must answer `{"ok":true}`. Also check Render's status page.
+- Web: open the site. Check Netlify's status page. A "Site not available" page on production means the Netlify Free plan has run out of credits for the month and every site on the account is paused; see `docs/DEPLOYMENT.md` section 21.6.
 - Sign-in with Instagram needs Meta; payments need Razorpay; email needs Resend. A status page for each tells you if the cause is outside our system.
 
 **The API is down or deploying badly.**
@@ -231,7 +231,7 @@ pnpm --filter @valueskins/api run notify:launch:deploy -- --audience creators --
 
 Sentry gets **errors only** (no performance data, no sessions, no replays). Before an event leaves the process, the user and IP, request headers, cookies, bodies and query strings, breadcrumbs, stack variables, email addresses, UPI IDs, bank-account-shaped numbers, PAN and IFSC shapes and tokens are removed. So an event shows the error, the stack and a request path, not who caused it. To find the person, use the time and the request path with the Render Logs.
 
-- It is **off** until `SENTRY_DSN` (API, on Render) or `NEXT_PUBLIC_SENTRY_DSN` (web: a GitHub Actions variable in production, a Vercel variable on staging) is set. To turn it off, blank the variable and redeploy (on production, start `deploy-web-production` by hand). The web server hook waits up to 2 seconds for an error to be sent before the request ends, because Netlify has no way to finish the send afterwards.
+- It is **off** until `SENTRY_DSN` (API, on Render) or `NEXT_PUBLIC_SENTRY_DSN` (web: a GitHub Actions variable in production) is set. To turn it off, blank the variable and redeploy (on production, start `deploy-web-production` by hand). The web server hook waits up to 2 seconds for an error to be sent before the request ends, because Netlify has no way to finish the send afterwards.
 - The web policy (CSP) allows only the host in the web DSN. If you change the Sentry region or project, update the DSN; the policy follows it.
 - One error shows as one issue. If an issue repeats, find the cause; do not mute it for a quiet week.
 - A 4xx a person caused is never sent. A 5xx, an uncaught exception, a failed job, a failed webhook processing, a failed after-commit step (email, document) and a failed realtime event are.

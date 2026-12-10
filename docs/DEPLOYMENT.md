@@ -1,12 +1,16 @@
-# Staging deployment
+# Deployment
 
-Every manual step to put staging on the internet, in order. **Production is section 21**, and the order of the switch from the live app is in `docs/CUTOVER.md`.
+**No staging environment is set up.** Production (section 21, `valueskins.com` and `api.valueskins.com`) is the only deployed environment. Check a change locally before it goes to production. The order of the switch from the live app is in `docs/CUTOVER.md`.
 
-**Staging is managed by hand.** The staging services on Render (`valueskins-api-staging` and its database) were created from an earlier `render.yaml`. They are now changed only in the Render dashboard, and `render.yaml` describes production only, so applying it creates production only. Render never deletes a resource because it left the file. Sections 1 to 20 describe staging, and section 18 lists its settings: use them to change staging, or to recreate it by hand, where "Blueprint" steps appear (create the web service and the database in the dashboard with the same settings). Nothing here is done by code: `render.yaml` and `apps/web/vercel.json` describe the setup, and you click through the dashboards below.
+Sections 1 to 15, 17 and 18 were written to put a staging environment (`staging.valueskins.com` and `api-staging.valueskins.com`) on the internet. It was never set up, and they are kept as the steps for setting one up later. Production reuses some of their steps, and section 21 says which. Sections 16, 16a, 19 and 20 apply to production as well.
+
+**Staging is not in `render.yaml`.** `render.yaml` describes production only, so applying it creates production only. To set staging up, create its web service and database by hand in the Render dashboard with the settings in section 18, where "Blueprint" steps appear. Nothing here is done by code: `render.yaml` and `apps/web/vercel.json` describe the setup, and you click through the dashboards below.
 
 Dashboard menu names change often. Where a name below could not be checked against the current dashboard, it says "look for". The values and URLs are exact.
 
 ## 1. What you are building
+
+This is the staging environment, which is not set up (see the note at the top).
 
 | Piece           | URL                                  | Where it runs                                                            | Deploys from                      |
 | --------------- | ------------------------------------ | ------------------------------------------------------------------------ | --------------------------------- |
@@ -520,9 +524,9 @@ Submission text for reviewers: the staging URL, the step-by-step above, and the 
 
 ## 16. Rollback
 
-**API (Render).** Service > **Events** (or **Deploys**) > pick the last good deploy > **Rollback**. Database migrations are not undone by a rollback. Write migrations so the previous code still works after them (add columns before using them; remove them in a later change). A rollback to a deploy older than the last applied migration starts with a warning (production's API logs the migrations the code does not know, section 21.4, and starts), so that rule is what keeps a rollback safe: never write a migration that the previous code cannot run against. If a migration itself is bad: the pre-deploy command fails, the deploy fails, and the old version keeps serving. Fix forward with a new migration. The free staging database has no backups, so there is no restore; staging data is disposable, so recreate and reseed (section 17).
+**API (Render).** Service > **Events** (or **Deploys**) > pick the last good deploy > **Rollback**. Database migrations are not undone by a rollback. Write migrations so the previous code still works after them (add columns before using them; remove them in a later change). A rollback to a deploy older than the last applied migration starts with a warning (production's API logs the migrations the code does not know, section 21.4, and starts), so that rule is what keeps a rollback safe: never write a migration that the previous code cannot run against. If a migration itself is bad: the pre-deploy command fails, the deploy fails, and the old version keeps serving. Fix forward with a new migration. Production's database is restored as `docs/RUNBOOK.md` section 7 says.
 
-**Web, staging (Vercel).** Project > **Deployments** > open the last good Production deployment > the menu > **Instant Rollback** (or **Promote to Production**).
+**Web, staging (Vercel), if a staging environment is set up.** Project > **Deployments** > open the last good Production deployment > the menu > **Instant Rollback** (or **Promote to Production**).
 
 **Web, production (Netlify).** There is no Git link, so the rollback is either a re-run of the deploy workflow for the last good commit, or Netlify's **Publish deploy** on an earlier deploy. Section 21.10 has the steps.
 
@@ -532,19 +536,19 @@ Submission text for reviewers: the staging URL, the step-by-step above, and the 
 - Posting deals: `DEAL_POSTING_MODE=off` (or `admins`), then restart the service. Publishing answers `403 POSTING_NOT_OPEN` and drafts keep working. Deals already published are not touched.
 - Barter deals: `BARTER_DEALS_MODE=off` (or `admins`), then restart. Creating, editing, publishing and applying to barter deals answer `403 BARTER_NOT_OPEN`. Deals already published stay visible.
 - Fee payments: `PAYMENTS_MODE=off` (or `admins`), then restart. The fee order endpoint answers `503 PAYMENTS_NOT_OPEN`. With `off` the Razorpay webhook also answers 404, so switch to `off` only when no fee order is open; use `admins` to close payments to everyone else while keeping the webhook working.
-- Dev login: Render `ENABLE_DEV_LOGIN=false`; Vercel (staging) `NEXT_PUBLIC_ENABLE_DEV_LOGIN=false` and redeploy. Production never has it (the API refuses it, and the production web build refuses it with the production API address).
+- Dev login: Render `ENABLE_DEV_LOGIN=false` (and, on a staging environment if one is set up, Vercel `NEXT_PUBLIC_ENABLE_DEV_LOGIN=false` and redeploy). Production never has it (the API refuses it, and the production web build refuses it with the production API address).
 
-**Undo a merge.** Revert the pull request on GitHub. Staging on Render and Vercel deploys `main` again by itself. The production web app changes only when the `deploy-web-production` workflow is started by hand after CI has passed on the revert (a preview first, then production, within the budget in section 21.6), and the production API is deployed by hand (section 21.10).
+**Undo a merge.** Revert the pull request on GitHub. The production web app changes only when the `deploy-web-production` workflow is started by hand after CI has passed on the revert (a preview first, then production, within the budget in section 21.6), and the production API is deployed by hand (section 21.10).
 
 ## 16a. Opening payments and posting
 
 Production starts closed: with `PAYMENTS_MODE` and `DEAL_POSTING_MODE` unset, both are `off`. Nothing needs setting for the first launch. Each takes `off`, `admins` (only users in `ADMIN_INSTAGRAM_USER_IDS`) or `on`, and takes effect when the API restarts. No deploy is needed.
 
-| Environment  | `PAYMENTS_MODE`                       | `DEAL_POSTING_MODE`   |
-| ------------ | ------------------------------------- | --------------------- |
-| Local and CI | unset, which is `on`                  | unset, which is `on`  |
-| Staging      | `on` (`render.yaml`)                  | `on` (`render.yaml`)  |
-| Production   | unset, which is `off`, until you open | unset, until you open |
+| Environment  | `PAYMENTS_MODE`                       | `DEAL_POSTING_MODE`    |
+| ------------ | ------------------------------------- | ---------------------- |
+| Local and CI | unset, which is `on`                  | unset, which is `on`   |
+| Staging      | `on`, if one is set up                | `on`, if one is set up |
+| Production   | unset, which is `off`, until you open | unset, until you open  |
 
 **Decision of 11 November 2026: paid hosting is no longer a step.** Production stays on free hosting (Render free, Neon free, Netlify free), and `PAYMENTS_MODE` and `DEAL_POSTING_MODE` may be `on` there. No startup guard ties the two modes to a hosting tier. Production is awake only from 07:00 to 01:00 India Standard Time on purpose (Render free hours), so scheduled jobs catch up when the service wakes (SPEC 14).
 
@@ -567,7 +571,7 @@ To open posting, set `DEAL_POSTING_MODE=admins`, check with an admin, then `on`,
 
 **Releasing the shipping address.** Do this before the new API is deployed anywhere, or it will not start.
 
-1. Staging: barter deals are `on` there, so first add `SHIPPING_ADDRESS_ENCRYPTION_KEY` to the staging API service in Render (**Environment**). Make the value with `openssl rand -base64 32`. Do this before merging, because staging deploys on merge.
+1. Staging: no staging environment is set up. If one is set up later, barter deals are `on` there, so add `SHIPPING_ADDRESS_ENCRYPTION_KEY` to its API service in Render (**Environment**) before it deploys this code. Make the value with `openssl rand -base64 32`.
 2. Local development: add the same kind of value to your own `apps/api/.env`.
 3. Production: run `pnpm db:migrate` (migration 0020, section 21.4). Then open the API service in Render, **Environment**, and check that `SHIPPING_ADDRESS_ENCRYPTION_KEY` has a value. `render.yaml` asks Render to generate it, but check rather than rely on that; if it is missing, add one made with the command above. Then deploy the API.
 
@@ -649,7 +653,7 @@ These are staging's settings. Rows that say `render.yaml` mean the earlier file 
 
 **Razorpay keys.** `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` may be left out while `PAYMENTS_MODE=off`. When a key id is set it must match the environment (`rzp_test_` outside production, `rzp_live_` in production).
 
-**`SUPPORT_EMAIL` in every environment.** The API refuses to start without it, and no code or example file supplies a value. The value is `founder@valueskins.com` on staging (set by hand in the dashboard) and in production (set in `render.yaml`). Create that mailbox before the deploy: it becomes the reply-to, the footer line of every email and the address in error messages, and `DISPUTE_EMAIL` follows it unless you set one. Local development and CI use a test value of your own in `apps/api/.env`.
+**`SUPPORT_EMAIL` in every environment.** The API refuses to start without it, and no code or example file supplies a value. The value is `founder@valueskins.com` in production (set in `render.yaml`), and on staging (set by hand in the dashboard) if one is set up. Create that mailbox before the deploy: it becomes the reply-to, the footer line of every email and the address in error messages, and `DISPUTE_EMAIL` follows it unless you set one. Local development and CI use a test value of your own in `apps/api/.env`.
 
 ### Vercel, project `valueskins-staging-web`
 
@@ -798,7 +802,7 @@ Cookies: the web app and the API are both under `valueskins.com`, so the session
 | `NEXT_PUBLIC_SENTRY_DSN`       | variable          | the Next.js project's DSN    | Sentry (section 12a). Blank turns Sentry off. Baked in at build time, so deploy again after changing it                                                                                          | Engineer                       |
 | `NEXT_PUBLIC_ENABLE_DEV_LOGIN` | **not set, ever** | -                            | Never on production, in GitHub or in Netlify. A build with it `true` and the production API address fails on purpose                                                                             | -                              |
 
-`apps/web/vercel.json` is for **staging only**: the staging Vercel project (`valueskins-staging-web`, sections 9 and 18) still builds from it. Production does not use Vercel and never reads that file. `apps/web/netlify.toml` is for production only and holds no values.
+`apps/web/vercel.json` is for **staging only**: no staging Vercel project is set up, so nothing builds from it today (sections 9 and 18 describe one). Production does not use Vercel and never reads that file. `apps/web/netlify.toml` is for production only and holds no values.
 
 ### 21.3 Neon: the production database
 
@@ -844,7 +848,7 @@ Two things follow from this:
 
 Prerequisites: this `render.yaml` is on `main` (section 3), Neon is set up (21.3), the migrations have been run (21.4), and Resend and Sentry exist (21.7).
 
-1. In Render, **New > Blueprint**, connect GitHub, pick `valueskins/getvalueskins`, branch `main`, and leave the Blueprint path as `render.yaml`. **This creates production only**: the file has no staging. The existing staging services are untouched.
+1. In Render, **New > Blueprint**, connect GitHub, pick `valueskins/getvalueskins`, branch `main`, and leave the Blueprint path as `render.yaml`. **This creates production only**: the file has no staging, and no staging environment is set up.
 2. Render lists the variables marked `sync: false` and asks for them. Enter:
 
    | Prompt                                     | Enter                                        |
@@ -958,7 +962,7 @@ By the founders' decision of 11 November 2026, production stays on free instance
 
 Not required since 11 November 2026. If the founders later choose to move, do all of this **before** `PAYMENTS_MODE` or `DEAL_POSTING_MODE` become `on` (a closed test by admins on free hosting is section 21.11), in this order. No guard checks that the rest is done, so the Engineer ticks each item.
 
-1. **Render: a paid instance type** for `valueskins-api` (look for **Settings > Instance Type**, for example `0.5c-512mb`, the plan staging uses). The service no longer sleeps, and now has a Shell. Change `plan: free` in `render.yaml` to the same plan in the same pull request as step 2, so the next Blueprint sync does not set it back.
+1. **Render: a paid instance type** for `valueskins-api` (look for **Settings > Instance Type**, for example `0.5c-512mb`). The service no longer sleeps, and now has a Shell. Change `plan: free` in `render.yaml` to the same plan in the same pull request as step 2, so the next Blueprint sync does not set it back.
 2. **Restore the pre-deploy migration command.** In `render.yaml` add `preDeployCommand: pnpm --filter @valueskins/api run db:migrate:deploy` back under the service, and merge it. From then on Render migrates before each deploy, and the manual command in 21.4 is only a fallback. Update the section 21.4 and `docs/CUTOVER.md` text in the same pull request. (The startup check stays on.)
 3. **A database with a longer restore window.** Either a paid Neon plan (look at Neon's pricing page for the plan and its restore window), or a paid Render Postgres database (Render keeps point-in-time recovery for 3 days on the Hobby workspace plan and 7 on Pro and above). If you leave Neon, move the data first (a dump and restore into the new database), run the migration check against it, and change `DATABASE_URL` in the dashboard. Keep the direct connection and TLS rules from 21.3.
 4. **Check the Netlify credits.** Open the account's credit usage. If the month so far has used more than half of the 300 credits, or you expect a launch to bring real traffic, move the Netlify account to a paid plan first (look at Netlify's pricing page for the plan and its credits). Nothing in the app changes: the workflow keeps deploying to the same site. The startup guard does not check this.
@@ -968,7 +972,7 @@ Not required since 11 November 2026. If the founders later choose to move, do al
 
 ### 21.10 Deploying, rollback and backups
 
-- **Deploying the API.** Merge to `main` as usual. Staging deploys by itself. When staging shows the change works: if the change adds a migration, run it first (21.4); then open Render > `valueskins-api` > **Manual Deploy > Deploy latest commit** straight away. Read the **Logs** until you see `database reachable, migrations match the code`.
+- **Deploying the API.** Check the change locally, then merge to `main` as usual. If the change adds a migration, run it first (21.4); then open Render > `valueskins-api` > **Manual Deploy > Deploy latest commit** straight away. Read the **Logs** until you see `database reachable, migrations match the code`.
 - **Rolling back the API.** Render > service > **Events** > the last good deploy > **Rollback** (section 16). It does not undo migrations, and the older code starts against the newer database with a warning (21.4). That is safe only if every migration since that deploy was written so the older code keeps working. If one was not, the older code fails at the query that needs the old schema: fix forward with a new deploy, or restore the database (`docs/RUNBOOK.md` section 7).
 - **Deploying the web.** Merge to `main` and wait for CI to pass. Then start `deploy-web-production` by hand: a preview first, then production (section 21.6, within 8 production deploys a month). Watch it under **Actions**. Then open `https://valueskins.com` and check the page loads.
 - **Rolling back the web.** There is no Git link, so use one of these:
@@ -1057,15 +1061,13 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 
 **What ends every owner session.** Changing `OWNER_EMAIL`, deleting it, or changing `SESSION_SECRET`. The owner tables store a keyed hash of the address, never the address itself, and the key is `SESSION_SECRET`.
 
-**Staging.** The same works on `https://staging.valueskins.com/owner` once `OWNER_EMAIL` is set on `valueskins-api-staging` (section 18). Staging's owner cookie has its own name (`vs_session_staging_owner`), so it never mixes with production's (`vs_session_owner`).
+**Money numbers and hidden deals.** The Money section needs migration 0015 (`owner_hidden_deals` and an index on `deals.commission_paid_at`): run `pnpm db:migrate` against the database before deploying that version (section 21.4). No environment variable changes.
 
-**Money numbers and hidden deals.** The Money section needs migration 0015 (`owner_hidden_deals` and an index on `deals.commission_paid_at`): run `pnpm db:migrate` against the database before deploying that version (section 21.4), on staging and on production. No environment variable changes.
+**Razorpay fees, net and settlements.** No migration and no environment variable changes. The owner page reads Razorpay with the API's existing `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`, read only. Without them, the Razorpay numbers show "Razorpay data could not be loaded" and the rest of the page works. Outside production the API uses test keys, and test mode may have no settlements, so a local run may show "No settlements yet". Razorpay answers are kept for 10 minutes, so a new settlement can take that long to appear.
 
-**Razorpay fees, net and settlements.** No migration and no environment variable changes. The owner page reads Razorpay with the API's existing `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`, read only. Without them, the Razorpay numbers show "Razorpay data could not be loaded" and the rest of the page works. Staging uses test keys, and test mode may have no settlements, so staging may show "No settlements yet". Razorpay answers are kept for 10 minutes, so a new settlement can take that long to appear.
+**Every deal and the deal page.** The Every deal table on `/owner/deals` and the read-only drawer at `/owner/deals/<id>` need migration 0016 (an index on `deals.created_at`): run `pnpm db:migrate` against the database before deploying this version (section 21.4). No environment variable changes. A deal is hidden from the owner numbers with **Hide from totals** on its row, and shown again by ticking **Show hidden deals** and clicking **Show again**.
 
-**Every deal and the deal page.** The Every deal table on `/owner/deals` and the read-only drawer at `/owner/deals/<id>` need migration 0016 (an index on `deals.created_at`): run `pnpm db:migrate` against the database before deploying this version (section 21.4), on staging and on production. No environment variable changes. A deal is hidden from the owner numbers with **Hide from totals** on its row, and shown again by ticking **Show hidden deals** and clicking **Show again**.
-
-**Creators and brands.** The Creators and Brands tabs of `/owner` (totals, sign-ups by month, and the lists of every creator and every brand) needs migration 0017 (an index on `users (role, created_at)`): run `pnpm db:migrate` against the database before deploying this version (section 21.4), on staging and on production. The API refuses to start until it is applied (section 21.4). No environment variable changes, and no new setting at Render, Netlify, Vercel or Razorpay. Here the date range is the day people signed up, not a deal date, and the numbers leave out hidden deals. The lists show email addresses and never a UPI ID (SPEC 12a). To check it: open `/owner/creators` and search a username in Every creator.
+**Creators and brands.** The Creators and Brands tabs of `/owner` (totals, sign-ups by month, and the lists of every creator and every brand) needs migration 0017 (an index on `users (role, created_at)`): run `pnpm db:migrate` against the database before deploying this version (section 21.4). The API refuses to start until it is applied (section 21.4). No environment variable changes, and no new setting at Render, Netlify, Vercel or Razorpay. Here the date range is the day people signed up, not a deal date, and the numbers leave out hidden deals. The lists show email addresses and never a UPI ID (SPEC 12a). To check it: open `/owner/creators` and search a username in Every creator.
 
 **Money in progress and platform health.** No migration and no environment variable change, so there is nothing to run before deploying and nothing to set at Render, Netlify, Vercel or Razorpay. Money in progress is always right now and ignores the date range; platform health follows it, except open disputes. Webhook events are counted with hidden deals in them because a stored event has no deal. To check it: open `/owner`, and compare a group's count with the deals in that status on `/admin/deals`.
 
@@ -1076,7 +1078,7 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 **All the owner steps, in order.** Do these once for a new environment, then use the checks below after every deploy.
 
 1. Run `pnpm db:migrate` against the database (section 21.4). The owner page needs migrations 0014 to 0017; later changes to the owner page add none. On production, do this by hand before the deploy.
-2. Set `OWNER_EMAIL` on `valueskins-api` at Render (and on `valueskins-api-staging` for staging). Save, and wait for the service to restart. Never put the address in the repository.
+2. Set `OWNER_EMAIL` on `valueskins-api` at Render. Save, and wait for the service to restart. Never put the address in the repository.
 3. Make sure `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set (read only use). Without them the page works and the Razorpay numbers say "Razorpay data could not be loaded".
 4. Make sure email works (`EMAIL_FROM`, Resend), because the login code arrives by email.
 5. Open `https://valueskins.com/owner`, **Send code**, enter the emailed code and **Log in**.
@@ -1088,7 +1090,7 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 
 **Finishing the dashboard (phone and accessibility).** Web only. No migration and no environment variable change, so there is nothing to run before deploying and nothing to set at Render, Netlify, Vercel or Razorpay. The headline cards are two a row on a phone, each change shows its arrow and its sign, every chart has a sentence for screen readers, and every tap target is at least 44 pixels (SPEC 12a).
 
-**What to check after every deploy.** Ten minutes, on staging first and then on production.
+**What to check after every deploy.** Ten minutes, on production.
 
 1. Open `/owner/login`, log in with a code, and land on `/owner`. A wrong code stays on the page with a plain message.
 2. Every tab loads, with no "Could not load" message:
