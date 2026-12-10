@@ -394,26 +394,16 @@ They sit in the Next step panel and use the existing form, quote, callout and re
 
 ### 5.12 Owner page (`/owner`, `apps/web/app/owner/owner.css`)
 
-The dashboard brief in section 5.13 replaces this section tab by tab; where they disagree, 5.13 wins for every screen already rebuilt.
+Section 5.13 describes every tab of the owner dashboard. These rules are the ones it does not repeat.
 
-- The home page look (`.hm`) with the dashboard frame of 5.13, on `--hm-*` tokens only. The tab title is the body font (5.13); section headings are `.hm-h3` with a 14px `--hm-ink-3` line under them.
+- The home page look (`.hm`) with the dashboard frame of 5.13, on `--hm-*` tokens only. Section headings are `.hm-h3`.
 - The date range is a row of outline pills with a `--hm-line-field` edge, ink with `--hm-bg` text when selected (`aria-pressed`), as in section 5.4. Custom adds two labelled date fields and an Apply pill.
-- Number cards are flat surface cards, 16px radius, a 1px `--hm-line` edge and no shadow, as in the dense admin variant: a 14px label, a 22px tabular amount and a 14px line saying what it counts. One column on a phone, two from 560 pixels, four from 1000.
-- Creators earned is the only lime, through `Money creator="total"`, on its card and in its table column. The ValueSkins fee, GST and budgets are ink (section 3). `owner.css` names no lime colour.
-- The revenue chart is plain SVG: ink bars on a surface card, at least 12 bar slots wide so a short range shows narrow bars rather than a block, the month span under it ("Oct 2026 to Dec 2026, oldest on the left"), and every month's revenue as the text alternative. No chart library.
-- The month table follows section 5.2: 14px text, 40px rows, `--hm-line` rules, tabular figures, scrolling inside its own box so the page never scrolls sideways at 390 pixels.
-- Loading is skeleton cards, empty is one line in `--hm-ink-2` on a surface card, and a failed read is `LoadError` with Try again.
-- Razorpay fees and Net to ValueSkins are ink cards like the rest. A Razorpay figure that could not be loaded is the words "Razorpay data could not be loaded" in 14px `--hm-ink-2` (`owner-unavailable`), never ₹0.00, on its card, in its month cell and in its deal cell.
-- Settlements sits between Money and Every deal: the app's `dt dt-stack` table (stacked cards below 768 pixels), with the status as a `Badge` (Processed ok, Created wait, Failed error) and the bank reference in mono. Empty and unavailable are one line on a surface card.
-- Every deal: the filters (a status `Select`, a search `Input` and a Show hidden deals `Checkbox`) sit in one row that wraps on a phone. The table is the app's `dt dt-stack` inside `dt-wrap` (section 5.2), with a `data-label` on every cell, so below 768 pixels each row becomes a stacked card like the admin tables. Creator amount, advance and final are lime through `Money creator`; every other amount is ink. Previous and Next come from the admin `Pager`.
-- A hidden row is greyed out: `--hm-bg-2` ground and `--hm-ink-3` text (`owner-row-hidden`), with Show again in place of Hide from totals.
-- Money in progress and Platform health sit between Settlements and Every deal and add no class and no colour: number cards (`owner-card`), the app's `dt dt-stack` tables and `owner-table`. The still-owed amounts are lime through `Money creator="total"`, and a "Not received" amount takes the lime of its stage (`advance` or `final`). Failed payment amounts and everything else are ink. Each group of money in progress is a heading, a 14px `--hm-ink-3` line with its count and amount, and its table; an empty group is the word "None" on a surface card.
-- Deal funnel sits above Every deal on the Deals tab and adds `owner-funnel-bar` and `owner-funnel-fill` (an 8px track on `--hm-bg-2` with a `--hm-ink-3` fill, hidden from screen readers). Everything else is `owner-card` number cards and the app's `dt dt-stack` tables.
-- Creators and brands sits below Every deal. Its number cards, breakdown tables and lists use the same classes as the Money section, with no new colour: `owner-card`, `owner-table` and the `dt dt-stack` table. A breakdown is a small surface card with a 14px `--hm-ink-2` caption and a two-column table; four across from 1000 pixels, two from 768, one on a phone. The deleted-accounts line is 14px `--hm-ink-3` text under the cards.
-- The sign-up chart is the revenue chart's pattern with a pair of bars for each month: creators `--hm-ink`, brands `--hm-ink-3` (`owner-chart-bar-brand`), a text legend under it, and every month as the text alternative. The lists' filters sit in one row that wraps on a phone, and a creator's Total earned and Still owed are lime through `Money creator="total"` while a brand's spend and fees are ink.
-- Download CSV is a small secondary `Button` (`owner-download`) beside the table heading (`owner-heading-row`, wrapping on a phone), with "Preparing the file" beside it while it runs and the failure in a `role="alert"` line. It adds no colour.
-- Phone rules (390 pixels): row headers (`th scope="row"`) in a stacked table are laid out like the cells (a 96px label column, from `data-label`); every table link (`.idc`, the content link) is at least `--tap` (44px) tall below 768 pixels or on a touch screen; loading placeholders are `role="status"`; the deal page sections are never folded.
-- The deal page `/owner/deals/<id>` reuses the deal page sections (`Section`, `PaymentRecord`, the fee list and the history), read only, in a drawer on the Deals tab. Each email is a `details` row that opens to its text.
+- `owner.css` names no lime colour: creator money takes its lime from the creator-money class (`Money creator`), as a small dot.
+- Loading is skeleton blocks with `role="status"`, empty is one line in `--hm-ink-2`, and a failed read is `LoadError` with Try again.
+- A Razorpay figure that could not be loaded is the words "Razorpay data could not be loaded" in 14px `--hm-ink-2` (`owner-unavailable`), never ₹0.00.
+- A hidden deal's row in the deal table is greyed out: `--hm-bg-2` ground and `--hm-ink-3` text (`owner-row-hidden`). Hide from totals and Show again are in the deal drawer.
+- Download CSV is a small secondary `Button` (`owner-download`, 44 pixels tall) beside the table heading, with "Preparing the file" beside it while it runs and the failure in a `role="alert"` line.
+- The deal drawer reuses the deal page parts (`PaymentRecord`, the fee list and the history), read only, and its sections are never folded. Each email is a `details` row that opens to its text.
 
 ### 5.13 Owner dashboard
 
@@ -439,7 +429,7 @@ The owner page is a dashboard, not a report. A person opening it must see how th
 
 **Overview tab**
 
-- Headline cards in a grid: one column on a phone, two from 560 pixels, five from 1280 pixels.
+- Headline cards in a grid, on every tab: two a row at every width, five from 1280 pixels. Under 560 pixels the value is 22 pixels and the card padding is tighter, so a long amount still fits in half the width.
 - Under them, a row of two parts: the "Revenue and deal value" chart (two thirds) and the "Needs you" panel (one third) from 1024 pixels, stacked with the chart first below that.
 - "Needs you" rows are 52 pixels or taller: a 20 pixel icon in `--hm-ink-3`, one sentence, and a View link (at least 44 pixels tall). An empty panel shows the one-line "All clear" tick.
 - "Latest deals" is the standard table with 6 columns; the deal type is a small grey pill (`--hm-bg-2`), never lime or accent.
@@ -461,10 +451,10 @@ The owner page is a dashboard, not a report. A person opening it must see how th
 **Creators and Brands tabs**
 
 - Five headline cards each. The first (Creators, Brands) is everyone right now, so it has no change line; New in range has the change and a sparkline. Sign-up numbers carry "All deal types" in their information button.
-- "Sign-ups": bars in ink at 80% opacity, one a period, with a hidden text table.
+- "Sign-ups": bars in ink at 80% opacity, one a period, with a hidden text table and a one-sentence summary.
 - Creators only: four small breakdown cards in a row from 1024 pixels (two a row from 640, stacked below), City, Gender, Age band and Follower band, each with horizontal bars in ink at 80% and the count at the end of each bar. City shows the 8 biggest and groups the rest as Other.
 - The people tables have 7 columns. Creators: Creator (username, the name in small grey text), City, Followers, Deals completed, Earned and Still owed (both with the lime dot), Last active. Brands: Brand (username, the billing name in small grey text), Billing state, Deals posted, Deals completed, Total spend, ValueSkins fees, Last active. Only the ranking headers sort (Deals completed and Earned; Total spend), and they rank the whole list through the API. Search and filters sit in a row above, Download CSV beside the heading, and "2 deleted accounts" is one 13 pixel grey line under the table.
-- The creator and brand drawers use the deal drawer's groups (Contact, Profile or Billing, Account, Activity, Deals). The person's deals are compact rows, 52 pixels tall: the title with the short id and the grey type pill under it, and the status pill on the right, each a link to the deal drawer.
+- The creator and brand drawers use the deal drawer's groups (Contact, Profile or Billing, Account, Activity, Deals), as `h3` headings straight under the drawer title. The person's deals are compact rows, 52 pixels tall: the title with the short id and the grey type pill under it, and the status pill on the right, each a link to the deal drawer.
 
 **Health tab**
 
@@ -475,7 +465,7 @@ The owner page is a dashboard, not a report. A person opening it must see how th
 
 - A small label (13 pixels, `--hm-ink-3`).
 - The value (30 pixels, weight 600, tabular figures).
-- The change against the previous period: an arrow and a percentage, in `--hm-ok` when good and `--hm-accent-ink` when bad, or "No earlier data" in `--hm-ink-3`.
+- The change against the previous period: an arrow and a signed percentage ("↑ +12%", "↓ -8%"), in `--hm-ok` when good and `--hm-accent-ink` when bad, or "No earlier data" in `--hm-ink-3`. The arrow and the sign always stay, so colour is never the only signal; a screen reader hears "Up 12%" or "Down 8%".
 - A sparkline (40 pixels high, no axes) of the value over the range.
 - No description line. Each definition moves into an information button next to the label, which opens a small tooltip on hover or focus.
 
@@ -489,6 +479,8 @@ The owner page is a dashboard, not a report. A person opening it must see how th
   - GST is `--hm-ink-3`
   - deal value is `--hm-ink`
 - A chart with fewer than 2 data points shows the number in large text instead, with "More history appears as deals come in."
+- Every chart has a one-sentence summary for screen readers, which the chart card points to with `aria-describedby`, beside its hidden text table: "ValueSkins revenue rose from ₹750 in Nov 2026 to ₹1,500 in Dec 2026." It compares the first and the last point, or names the biggest line of a breakdown; it adds nothing up.
+- On a phone (under 768 pixels) the time charts use 11 pixel axis labels, always show the first and the last date with fewer between them, and have 4 value ticks in a narrower band.
 
 **Tables**
 
@@ -497,7 +489,14 @@ The owner page is a dashboard, not a report. A person opening it must see how th
 - Sortable column headers, numbers right-aligned with tabular figures, and 25 rows a page.
 - Clicking a row opens a details drawer from the right (480 pixels wide on desktop, full screen on a phone) with everything else about that row. Escape or the close button closes it, and focus returns to the row.
 - Lime is used only as the creator colour in charts and as a small dot next to creator amounts. No lime pill backgrounds behind numbers in tables. The dot is 8 pixels and takes its fill from the creator-money class, so `owner.css` never names lime. A barter deal with no money shows "Products only" or "Visit only" in `--hm-ink-3`, with no dot.
-- Below 768 pixels a table row becomes a stacked card: each cell on its own line, with its column name before it.
+- Below 768 pixels a table row becomes a stacked card: each cell on its own line, with its column name before it. The header row is hidden then; while a keyboard is on one of its sort buttons it shows again, wrapped above the cards.
+
+**Accessibility**
+
+- One `main` and one `h1` (the tab title) on every tab; the sidebar is a `nav` labelled "Owner" with `aria-current="page"` on the current tab. The deal type and the date range mark the current choice with `aria-pressed`.
+- Headings never skip a level: tab sections are `h2`, a breakdown card is `h3`, the deal drawer's groups are `h4` under the deal title (`h3`), and the people drawers' groups are `h3`.
+- Every tap target is at least 44 pixels: pills, sort headers, Download CSV, View links and deal links in tables. The information button keeps its 20 pixel circle inside an invisible 44 pixel square.
+- Information tooltips open on hover and on keyboard focus, and close with Escape. Focus is always visible: the home page's 3 pixel accent ring (`.hm :focus-visible`).
 
 **Quiet when there is nothing to say**
 
@@ -511,7 +510,7 @@ The owner page is a dashboard, not a report. A person opening it must see how th
 - Use short headings.
 - Show durations under 48 hours in hours (for example "5 h"), and longer ones in days with one decimal (for example "3.5 days").
 
-Status: the rules above in 5.12 describe the page before the dashboard. Steps 2 to 6 of the redesign replace them tab by tab; where they disagree, this section wins for every screen already rebuilt.
+Status: every tab is rebuilt. Section 5.12 keeps only the owner rules this section does not repeat.
 
 ## 6. Route map
 
