@@ -476,6 +476,12 @@ describe('the creator drawer', () => {
     renderWithProviders(<OwnerPage tab="creators" />);
     fireEvent.click(await screen.findByRole('row', { name: 'Open creator @testcreator' }));
     const drawer = await screen.findByRole('dialog', { name: '@testcreator' });
+    // The groups sit straight under the drawer title (an h2), so they are h3: no level is skipped.
+    expect(
+      within(drawer)
+        .getAllByRole('heading')
+        .map((h) => h.tagName),
+    ).toEqual(['H2', 'H3', 'H3', 'H3', 'H3', 'H3']);
     const fact = (term: string) =>
       within(drawer).getByText(term, { selector: 'dt' }).nextElementSibling!;
     expect(fact('Email')).toHaveTextContent('creator@example.test');
@@ -592,6 +598,11 @@ describe('the Brands tab', () => {
     renderWithProviders(<OwnerPage tab="brands" />);
     fireEvent.click(await screen.findByRole('row', { name: 'Open brand @testbrand' }));
     const drawer = await screen.findByRole('dialog', { name: '@testbrand' });
+    expect(
+      within(drawer)
+        .getAllByRole('heading')
+        .map((h) => h.tagName),
+    ).toEqual(['H2', 'H3', 'H3', 'H3', 'H3', 'H3']);
     const fact = (term: string) =>
       within(drawer).getByText(term, { selector: 'dt' }).nextElementSibling!;
     expect(fact('Name')).toHaveTextContent('Test Brand');

@@ -12,8 +12,18 @@ import { InfoTip } from '@/components/owner/ui/InfoTip';
 describe('Change', () => {
   it('shows an up arrow in the good colour', () => {
     const { container } = render(<Change current={112.5} previous={100} />);
-    expect(screen.getByLabelText('Up 12.5%')).toBeInTheDocument();
+    expect(screen.getByText('Up 12.5%')).toBeInTheDocument();
     expect(container.querySelector('.owner-change-good')).not.toBeNull();
+  });
+
+  it('keeps the arrow and the sign, so colour is never the only signal', () => {
+    const { container, rerender } = render(<Change current={112.5} previous={100} />);
+    expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe('↑ +12.5%');
+    rerender(<Change current={92} previous={100} />);
+    expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe('↓ -8%');
+    expect(screen.getByText('Down 8%')).toBeInTheDocument();
+    expect(container.querySelector('.owner-change-bad')).not.toBeNull();
+    expect(container.querySelector('.owner-change')?.hasAttribute('aria-label')).toBe(false);
   });
   it('shows a fall as bad, unless lower is better', () => {
     const { container, rerender } = render(<Change current={50} previous={100} />);
@@ -72,7 +82,7 @@ describe('HeadlineCard', () => {
     );
     expect(screen.getByText('Revenue')).toBeInTheDocument();
     expect(screen.getByText('₹2K')).toBeInTheDocument();
-    expect(screen.getByLabelText('Up 100%')).toBeInTheDocument();
+    expect(screen.getByText('Up 100%')).toBeInTheDocument();
     expect(screen.queryByText('Fees, without GST.')).toBeNull();
   });
   it('shows a loading status and an error with Try again', () => {

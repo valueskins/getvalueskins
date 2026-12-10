@@ -81,12 +81,14 @@ describe('the five headline cards', () => {
   it('show the change against the previous period', async () => {
     await overview();
     // 291,661 against 145,830 is up 100%; 4 against 2 is up 100%; 50 against 100 is down 50%.
-    expect(within(card('Net revenue')).getByLabelText('Up 100%')).toBeInTheDocument();
-    expect(within(card('Deals with fee paid')).getByLabelText('Up 100%')).toBeInTheDocument();
-    expect(within(card('Completion rate')).getByLabelText('Down 50%')).toBeInTheDocument();
+    expect(within(card('Net revenue')).getByText('Up 100%')).toBeInTheDocument();
+    expect(within(card('Deals with fee paid')).getByText('Up 100%')).toBeInTheDocument();
+    expect(within(card('Completion rate')).getByText('Down 50%')).toBeInTheDocument();
     expect(within(card('Total deal value')).getByText('No change')).toBeInTheDocument();
-    expect(within(card('Net revenue')).getByLabelText('Up 100%')).toHaveClass('owner-change-good');
-    expect(within(card('Completion rate')).getByLabelText('Down 50%')).toHaveClass(
+    expect(within(card('Net revenue')).getByText('Up 100%').parentElement).toHaveClass(
+      'owner-change-good',
+    );
+    expect(within(card('Completion rate')).getByText('Down 50%').parentElement).toHaveClass(
       'owner-change-bad',
     );
   });
@@ -173,7 +175,7 @@ describe('the take rate card', () => {
     expect(card('Take rate')).not.toHaveTextContent('All deals');
     expect(card('Take rate')).not.toHaveTextContent('No normal deals');
     // 91.3 against 80 is up 14.1%.
-    expect(within(card('Take rate')).getByLabelText('Up 14.1%')).toBeInTheDocument();
+    expect(within(card('Take rate')).getByText('Up 14.1%')).toBeInTheDocument();
   });
 
   it('shows a dash and "No normal deals in this range" when there is no normal deal rate', async () => {
