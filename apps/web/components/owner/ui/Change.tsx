@@ -1,6 +1,8 @@
 /**
- * The change against the previous period (docs/DESIGN.md section 5.13): an arrow and a percentage,
- * `--hm-ok` when good, `--hm-accent-ink` when bad, and "No earlier data" with nothing to compare.
+ * The change against the previous period (docs/DESIGN.md section 5.13): an arrow and a signed
+ * percentage ("↑ +12%", "↓ -8%"), so colour is never the only sign of the direction. `--hm-ok` when
+ * good, `--hm-accent-ink` when bad, and "No earlier data" with nothing to compare. A screen reader
+ * hears "Up 12%" or "Down 8%" from hidden text: a plain span cannot carry a label.
  */
 export function changePercent(current: number, previous: number | null | undefined): number | null {
   if (previous === null || previous === undefined || previous === 0) return null;
@@ -29,11 +31,12 @@ export function Change({
   const up = rounded > 0;
   const good = up !== lowerIsBetter;
   return (
-    <span
-      className={`owner-change ${good ? 'owner-change-good' : 'owner-change-bad'}`}
-      aria-label={`${up ? 'Up' : 'Down'} ${percentText(rounded)}`}
-    >
-      <span aria-hidden="true">{up ? '↑' : '↓'}</span> {percentText(rounded)}
+    <span className={`owner-change ${good ? 'owner-change-good' : 'owner-change-bad'}`}>
+      <span aria-hidden="true">
+        {up ? '↑ +' : '↓ -'}
+        {percentText(rounded)}
+      </span>
+      <span className="sr-only">{`${up ? 'Up' : 'Down'} ${percentText(rounded)}`}</span>
     </span>
   );
 }

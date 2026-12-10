@@ -52,11 +52,24 @@ function day(date: string): string {
   return formatDate(`${date}T12:00:00+05:30`);
 }
 
-/** One group of the drawer, under a small heading (docs/DESIGN.md section 5.13). */
-export function Group({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * One group of the drawer, under a small heading (docs/DESIGN.md section 5.13). In the deal drawer
+ * the groups sit under the deal's title (an h3), so they are h4; the people drawers have no such
+ * title, so they pass `level` 3 and the headings never skip a level.
+ */
+export function Group({
+  title,
+  level = 4,
+  children,
+}: {
+  title: string;
+  level?: 3 | 4;
+  children: ReactNode;
+}) {
+  const Heading = level === 3 ? 'h3' : 'h4';
   return (
     <section className="owner-dgroup" aria-label={title}>
-      <h4 className="owner-dgroup-title">{title}</h4>
+      <Heading className="owner-dgroup-title">{title}</Heading>
       {children}
     </section>
   );

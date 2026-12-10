@@ -27,8 +27,9 @@ import { formatCount, formatDate } from '@/lib/format';
 import { OwnerDownloadButton } from './OwnerDownloadButton';
 import { useOwnerSessionExpiry } from './OwnerFrame';
 import { CreatorMoney, RAZORPAY_UNAVAILABLE, RazorpayAmount, monthLabel } from './OwnerMoney';
-import { seriesLabel } from './ownerChart';
-import { owedStageHref } from './ownerNeeds';
+import { useMediaQuery } from '@/components/ui/useMediaQuery';
+import { OWNER_PHONE_QUERY, ownerTimeAxes, seriesLabel, trendSentence } from './ownerChart';
+import { owedStageHref, rupeesText } from './ownerNeeds';
 import { useOwnerInProgress, useOwnerKind, useOwnerSettlements, useOwnerSummary } from './ownerApi';
 import { AllClear } from './ui/AllClear';
 import { ChartCard, OWNER_CHART_COLOURS, OWNER_GRID_COLOUR } from './ui/ChartCard';
@@ -185,6 +186,7 @@ export function rupeePoints(series: OwnerSummaryResponse['series']): RupeePoint[
 function RupeeChart({ range }: { range: OwnerDateRange | null }) {
   const summary = useOwnerSummary(range);
   useOwnerSessionExpiry(summary.error);
+  const axes = ownerTimeAxes(useMediaQuery(OWNER_PHONE_QUERY), 56);
   if (summary.isError) {
     return (
       <LoadError
@@ -214,6 +216,12 @@ function RupeeChart({ range }: { range: OwnerDateRange | null }) {
         info="Of the deal value of the deals whose fee was paid: the creator share (on a barter deal, its money, which can be 0), the ValueSkins fee before GST, and the GST on the fee. The retail price of products is never counted."
         pointCount={chart.length}
         fallbackValue={formatInr(summary.data.cards.totalDealValuePaise)}
+        summary={`${trendSentence(
+          'Deal value',
+          summary.data.series.points.map((p) => ({ start: p.start, value: p.totalDealValuePaise })),
+          summary.data.series.bucket,
+          rupeesText,
+        )} Each bar splits it into the creator share, the ValueSkins fee and GST.`}
       >
         <BarChart data={chart} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={OWNER_GRID_COLOUR} vertical={false} />
@@ -221,15 +229,13 @@ function RupeeChart({ range }: { range: OwnerDateRange | null }) {
             dataKey="label"
             tickLine={false}
             axisLine={{ stroke: OWNER_GRID_COLOUR }}
-            tick={{ fontSize: 12, fill: 'var(--hm-ink-3)' }}
-            minTickGap={24}
+            {...axes.x}
           />
           <YAxis
             tickLine={false}
             axisLine={false}
-            width={56}
             tickFormatter={(value: number) => formatMoneyShort(value)}
-            tick={{ fontSize: 12, fill: 'var(--hm-ink-3)' }}
+            {...axes.y}
           />
           <Tooltip content={RupeeTooltip} cursor={{ fill: 'var(--hm-bg-2)' }} />
           <Legend verticalAlign="bottom" iconType="square" />
