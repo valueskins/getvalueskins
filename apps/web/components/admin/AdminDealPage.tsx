@@ -191,16 +191,10 @@ const PAYMENT_BADGE: Record<AdminPayment['status'], ['ok' | 'wait' | 'error', st
   FAILED: ['error', 'Failed'],
 };
 
-/** The Razorpay fee payments, read only; the owner deal page shows it too (SPEC 12a). */
-export function FeeSection({
-  payments,
-  fold,
-}: {
-  payments: AdminPayment[];
-  fold?: 'phone' | 'never';
-}) {
+/** The Razorpay fee payments as rows, read only; the owner deal drawer shows them too (SPEC 12a). */
+export function FeePaymentList({ payments }: { payments: AdminPayment[] }) {
   return (
-    <Section title="Fee payment" aside="Razorpay" fold={fold}>
+    <>
       {payments.length ? (
         payments.map((p) => {
           const [kind, text] = PAYMENT_BADGE[p.status];
@@ -268,6 +262,21 @@ export function FeeSection({
       ) : (
         <p className="sec-empty">No fee payment started yet.</p>
       )}
+    </>
+  );
+}
+
+/** The Razorpay fee payments, read only, as a deal page section. */
+export function FeeSection({
+  payments,
+  fold,
+}: {
+  payments: AdminPayment[];
+  fold?: 'phone' | 'never';
+}) {
+  return (
+    <Section title="Fee payment" aside="Razorpay" fold={fold}>
+      <FeePaymentList payments={payments} />
       <p className="sec-foot">
         Refunds of the fee are done by hand in Razorpay. A failed attempt shows Razorpay&apos;s
         reason here.

@@ -348,6 +348,28 @@ function who(e: DealEvent): string {
   return e.actor.username ? at(e.actor.username) : 'Deleted user';
 }
 
+/** The status changes and fee events of a deal, oldest first, as a timeline. */
+export function ActivityTimeline({ deal, events }: { deal: ActivityDeal; events: DealEvent[] }) {
+  const list = events.filter((e) => FEE_ACTIVITY_KINDS.includes(e.kind));
+  return (
+    <ol className="timeline">
+      {list.map((e) => (
+        <li key={e.id} className={cx(e.toStatus === 'CANCELLED' && 'is-stop')}>
+          <p className="t-small">
+            <span className="font-medium">{eventText(e, deal)}</span>{' '}
+            <span className="c-ink-2">by {who(e)}</span>
+          </p>
+          <p className="rec-sub">{formatFullDayTime(e.createdAt)}</p>
+          {e.note ? <p className="tl-note">{e.note}</p> : null}
+          {e.refundReference ? (
+            <p className="rec-sub">Refund reference: {e.refundReference}</p>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function ActivitySection({
   deal,
   events,
@@ -361,7 +383,6 @@ export function ActivitySection({
 }) {
   // Status changes, and the three fee events (kept after the deal changed, a second payment, a
   // payment that did not match). UPI records are under Payments.
-  const list = (events ?? []).filter((e) => FEE_ACTIVITY_KINDS.includes(e.kind));
   return (
     <Section
       title="Activity"
@@ -376,21 +397,7 @@ export function ActivitySection({
           <Skeleton className="h-10 w-full" />
         </div>
       ) : (
-        <ol className="timeline">
-          {list.map((e) => (
-            <li key={e.id} className={cx(e.toStatus === 'CANCELLED' && 'is-stop')}>
-              <p className="t-small">
-                <span className="font-medium">{eventText(e, deal)}</span>{' '}
-                <span className="c-ink-2">by {who(e)}</span>
-              </p>
-              <p className="rec-sub">{formatFullDayTime(e.createdAt)}</p>
-              {e.note ? <p className="tl-note">{e.note}</p> : null}
-              {e.refundReference ? (
-                <p className="rec-sub">Refund reference: {e.refundReference}</p>
-              ) : null}
-            </li>
-          ))}
-        </ol>
+        <ActivityTimeline deal={deal} events={events} />
       )}
     </Section>
   );

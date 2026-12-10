@@ -19,7 +19,8 @@ import {
 } from 'recharts';
 import { LoadError } from '@/components/ui/LoadError';
 import { Money } from '@/components/ui/Money';
-import { RAZORPAY_UNAVAILABLE, monthLabel } from './OwnerMoney';
+import { RAZORPAY_UNAVAILABLE } from './OwnerMoney';
+import { percentText, seriesLabel } from './ownerChart';
 import { useOwnerSessionExpiry } from './OwnerFrame';
 import { OwnerLatestDeals } from './OwnerLatestDeals';
 import { OwnerNeedsYou } from './OwnerNeedsYou';
@@ -28,19 +29,6 @@ import { OWNER_KIND_SHORT } from './ownerRange';
 import { ChartCard, OWNER_CHART_COLOURS, OWNER_GRID_COLOUR } from './ui/ChartCard';
 import { HeadlineCard } from './ui/HeadlineCard';
 import { formatMoneyShort } from './ui/format';
-
-/** "42.5%": a rate the API gives in percent, to one decimal. */
-export const percentText = (rate: number): string => `${rate.toFixed(1)}%`;
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** "9 Oct" from an India Standard Time `YYYY-MM-DD`; a month bucket `YYYY-MM` is "Oct 2026". */
-function pointLabel(start: string, bucket: 'day' | 'week' | 'month', long: boolean): string {
-  if (bucket === 'month') return monthLabel(start);
-  const [y, m, d] = start.split('-').map(Number) as [number, number, number];
-  const text = `${d} ${MONTHS[m - 1]}${long ? ` ${y}` : ''}`;
-  return bucket === 'week' && long ? `Week of ${text}` : text;
-}
 
 const DASH = '-';
 
@@ -222,8 +210,8 @@ function OverviewChart({ range }: { range: OwnerDateRange | null }) {
   const { bucket, points } = data.series;
   const chart: ChartPoint[] = points.map((p) => ({
     key: p.start,
-    label: pointLabel(p.start, bucket, false),
-    longLabel: pointLabel(p.start, bucket, true),
+    label: seriesLabel(p.start, bucket, false),
+    longLabel: seriesLabel(p.start, bucket, true),
     dealValue: p.totalDealValuePaise,
     revenue: p.revenuePaise,
   }));
