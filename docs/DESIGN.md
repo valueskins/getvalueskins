@@ -495,8 +495,8 @@ The owner page is a dashboard, not a report. A person opening it must see how th
 
 - One `main` and one `h1` (the tab title) on every tab; the sidebar is a `nav` labelled "Owner" with `aria-current="page"` on the current tab. The deal type and the date range mark the current choice with `aria-pressed`.
 - Headings never skip a level: tab sections are `h2`, a breakdown card is `h3`, the deal drawer's groups are `h4` under the deal title (`h3`), and the people drawers' groups are `h3`.
-- Every tap target is at least 44 pixels: pills, sort headers, Download CSV, View links and deal links in tables. The information button keeps its 20 pixel circle inside an invisible 44 pixel square.
-- Information tooltips open on hover and on keyboard focus, and close with Escape. Focus is always visible: the home page's 3 pixel accent ring (`.hm :focus-visible`).
+- Every tap target is at least 44 pixels: pills, sort headers, Previous and Next, Download CSV, View links and deal links in tables. The information button keeps its 20 pixel circle inside an invisible 44 pixel square.
+- Information tooltips open on hover and on keyboard focus, and close with Escape. Focus is always visible: the home page's 3 pixel accent ring (`.hm :focus-visible`), drawn inside a clickable table row so the table's edge cannot clip it.
 
 **Quiet when there is nothing to say**
 
