@@ -246,11 +246,17 @@ function DealFunnel({ range }: { range: OwnerDateRange | null }) {
           <tbody>
             {data.averages.daysBetweenStages.map((pair) => (
               <tr key={`${pair.from}-${pair.to}`}>
-                <td>{STAGE_LABEL[pair.from]}</td>
-                <td>{STAGE_LABEL[pair.to]}</td>
-                <td className="owner-num">{formatDuration(pair.medianHours)}</td>
-                <td className="owner-num">{formatDuration(pair.averageHours)}</td>
-                <td className="owner-num">{formatCount(pair.deals)}</td>
+                <td data-label="From">{STAGE_LABEL[pair.from]}</td>
+                <td data-label="To">{STAGE_LABEL[pair.to]}</td>
+                <td className="owner-num" data-label="Median">
+                  {formatDuration(pair.medianHours)}
+                </td>
+                <td className="owner-num" data-label="Average">
+                  {formatDuration(pair.averageHours)}
+                </td>
+                <td className="owner-num" data-label="Deals">
+                  {formatCount(pair.deals)}
+                </td>
               </tr>
             ))}
           </tbody>

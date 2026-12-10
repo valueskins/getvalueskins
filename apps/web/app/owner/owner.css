@@ -1060,6 +1060,37 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Below 768 pixels a row of the small table is a stacked card, like the owner tables. */
+@media (max-width: 767px) {
+  .owner-small-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .owner-small-table tr {
+    display: block;
+    padding: 8px 0;
+    border-top: 1px solid var(--hm-line);
+  }
+  .owner-small-table th,
+  .owner-small-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    height: auto;
+    min-height: 28px;
+    padding: 2px 0;
+    border-top: 0;
+  }
+  .owner-small-table td::before {
+    content: attr(data-label);
+    color: var(--hm-ink-3);
+    font-weight: 600;
+  }
+}
+
 /* The deal drawer: groups under small headings. */
 .owner-deal-head {
   display: flex;
