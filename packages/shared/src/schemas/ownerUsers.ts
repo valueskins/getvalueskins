@@ -87,6 +87,10 @@ const count = z.number().int().nonnegative();
 const paise = z.number().int().nonnegative();
 
 /** One line of a breakdown: a label and how many accounts it holds. */
+/** The breakdown lines that are not a value of their own (SPEC 12a): the cities after the top ones, and no answer. */
+export const OWNER_OTHER_CITIES = 'Other cities';
+export const OWNER_NOT_GIVEN = 'Not given';
+
 export const ownerBreakdownItemSchema = z.object({ label: z.string(), count });
 
 export type OwnerBreakdownItem = z.infer<typeof ownerBreakdownItemSchema>;

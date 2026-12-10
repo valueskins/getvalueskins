@@ -1,6 +1,8 @@
 import {
   OWNER_AGE_BANDS,
   OWNER_FOLLOWER_BANDS,
+  OWNER_NOT_GIVEN,
+  OWNER_OTHER_CITIES,
   OWNER_USERS_PAGE,
   currentAge,
   owedPaise,
@@ -172,8 +174,8 @@ async function creatorBreakdowns(range: OwnerDateRange | null, now: Date, total:
   const withCity = cityRows.reduce((sum, r) => sum + r.n, 0);
   const byCity = [
     ...cityItems,
-    ...(otherCities > 0 ? [{ label: 'Other cities', count: otherCities }] : []),
-    ...(total - withCity > 0 ? [{ label: 'Not given', count: total - withCity }] : []),
+    ...(otherCities > 0 ? [{ label: OWNER_OTHER_CITIES, count: otherCities }] : []),
+    ...(total - withCity > 0 ? [{ label: OWNER_NOT_GIVEN, count: total - withCity }] : []),
   ];
 
   const genders = [
@@ -187,8 +189,8 @@ async function creatorBreakdowns(range: OwnerDateRange | null, now: Date, total:
   return {
     upiSaved: toSafeInteger(counts.upiSaved ?? 0),
     byCity,
-    byGender: [...genders, { label: 'Not given', count: total - withGender }],
-    byAge: bandItems(counts, 'age:', OWNER_AGE_BANDS, total, 'Not given'),
+    byGender: [...genders, { label: OWNER_NOT_GIVEN, count: total - withGender }],
+    byAge: bandItems(counts, 'age:', OWNER_AGE_BANDS, total, OWNER_NOT_GIVEN),
     byFollowers: bandItems(counts, 'followers:', OWNER_FOLLOWER_BANDS, total, 'Not known'),
   };
 }

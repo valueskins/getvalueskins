@@ -85,7 +85,17 @@ export const OWNER_TABS = [
 ] as const;
 
 /** The deal, creator and brand list filters kept in the page URL next to the range (SPEC 12a). The deal type is not one of them: it travels like the range. */
-const FILTER_KEYS = ['status', 'q', 'hidden', 'cq', 'city', 'onboarded', 'bq'] as const;
+const FILTER_KEYS = [
+  'status',
+  'q',
+  'hidden',
+  'cq',
+  'city',
+  'onboarded',
+  'csort',
+  'bq',
+  'bsort',
+] as const;
 type FilterKey = (typeof FILTER_KEYS)[number];
 
 function href(pathname: string, search: URLSearchParams): string {

@@ -72,22 +72,6 @@
 .owner-range-text {
   font-weight: 600;
 }
-.owner-cards {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-}
-@media (min-width: 560px) {
-  .owner-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1000px) {
-  .owner-cards {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-.owner-card,
 .owner-panel {
   min-width: 0;
   padding: 16px 20px;
@@ -95,76 +79,10 @@
   border-radius: var(--hm-r);
   background: var(--hm-surface);
 }
-.owner-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.owner-card-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--hm-ink-2);
-}
-.owner-card-value {
-  font-size: 22px;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
 .owner-empty {
   font-size: 17px;
   color: var(--hm-ink-2);
 }
-.owner-chart {
-  margin: 0;
-  padding: 16px 20px;
-  border: 1px solid var(--hm-line);
-  border-radius: var(--hm-r);
-  background: var(--hm-surface);
-}
-.owner-chart-svg {
-  display: block;
-  width: 100%;
-  height: 160px;
-}
-.owner-chart-bar {
-  fill: var(--hm-ink);
-}
-.owner-chart-axis {
-  margin-top: 8px;
-}
-.owner-table-wrap {
-  max-width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--hm-line);
-  border-radius: var(--hm-r);
-  background: var(--hm-surface);
-}
-.owner-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.owner-table th,
-.owner-table td {
-  height: 40px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--hm-line);
-  text-align: right;
-}
-.owner-table th:first-child {
-  text-align: left;
-}
-.owner-table thead th {
-  color: var(--hm-ink-2);
-  font-weight: 600;
-}
-.owner-table tbody tr:last-child th,
-.owner-table tbody tr:last-child td {
-  border-bottom: 0;
-}
-
 .owner-filters {
   display: grid;
   grid-template-columns: 1fr;
@@ -181,18 +99,6 @@
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-}
-.owner-deals-wrap {
-  border: 1px solid var(--hm-line);
-  border-radius: var(--hm-r);
-  background: var(--hm-surface);
-}
-@media (min-width: 768px) {
-  .owner-deals-wrap td,
-  .owner-deals-wrap th {
-    white-space: nowrap;
-    vertical-align: top;
-  }
 }
 .owner-cell-title {
   max-width: 28ch;
@@ -234,70 +140,12 @@
   color: var(--hm-ink-2);
 }
 
-/* Creators and brands (SPEC 12a): number cards, breakdown tables, sign-up chart and lists. */
-.owner-people {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-.owner-breakdowns {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-}
-@media (min-width: 768px) {
-  .owner-breakdowns {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1000px) {
-  .owner-breakdowns {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-.owner-breakdown {
-  padding: 0;
-  overflow-x: auto;
-}
-.owner-breakdown .owner-table {
-  white-space: normal;
-}
-.owner-breakdown-title {
-  padding: 12px 16px 4px;
-  text-align: left;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--hm-ink-2);
-  /* The column heading repeats it for screen readers only. */
-}
-.owner-breakdown thead {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.owner-deleted {
-  margin: 0;
-}
-.owner-chart-bar-brand {
-  fill: var(--hm-ink-3);
-}
-.owner-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-right: 12px;
-}
+/* A small colour square in a chart tooltip. */
 .owner-swatch {
   display: inline-block;
   width: 10px;
   height: 10px;
   background: var(--hm-ink);
-}
-.owner-swatch-brand {
-  background: var(--hm-ink-3);
 }
 .owner-cell-email {
   overflow-wrap: anywhere;
@@ -310,14 +158,6 @@
   align-items: center;
   gap: 8px 12px;
 }
-.owner-heading-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-
 /* Phone rules (SPEC 12a, DESIGN 5.12). A row header is stacked like any other cell, and every link
    in a table is at least as tall as a finger. */
 @media (max-width: 767px) {
@@ -1145,4 +985,150 @@
   font-family: inherit;
   font-size: 13px;
   color: var(--hm-ink-2);
+}
+
+/* The Creators and Brands tabs (docs/DESIGN.md section 5.13): four small breakdown charts in a row
+   from 1024 pixels, the deleted line under a table, and one person's deals in their drawer. */
+.owner-breakdowns-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+@media (min-width: 640px) {
+  .owner-breakdowns-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .owner-breakdowns-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.owner-breakdown-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--hm-line);
+  border-radius: var(--hm-r);
+  background: var(--hm-surface);
+}
+.owner-breakdown-body {
+  margin-top: 8px;
+}
+.owner-breakdown-empty {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--hm-ink-3);
+}
+.owner-deleted-line {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hm-ink-3);
+}
+.owner-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.owner-person-deals {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hm-line);
+}
+.owner-person-deal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hm-line);
+  color: var(--hm-ink);
+  text-decoration: none;
+}
+.owner-person-deal:hover .owner-cell-title {
+  text-decoration: underline;
+}
+.owner-person-deal:focus-visible {
+  outline: 2px solid var(--hm-accent);
+  outline-offset: 2px;
+}
+
+/* The Health tab (docs/DESIGN.md section 5.13): one card for each check with a problem, one line for
+   the checks that are fine, or one large All clear card with every check ticked. */
+.owner-check-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--hm-line);
+  border-radius: var(--hm-r);
+  background: var(--hm-surface);
+}
+.owner-check-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.owner-check-count {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--hm-accent-ink);
+}
+.owner-check-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hm-ink-3);
+}
+.owner-fine-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--hm-ink-2);
+}
+.owner-allclear-card {
+  padding: 32px 24px;
+  border: 1px solid var(--hm-line);
+  border-radius: var(--hm-r);
+  background: var(--hm-surface);
+}
+.owner-allclear-big {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 20px;
+  font-size: 28px;
+  font-weight: 600;
+}
+.owner-checklist {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: var(--hm-ink-2);
+}
+@media (min-width: 768px) {
+  .owner-checklist {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.owner-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.owner-checklist-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--hm-ink-3);
 }

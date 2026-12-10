@@ -6,7 +6,9 @@ import type {
   DealStatus,
   OwnerAttentionResponse,
   OwnerBrandListResponse,
+  OwnerBrandSort,
   OwnerCreatorListResponse,
+  OwnerCreatorSort,
   OwnerDateRange,
   OwnerDealDetailResponse,
   OwnerDealListResponse,
@@ -42,6 +44,8 @@ export const ownerKeys = {
       filter.status,
       filter.q,
       filter.showHidden,
+      filter.creatorId ?? null,
+      filter.brandId ?? null,
       cursor,
     ] as const,
   deal: (id: string) => ['owner', 'deal', id] as const,
@@ -70,6 +74,7 @@ export const ownerKeys = {
       filter.q,
       filter.city,
       filter.onboarded,
+      filter.sort,
       cursor,
     ] as const,
   brandList: (filter: OwnerBrandFilter, cursor: string | null) =>
@@ -81,6 +86,7 @@ export const ownerKeys = {
       filter.range?.to ?? null,
       filter.kind,
       filter.q,
+      filter.sort,
       cursor,
     ] as const,
 };
@@ -111,6 +117,9 @@ export interface OwnerDealFilter {
   status: DealStatus | '';
   q: string;
   showHidden: boolean;
+  /** One creator's or one brand's deals, for the people drawers. */
+  creatorId?: string;
+  brandId?: string;
 }
 
 /** GET /api/owner/deals, 25 a page; the previous page stays on screen while the next loads. */
@@ -122,6 +131,8 @@ export function useOwnerDeals(filter: OwnerDealFilter, cursor: string | null) {
       if (filter.status) search.set('status', filter.status);
       if (filter.q) search.set('q', filter.q);
       if (filter.showHidden) search.set('showHidden', 'true');
+      if (filter.creatorId) search.set('creatorId', filter.creatorId);
+      if (filter.brandId) search.set('brandId', filter.brandId);
       if (cursor) search.set('cursor', cursor);
       const qs = search.toString();
       return api<OwnerDealListResponse>('GET', `/owner/deals${qs ? `?${qs}` : ''}`);
@@ -158,8 +169,9 @@ function withQuery(path: string, search: URLSearchParams): string {
 }
 
 /** GET /api/owner/users/summary: creators and brands by the date they signed up. */
-export function useOwnerUsersSummary(range: OwnerDateRange | null) {
+export function useOwnerUsersSummary(range: OwnerDateRange | null, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ownerKeys.peopleSummary(range),
     queryFn: () =>
       api<OwnerUsersSummaryResponse>('GET', withQuery('/owner/users/summary', rangeSearch(range))),
@@ -173,6 +185,8 @@ export interface OwnerCreatorFilter {
   q: string;
   city: string;
   onboarded: 'true' | 'false' | '';
+  /** `newest` is the default order; the others rank every creator that matches. */
+  sort: OwnerCreatorSort;
 }
 
 /** GET /api/owner/creators, 25 a page; the previous page stays on screen while the next loads. */
@@ -184,6 +198,7 @@ export function useOwnerCreators(filter: OwnerCreatorFilter, cursor: string | nu
       if (filter.q) search.set('q', filter.q);
       if (filter.city) search.set('city', filter.city);
       if (filter.onboarded) search.set('onboarded', filter.onboarded);
+      if (filter.sort !== 'newest') search.set('sort', filter.sort);
       if (cursor) search.set('cursor', cursor);
       return api<OwnerCreatorListResponse>('GET', withQuery('/owner/creators', search));
     },
@@ -196,6 +211,7 @@ export interface OwnerBrandFilter {
   range: OwnerDateRange | null;
   kind: OwnerKindFilter;
   q: string;
+  sort: OwnerBrandSort;
 }
 
 /** GET /api/owner/brands, 25 a page. */
@@ -205,6 +221,7 @@ export function useOwnerBrands(filter: OwnerBrandFilter, cursor: string | null) 
     queryFn: () => {
       const search = rangeSearch(filter.range, filter.kind);
       if (filter.q) search.set('q', filter.q);
+      if (filter.sort !== 'newest') search.set('sort', filter.sort);
       if (cursor) search.set('cursor', cursor);
       return api<OwnerBrandListResponse>('GET', withQuery('/owner/brands', search));
     },
