@@ -151,43 +151,21 @@
   overflow-wrap: anywhere;
 }
 
-/* Download CSV, next to the heading of a table (SPEC 12a). */
+/* Download CSV, next to the heading of a table (SPEC 12a). The small button is as tall as a finger
+   at every width. */
 .owner-download {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
-/* Phone rules (SPEC 12a, DESIGN 5.12). A row header is stacked like any other cell, and every link
-   in a table is at least as tall as a finger. */
-@media (max-width: 767px) {
-  .dt-stack th[scope='row'] {
-    display: grid;
-    grid-template-columns: 96px minmax(0, 1fr);
-    justify-items: start;
-    column-gap: 12px;
-    width: 100%;
-    padding: 4px 0;
-    border-bottom: 0;
-    text-align: left;
-    white-space: normal;
-  }
-  .dt-stack th[scope='row'] > * {
-    grid-column: 2;
-  }
-  .dt-stack th[scope='row']::before {
-    grid-column: 1;
-    grid-row: 1 / span 6;
-    content: attr(data-label);
-    color: var(--ink-muted);
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 20px;
-    font-family: var(--font-sans);
-  }
+.owner-download .btn {
+  min-height: 44px;
 }
+/* Phone rules (SPEC 12a): every deal link in a table, and the content link in the deal drawer, is
+   at least as tall as a finger. */
 @media (max-width: 767px), (pointer: coarse) {
-  .dt .idc {
+  .owner-dtable .idc {
     display: inline-flex;
     align-items: center;
     min-height: var(--tap);
@@ -465,6 +443,7 @@
   display: inline-flex;
 }
 .owner-infotip-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -477,6 +456,16 @@
   font-size: 12px;
   font-style: italic;
   cursor: help;
+}
+/* The circle stays 20 pixels; an invisible square around it makes the tap target 44 pixels. */
+.owner-infotip-button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
 }
 .owner-infotip-bubble {
   position: absolute;
@@ -559,6 +548,8 @@
   font-weight: 600;
 }
 .owner-dtable th button {
+  min-width: 44px;
+  min-height: 44px;
   border: 0;
   background: none;
   color: inherit;
@@ -575,6 +566,10 @@
 .owner-dtable-click:hover {
   background: var(--hm-bg-2);
 }
+/* The table clips what overflows it, so a focused row draws its ring inside itself. */
+.owner-dtable-click:focus-visible {
+  outline-offset: -3px;
+}
 /* Below 768 pixels a row is a stacked card: each cell on its own line, its header before it. */
 @media (max-width: 767px) {
   .owner-dtable thead {
@@ -583,6 +578,26 @@
     height: 1px;
     overflow: hidden;
     clip: rect(0 0 0 0);
+  }
+  /* A keyboard can still reach a sort button in the hidden header row, so the row shows while one
+     of its buttons has focus: focus is never on something you cannot see. */
+  .owner-dtable thead:focus-within {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+  .owner-dtable thead:focus-within tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    padding: 4px 16px;
+  }
+  .owner-dtable thead:focus-within th {
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
   }
   .owner-dtable tr {
     display: block;
@@ -612,6 +627,15 @@
   justify-content: space-between;
   padding: 8px 16px;
   font-size: 14px;
+}
+.owner-dtable-pager button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+}
+/* The admin pager's small buttons, as tall as a finger on the owner page. */
+.owner-shell .pager .btn {
+  min-height: 44px;
 }
 .owner-table-empty {
   margin: 0;
@@ -688,12 +712,21 @@
 /* The Overview tab (docs/DESIGN.md section 5.13). */
 .owner-headlines {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
-@media (min-width: 560px) {
+/* Two cards a row on a phone too (DESIGN 5.13): a smaller value and tighter padding, so a long
+   amount still fits in half the width. */
+@media (max-width: 559px) {
   .owner-headlines {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .owner-headlines .owner-headline {
+    padding: 12px 14px;
+  }
+  .owner-headlines .owner-headline-value {
+    font-size: 22px;
+    line-height: 28px;
   }
 }
 @media (min-width: 1280px) {
@@ -776,6 +809,8 @@
 .owner-view-all {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
   padding: 0 4px;
   color: var(--hm-accent-ink);

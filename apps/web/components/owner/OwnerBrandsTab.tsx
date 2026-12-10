@@ -197,7 +197,7 @@ function BrandDrawer({ row, onClose }: { row: OwnerBrandRow; onClose: () => void
   return (
     <DetailsDrawer title={at(row.username)} onClose={onClose}>
       <div className="owner-person-drawer">
-        <Group title="Contact">
+        <Group title="Contact" level={3}>
           <Facts>
             <dt>Name</dt>
             <dd>{row.name}</dd>
@@ -209,7 +209,7 @@ function BrandDrawer({ row, onClose }: { row: OwnerBrandRow; onClose: () => void
             <dd className="owner-cell-email">{row.website ?? grey('None')}</dd>
           </Facts>
         </Group>
-        <Group title="Billing">
+        <Group title="Billing" level={3}>
           <Facts>
             <dt>Billing name</dt>
             <dd>{row.billingName ?? grey('No billing yet')}</dd>
@@ -219,7 +219,7 @@ function BrandDrawer({ row, onClose }: { row: OwnerBrandRow; onClose: () => void
             <dd>{row.gstin ? <span className="t-mono">{row.gstin}</span> : grey('None')}</dd>
           </Facts>
         </Group>
-        <Group title="Account">
+        <Group title="Account" level={3}>
           <Facts>
             <dt>Joined</dt>
             <dd>{formatDate(row.joinedAt)}</dd>
@@ -229,7 +229,7 @@ function BrandDrawer({ row, onClose }: { row: OwnerBrandRow; onClose: () => void
             <dd>{row.lastActiveAt ? formatDate(row.lastActiveAt) : grey('Never')}</dd>
           </Facts>
         </Group>
-        <Group title="Activity">
+        <Group title="Activity" level={3}>
           <Facts>
             <dt>Deals posted</dt>
             <dd>{formatCount(row.dealsPosted)}</dd>
@@ -249,7 +249,7 @@ function BrandDrawer({ row, onClose }: { row: OwnerBrandRow; onClose: () => void
             </dd>
           </Facts>
         </Group>
-        <Group title="Deals">
+        <Group title="Deals" level={3}>
           <PersonDeals who={{ brandId: row.id }} />
         </Group>
       </div>

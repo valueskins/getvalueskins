@@ -44,6 +44,21 @@ describe('the owner pages and assistive technology (SPEC 12a)', () => {
     expect(await screen.findByRole('status', { name: 'Loading' })).toBeInTheDocument();
   });
 
+  it('gives every chart a short summary for screen readers', () => {
+    const missing: string[] = [];
+    let charts = 0;
+    for (const name of readdirSync(ownerComponents)) {
+      if (!name.endsWith('.tsx')) continue;
+      const source = readFileSync(join(ownerComponents, name), 'utf8');
+      for (const tag of source.match(/<ChartCard\b[\s\S]*?\n\s*>/g) ?? []) {
+        charts += 1;
+        if (!tag.includes('summary=')) missing.push(name);
+      }
+    }
+    expect(charts).toBe(4);
+    expect(missing).toEqual([]);
+  });
+
   it('gives every loading placeholder a status role', () => {
     const missing: string[] = [];
     for (const name of readdirSync(ownerComponents)) {
@@ -90,13 +105,43 @@ describe('the owner pages and assistive technology (SPEC 12a)', () => {
 describe('the owner phone styles (390px)', () => {
   const css = readFileSync(join(root, 'app', 'owner', 'owner.css'), 'utf8');
 
-  it('stacks a row header like any other cell', () => {
-    expect(css).toMatch(/\.dt-stack th\[scope='row'\]::before/);
-  });
-
   it('keeps every table link at least a finger tall on phones and touch screens', () => {
     expect(css).toMatch(/\(max-width: 767px\), \(pointer: coarse\)/);
-    expect(css).toMatch(/\.dt \.idc[\s\S]*?min-height: var\(--tap\)/);
+    expect(css).toMatch(/\.owner-dtable \.idc[\s\S]*?min-height: var\(--tap\)/);
+    expect(css).not.toContain('.dt-stack');
+  });
+
+  const block = (selector: string) => {
+    const at = css.indexOf(selector);
+    expect(at).toBeGreaterThan(-1);
+    return css.slice(at, css.indexOf('}', at));
+  };
+
+  it('puts the headline cards two to a row at every width, with a smaller value on a phone', () => {
+    expect(block('.owner-headlines {')).toContain(
+      'grid-template-columns: repeat(2, minmax(0, 1fr))',
+    );
+    const phone = css.slice(css.indexOf('@media (max-width: 559px)'));
+    expect(phone).toMatch(/\.owner-headlines \.owner-headline-value \{[^}]*font-size: 22px/);
+  });
+
+  it('gives every small control a 44 pixel tap target', () => {
+    const tip = block('.owner-infotip-button::before {');
+    expect(tip).toContain('width: 44px');
+    expect(tip).toContain('height: 44px');
+    expect(block('.owner-dtable th button {')).toContain('min-height: 44px');
+    expect(block('.owner-download .btn {')).toContain('min-height: 44px');
+    expect(block('.owner-dtable-pager button {')).toContain('min-height: 44px');
+    expect(block('.owner-shell .pager .btn {')).toContain('min-height: 44px');
+    expect(block('.owner-needs-link,')).toContain('min-width: 44px');
+  });
+
+  it('draws the focus ring of a clickable row inside the row, where the table cannot clip it', () => {
+    expect(block('.owner-dtable-click:focus-visible {')).toContain('outline-offset: -3px');
+  });
+
+  it('shows the hidden header row of a stacked table while one of its sort buttons has focus', () => {
+    expect(block('.owner-dtable thead:focus-within {')).toContain('clip: auto');
   });
 });
 

@@ -1,19 +1,11 @@
 'use client';
 
-import { OWNER_RANGE_PRESETS, isOwnerCalendarDate, type OwnerDateRange } from '@valueskins/shared';
+import { OWNER_RANGE_PRESETS, isOwnerCalendarDate } from '@valueskins/shared';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
-import { formatDate } from '@/lib/format';
 import { OWNER_RANGE_LABELS, ownerRangeHref, type OwnerRangeChoice } from './ownerRange';
-
-/** "1 Oct 2026 to 9 Oct 2026", from India Standard Time calendar dates. */
-export function rangeText(range: OwnerDateRange | null): string {
-  if (!range) return 'All time';
-  const day = (date: string) => formatDate(`${date}T12:00:00+05:30`);
-  return range.from === range.to ? day(range.from) : `${day(range.from)} to ${day(range.to)}`;
-}
 
 /**
  * The date range at the top of /owner (SPEC 12a). Every choice goes into the page URL, so a

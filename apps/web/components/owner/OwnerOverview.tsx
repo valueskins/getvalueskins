@@ -20,7 +20,15 @@ import {
 import { LoadError } from '@/components/ui/LoadError';
 import { Money } from '@/components/ui/Money';
 import { RAZORPAY_UNAVAILABLE } from './OwnerMoney';
-import { percentText, seriesLabel } from './ownerChart';
+import { useMediaQuery } from '@/components/ui/useMediaQuery';
+import { rupeesText } from './ownerNeeds';
+import {
+  OWNER_PHONE_QUERY,
+  ownerTimeAxes,
+  percentText,
+  seriesLabel,
+  trendSentence,
+} from './ownerChart';
 import { useOwnerSessionExpiry } from './OwnerFrame';
 import { OwnerLatestDeals } from './OwnerLatestDeals';
 import { OwnerNeedsYou } from './OwnerNeedsYou';
@@ -185,6 +193,7 @@ function ChartTooltip({ active, payload }: Pick<TooltipContentProps, 'active' | 
 function OverviewChart({ range }: { range: OwnerDateRange | null }) {
   const summary = useOwnerSummary(range);
   useOwnerSessionExpiry(summary.error);
+  const axes = ownerTimeAxes(useMediaQuery(OWNER_PHONE_QUERY), 56);
   const data = summary.data;
   if (summary.isError) {
     return (
@@ -222,6 +231,17 @@ function OverviewChart({ range }: { range: OwnerDateRange | null }) {
         info="ValueSkins revenue (the fee before GST) in the accent colour, over the total deal value of the same deals. By the date the fee was paid."
         pointCount={chart.length}
         fallbackValue={formatInr(data.cards.revenuePaise)}
+        summary={`${trendSentence(
+          'ValueSkins revenue',
+          points.map((p) => ({ start: p.start, value: p.revenuePaise })),
+          bucket,
+          rupeesText,
+        )} ${trendSentence(
+          'Total deal value',
+          points.map((p) => ({ start: p.start, value: p.totalDealValuePaise })),
+          bucket,
+          rupeesText,
+        )}`}
       >
         <AreaChart data={chart} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={OWNER_GRID_COLOUR} vertical={false} />
@@ -229,15 +249,13 @@ function OverviewChart({ range }: { range: OwnerDateRange | null }) {
             dataKey="label"
             tickLine={false}
             axisLine={{ stroke: OWNER_GRID_COLOUR }}
-            tick={{ fontSize: 12, fill: 'var(--hm-ink-3)' }}
-            minTickGap={24}
+            {...axes.x}
           />
           <YAxis
             tickLine={false}
             axisLine={false}
-            width={56}
             tickFormatter={(value: number) => formatMoneyShort(value)}
-            tick={{ fontSize: 12, fill: 'var(--hm-ink-3)' }}
+            {...axes.y}
           />
           <Tooltip content={ChartTooltip} />
           <Legend verticalAlign="bottom" iconType="square" />

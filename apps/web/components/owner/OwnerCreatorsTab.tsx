@@ -211,7 +211,7 @@ function CreatorDrawer({ row, onClose }: { row: OwnerCreatorRow; onClose: () => 
   return (
     <DetailsDrawer title={at(row.username)} onClose={onClose}>
       <div className="owner-person-drawer">
-        <Group title="Contact">
+        <Group title="Contact" level={3}>
           <Facts>
             <dt>Name</dt>
             <dd>{row.name}</dd>
@@ -221,7 +221,7 @@ function CreatorDrawer({ row, onClose }: { row: OwnerCreatorRow; onClose: () => 
             <dd>{row.emailVerified ? 'Yes' : 'No'}</dd>
           </Facts>
         </Group>
-        <Group title="Profile">
+        <Group title="Profile" level={3}>
           <Facts>
             <dt>Age</dt>
             <dd>{row.age ?? grey('Not given')}</dd>
@@ -239,7 +239,7 @@ function CreatorDrawer({ row, onClose }: { row: OwnerCreatorRow; onClose: () => 
             <dd>{row.followers === null ? grey('Not known') : formatCount(row.followers)}</dd>
           </Facts>
         </Group>
-        <Group title="Account">
+        <Group title="Account" level={3}>
           <Facts>
             <dt>Joined</dt>
             <dd>{formatDate(row.joinedAt)}</dd>
@@ -251,7 +251,7 @@ function CreatorDrawer({ row, onClose }: { row: OwnerCreatorRow; onClose: () => 
             <dd>{row.upiSaved ? 'Yes' : 'No'}</dd>
           </Facts>
         </Group>
-        <Group title="Activity">
+        <Group title="Activity" level={3}>
           <Facts>
             <dt>Applications sent</dt>
             <dd>{formatCount(row.applicationsSent)}</dd>
@@ -269,7 +269,7 @@ function CreatorDrawer({ row, onClose }: { row: OwnerCreatorRow; onClose: () => 
             </dd>
           </Facts>
         </Group>
-        <Group title="Deals">
+        <Group title="Deals" level={3}>
           <PersonDeals who={{ creatorId: row.id }} />
         </Group>
       </div>

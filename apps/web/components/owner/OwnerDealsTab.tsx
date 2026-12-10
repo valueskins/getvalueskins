@@ -12,7 +12,7 @@ import { useMediaQuery } from '@/components/ui/useMediaQuery';
 import { formatCount } from '@/lib/format';
 import { OwnerDealsSection } from './OwnerDealsSection';
 import { useOwnerSessionExpiry } from './OwnerFrame';
-import { percentText } from './ownerChart';
+import { OWNER_PHONE_QUERY, funnelSentence, percentText } from './ownerChart';
 import { useOwnerFunnel, useOwnerSummary } from './ownerApi';
 import { ChartCard, OWNER_CHART_COLOURS } from './ui/ChartCard';
 import { HeadlineCard } from './ui/HeadlineCard';
@@ -131,7 +131,7 @@ interface FunnelBar {
 function DealFunnel({ range }: { range: OwnerDateRange | null }) {
   const query = useOwnerFunnel(range);
   // On a phone the stage names get less room, so the bars still have some at 390 pixels.
-  const phone = useMediaQuery('(max-width: 767px)');
+  const phone = useMediaQuery(OWNER_PHONE_QUERY);
   useOwnerSessionExpiry(query.error);
   const data = query.data;
   if (query.isError) {
@@ -175,6 +175,7 @@ function DealFunnel({ range }: { range: OwnerDateRange | null }) {
         pointCount={empty ? 0 : bars.length}
         fallbackValue={empty ? 'No deals were created in this range' : undefined}
         height={Math.max(200, bars.length * 40)}
+        summary={funnelSentence(data.stages)}
       >
         <BarChart
           data={bars}

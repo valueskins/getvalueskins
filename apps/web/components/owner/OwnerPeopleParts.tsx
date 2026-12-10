@@ -3,7 +3,7 @@
 import type { OwnerBreakdownItem, OwnerUsersSummaryResponse } from '@valueskins/shared';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import {
   Bar,
   BarChart,
@@ -23,6 +23,8 @@ import { useOwnerSessionExpiry } from './OwnerFrame';
 import { useOwnerDeals, useOwnerKind } from './ownerApi';
 import { deletedLine, signupPoints } from './ownerPeople';
 import { OWNER_KIND_SHORT, ownerDealHref } from './ownerRange';
+import { useMediaQuery } from '@/components/ui/useMediaQuery';
+import { OWNER_PHONE_QUERY, breakdownSentence, ownerTimeAxes, trendSentence } from './ownerChart';
 import { ChartCard, OWNER_CHART_COLOURS, OWNER_GRID_COLOUR } from './ui/ChartCard';
 import { InfoTip } from './ui/InfoTip';
 
@@ -70,6 +72,13 @@ export function SignupsChart({
 }) {
   const points = signupPoints(series, which);
   const noun = which === 'creators' ? 'creators' : 'brands';
+  const axes = ownerTimeAxes(useMediaQuery(OWNER_PHONE_QUERY), 40);
+  const summary = `${trendSentence(
+    `New ${noun}`,
+    series.points.map((p) => ({ start: p.start, value: p[which] })),
+    series.bucket,
+    formatCount,
+  )} ${formatCount(total)} in the range.`;
   return (
     <>
       <ChartCard
@@ -77,6 +86,7 @@ export function SignupsChart({
         info={`New ${noun} at each point of the range, by the date they signed up, in India Standard Time. Deleted accounts are not counted. All deal types.`}
         pointCount={points.length}
         fallbackValue={formatCount(total)}
+        summary={summary}
       >
         <BarChart data={points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={OWNER_GRID_COLOUR} vertical={false} />
@@ -84,16 +94,9 @@ export function SignupsChart({
             dataKey="label"
             tickLine={false}
             axisLine={{ stroke: OWNER_GRID_COLOUR }}
-            tick={{ fontSize: 12, fill: 'var(--hm-ink-3)' }}
-            minTickGap={24}
+            {...axes.x}
           />
-          <YAxis
-            tickLine={false}
-            axisLine={false}
-            width={40}
-            allowDecimals={false}
-            tick={{ fontSize: 12, fill: 'var(--hm-ink-3)' }}
-          />
+          <YAxis tickLine={false} axisLine={false} allowDecimals={false} {...axes.y} />
           <Tooltip
             cursor={{ fill: 'var(--hm-bg-2)' }}
             labelFormatter={(_, payload) =>
@@ -131,7 +134,10 @@ export function SignupsChart({
   );
 }
 
-/** A small horizontal bar chart of one breakdown, with its count on each bar. */
+/**
+ * A small horizontal bar chart of one breakdown of creators, with its count on each bar, and one
+ * sentence for screen readers on its biggest line.
+ */
 export function BreakdownChart({
   title,
   info,
@@ -142,12 +148,16 @@ export function BreakdownChart({
   items: OwnerBreakdownItem[];
 }) {
   const shown = items.filter((i) => i.count > 0);
+  const summaryId = useId();
   return (
-    <section className="owner-breakdown-card" aria-label={title}>
+    <section className="owner-breakdown-card" aria-label={title} aria-describedby={summaryId}>
       <h3 className="owner-chart-title">
         {title}
         <InfoTip label={title}>{info}</InfoTip>
       </h3>
+      <p id={summaryId} className="sr-only">
+        {breakdownSentence('creators', shown)}
+      </p>
       {shown.length === 0 ? (
         <p className="owner-breakdown-empty">Nobody yet</p>
       ) : (

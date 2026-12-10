@@ -335,7 +335,7 @@ describe('the Deals tab cards and funnel', () => {
     expect(await card('Completion rate')).toHaveTextContent('50.0%');
     expect(await card('Applications per published deal')).toHaveTextContent('1.5');
     // The funnel is asked again for the period before, and Published went from 4 to 9.
-    await vi.waitFor(() => expect(within(document.body).getByLabelText('Up 125%')).toBeTruthy());
+    await vi.waitFor(() => expect(within(document.body).getByText('Up 125%')).toBeTruthy());
     const froms = api.fetchMock.mock.calls
       .map(([input]) => new URL(String(input), 'http://localhost'))
       .filter((u) => u.pathname.endsWith('/owner/funnel'))

@@ -1069,7 +1069,7 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 
 **Money in progress and platform health.** No migration and no environment variable change, so there is nothing to run before deploying and nothing to set at Render, Netlify, Vercel or Razorpay. Money in progress is always right now and ignores the date range; platform health follows it, except open disputes. Webhook events are counted with hidden deals in them because a stored event has no deal. To check it: open `/owner`, and compare a group's count with the deals in that status on `/admin/deals`.
 
-**Deal funnel and leaderboards.** (The leaderboards are no longer on the page; see the dashboard note below.) No migration and no environment variable change, so there is nothing to run before deploying and nothing to set at Render, Netlify, Vercel or Razorpay. The funnel follows the range by the date a deal was created and the leaderboards by the date the fee was paid. To check it: open `/owner/deals`, set the range to All time, and compare Fee paid in the funnel with Paid deals in the Money cards on `/owner`. With any other range they differ, because the funnel goes by the date the deal was created and the Money cards by the date the fee was paid.
+**Deal funnel and leaderboards.** (The leaderboards are no longer on the page; see the dashboard note below.) No migration and no environment variable change, so there is nothing to run before deploying and nothing to set at Render, Netlify, Vercel or Razorpay. The funnel follows the range by the date a deal was created and the leaderboards by the date the fee was paid. To check it: open `/owner/deals`, set the range to All time, and compare Fee paid in the funnel with Deals with fee paid on Overview (`/owner`). With any other range they differ, because the funnel goes by the date the deal was created and the Overview cards by the date the fee was paid.
 
 **CSV downloads.** No migration and no environment variable change. Each of the four tables has a **Download CSV** button (SPEC 12a): the file holds the range and filters on screen, up to 20,000 rows (a bigger one is refused with a message to choose a shorter range), 30 downloads an hour. The files hold email addresses of creators and brands, so keep them off shared drives. They never hold a UPI ID. Nothing is stored on the server: each file is built when asked for.
 
@@ -1086,13 +1086,23 @@ Section 21.9 first, then section 16a. These two gates are prompted variables on 
 
 **Comparison and trends (API).** The owner summary answers a previous period and a series, the funnel answers hours between stages, and `GET /owner/attention` is new (SPEC 12a). API only: no migration, no environment variable change and nothing to set at Render, Netlify, Vercel or Razorpay. Nothing shows on the page yet; the web uses them in a later step. To check it, with the owner cookie from a logged-in browser: open `/api/owner/summary?from=2026-12-01&to=2026-12-06` and see `previousRange` is 1 to 6 November and `series.bucket` is `day`; open `/api/owner/attention` and see only things that exist.
 
-**What to check after every deploy.** Five minutes, on staging first and then on production.
+**Finishing the dashboard (phone and accessibility).** Web only. No migration and no environment variable change, so there is nothing to run before deploying and nothing to set at Render, Netlify, Vercel or Razorpay. The headline cards are two a row on a phone, each change shows its arrow and its sign, every chart has a sentence for screen readers, and every tap target is at least 44 pixels (SPEC 12a).
+
+**What to check after every deploy.** Ten minutes, on staging first and then on production.
 
 1. Open `/owner/login`, log in with a code, and land on `/owner`. A wrong code stays on the page with a plain message.
-2. Every tab loads, with no "Could not load" message: Overview (Money and Month by month), Money (Settlements and Money in progress), Deals (Deal funnel and Every deal), Creators, Brands and Health (Platform health).
-3. Set the range to All time. Fee paid in the funnel (Deals tab) equals Paid deals in the Money cards (Overview).
-4. Click **Download CSV** on Month by month with the range All time and open the file in a spreadsheet. The Paid deals and Revenue columns add up to Paid deals and ValueSkins revenue in the Money cards. Then download Every deal: it has one row for each deal in the table, with the same columns.
-5. View page source of `/owner`: it has `noindex`. The site has no sitemap, so `/sitemap.xml` is a 404.
-6. Open `/owner/deals/<id>` for any deal: the Deals tab opens with the deal in a drawer. Close it with Escape.
-7. **Log out**. `/owner` goes to `/owner/login`, and a download link opened in the same browser answers 401.
-8. On a phone (or a 390 pixel window): no sideways scroll, tables are stacked cards (Month by month scrolls inside its own box), and the buttons are easy to tap.
+2. Every tab loads, with no "Could not load" message:
+   - Overview: the cards, Revenue and deal value, Needs you and Latest deals.
+   - Money: the cards, Where each rupee went, Month by month, Settlements and Owed to creators.
+   - Deals: the cards, Deal funnel and Every deal.
+   - Creators: the cards, Sign-ups, the four breakdowns and Every creator.
+   - Brands: the cards, Sign-ups and Every brand.
+   - Health: "All clear", or one card for each check with a problem.
+3. Set the range to All time. Fee paid in the funnel (Deals tab) equals Deals with fee paid on Overview.
+4. Choose each deal type in the top bar: Normal, At a location, then Products shipped. The address keeps `kind=` and every tab link keeps it. The Overview cards, the funnel and Every deal change; the Creators and Brands cards and their Sign-ups charts do not (their information buttons say "All deal types"). Go back to All.
+5. Click **Download CSV** on Month by month with the range All time and open the file in a spreadsheet. The Deals with fee paid and Revenue columns add up to Deals with fee paid on Overview and ValueSkins revenue on the Money tab. Then download Every deal: it has one row for each deal in the table, with the same columns.
+6. View page source of `/owner`: it has `noindex`. The site has no sitemap, so `/sitemap.xml` is a 404.
+7. Open `/owner/deals/<id>` for any deal: the Deals tab opens with the deal in a drawer. Open a creator from Every creator and a brand from Every brand: each drawer lists that person's deals, and a deal opens the deal drawer. Escape closes each drawer.
+8. The red dot beside Health shows only when something other than money owed to creators needs you (`/api/owner/attention`). The dot uses fixed windows (failures over the last 7 days, the rest right now) and Health uses the range, so with a short range the two can differ.
+9. **Log out**. `/owner` goes to `/owner/login`, and a download link opened in the same browser answers 401.
+10. On a phone (or a 390 pixel window): no sideways scroll, the headline cards are two a row, every table is stacked cards (Month by month too), the deal type is a select, a drawer fills the screen, and the buttons are easy to tap. On a computer, press Tab through a tab: the focus ring is always visible.

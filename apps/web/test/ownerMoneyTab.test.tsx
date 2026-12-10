@@ -105,7 +105,7 @@ describe('the Money tab cards', () => {
       expect(await card('Owed to creators')).toHaveTextContent('₹18,500.00'),
     );
     // Revenue doubled against the period before (₹1,500.00).
-    expect(screen.getAllByLabelText('Up 100%').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Up 100%').length).toBeGreaterThan(0);
   });
 
   it('says Razorpay data could not be loaded, never ₹0.00, when the fees are missing', async () => {
