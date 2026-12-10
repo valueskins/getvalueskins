@@ -451,7 +451,7 @@ The owner page is a dashboard, not a report. A person opening it must see how th
 **Creators and Brands tabs**
 
 - Five headline cards each. The first (Creators, Brands) is everyone right now, so it has no change line; New in range has the change and a sparkline. Sign-up numbers carry "All deal types" in their information button.
-- "Sign-ups": bars in ink at 80% opacity, one a period, with a hidden text table and a one-sentence summary.
+- "Sign-ups": bars in ink at 80% opacity, one a period, with a hidden text table and a short summary.
 - Creators only: four small breakdown cards in a row from 1024 pixels (two a row from 640, stacked below), City, Gender, Age band and Follower band, each with horizontal bars in ink at 80% and the count at the end of each bar. City shows the 8 biggest and groups the rest as Other.
 - The people tables have 7 columns. Creators: Creator (username, the name in small grey text), City, Followers, Deals completed, Earned and Still owed (both with the lime dot), Last active. Brands: Brand (username, the billing name in small grey text), Billing state, Deals posted, Deals completed, Total spend, ValueSkins fees, Last active. Only the ranking headers sort (Deals completed and Earned; Total spend), and they rank the whole list through the API. Search and filters sit in a row above, Download CSV beside the heading, and "2 deleted accounts" is one 13 pixel grey line under the table.
 - The creator and brand drawers use the deal drawer's groups (Contact, Profile or Billing, Account, Activity, Deals), as `h3` headings straight under the drawer title. The person's deals are compact rows, 52 pixels tall: the title with the short id and the grey type pill under it, and the status pill on the right, each a link to the deal drawer.
@@ -479,7 +479,7 @@ The owner page is a dashboard, not a report. A person opening it must see how th
   - GST is `--hm-ink-3`
   - deal value is `--hm-ink`
 - A chart with fewer than 2 data points shows the number in large text instead, with "More history appears as deals come in."
-- Every chart has a one-sentence summary for screen readers, which the chart card points to with `aria-describedby`, beside its hidden text table: "ValueSkins revenue rose from ₹750 in Nov 2026 to ₹1,500 in Dec 2026." It compares the first and the last point, or names the biggest line of a breakdown; it adds nothing up.
+- Every chart has a short summary for screen readers (one or two sentences), which the chart card points to with `aria-describedby`, beside its hidden text table: "ValueSkins revenue rose from ₹750 in Nov 2026 to ₹1,500 in Dec 2026." It compares the first and the last point, or names the biggest line of a breakdown; it adds nothing up.
 - On a phone (under 768 pixels) the time charts use 11 pixel axis labels, always show the first and the last date with fewer between them, and have 4 value ticks in a narrower band.
 
 **Tables**

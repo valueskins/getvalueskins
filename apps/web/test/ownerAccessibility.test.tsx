@@ -44,7 +44,7 @@ describe('the owner pages and assistive technology (SPEC 12a)', () => {
     expect(await screen.findByRole('status', { name: 'Loading' })).toBeInTheDocument();
   });
 
-  it('gives every chart a one-sentence summary for screen readers', () => {
+  it('gives every chart a short summary for screen readers', () => {
     const missing: string[] = [];
     let charts = 0;
     for (const name of readdirSync(ownerComponents)) {
