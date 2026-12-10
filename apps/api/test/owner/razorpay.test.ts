@@ -307,6 +307,9 @@ describe('Razorpay fees and net in the owner summary', () => {
     expect(res.body.previousRange).toEqual({ from: '2026-09-27', to: '2026-10-03' });
     expect(res.body.current.netRevenuePaise).toBe(2 * 75_000 - (2_089 + 2_050));
     expect(res.body.previous.netRevenuePaise).toBe(75_000 - 2_100);
+    // The fees and the fee before GST are given for both periods, for the Money tab's cards.
+    expect(res.body.current.razorpayFeesPaise).toBe(2_089 + 2_050);
+    expect(res.body.previous).toMatchObject({ revenuePaise: 75_000, razorpayFeesPaise: 2_100 });
     const points = res.body.series.points as { start: string; netRevenuePaise: number | null }[];
     expect(points.find((p) => p.start === '2026-10-05')!.netRevenuePaise).toBe(75_000 - 2_089);
     expect(points.find((p) => p.start === '2026-10-06')!.netRevenuePaise).toBe(75_000 - 2_050);
@@ -319,7 +322,11 @@ describe('Razorpay fees and net in the owner summary', () => {
     fake.paymentStatus = 500;
     const res = await summary('?from=2026-10-04&to=2026-10-10');
     expect(res.status).toBe(200);
-    expect(res.body.current).toMatchObject({ netRevenuePaise: null, paidDeals: 2 });
+    expect(res.body.current).toMatchObject({
+      netRevenuePaise: null,
+      razorpayFeesPaise: null,
+      paidDeals: 2,
+    });
     // The period before has no missing fee, so it is still known.
     expect(res.body.previous).toMatchObject({ netRevenuePaise: 75_000 - 2_100, paidDeals: 1 });
     for (const p of res.body.series.points as { netRevenuePaise: unknown }[]) {

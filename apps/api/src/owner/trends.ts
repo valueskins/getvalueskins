@@ -118,6 +118,9 @@ async function periodNumbers(
   const feesTotal = fees ? [...fees.values()].reduce((a, b) => a + b, 0) : null;
   return {
     netRevenuePaise: feesTotal === null ? null : netAfterFeesPaise(revenue, feesTotal),
+    revenuePaise: revenue,
+    gstPaise: toSafeInteger(totals?.gstPaise ?? 0),
+    razorpayFeesPaise: feesTotal,
     totalDealValuePaise: value,
     paidDeals: toSafeInteger(totals?.paidDeals ?? 0),
     dealsByKind: dealsByKindOf(totals),
@@ -238,6 +241,9 @@ export async function ownerSummaryWithTrends(
     previousRange,
     current: {
       netRevenuePaise: cards.netPaise,
+      revenuePaise: cards.revenuePaise,
+      gstPaise: cards.gstPaise,
+      razorpayFeesPaise: cards.razorpayFeesPaise,
       totalDealValuePaise: cards.totalDealValuePaise,
       paidDeals: cards.paidDeals,
       dealsByKind: cards.dealsByKind,

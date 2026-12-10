@@ -2,6 +2,7 @@ import {
   OWNER_DEALS_PAGE,
   netAfterFeesPaise,
   ownerKindOf,
+  shippingOverdue,
   type OwnerDealDetailResponse,
   type OwnerDealListQuery,
   type OwnerDealListResponse,
@@ -43,7 +44,11 @@ import { decodeCursor, encodeCursor } from '../deals/cursor.js';
 import { DELETED_USER_NAME, iso } from '../deals/dealView.js';
 import { loadDealProducts } from '../deals/products.js';
 import { listReturns, latestReturnStatuses } from '../shipping/returnView.js';
-import { listShipments, latestShipmentStatuses } from '../shipping/shipmentView.js';
+import {
+  latestShipmentStatus,
+  listShipments,
+  latestShipmentStatuses,
+} from '../shipping/shipmentView.js';
 import { notHiddenFromOwner } from './hidden.js';
 import { kindCondition } from './kind.js';
 import { ownerRangeInstants } from './range.js';
@@ -314,6 +319,7 @@ export async function getOwnerDeal(
   razorpay: OwnerRazorpay,
   env: ShippingKeyEnv,
   kind: OwnerKindFilter = 'ALL',
+  now: Date = new Date(),
 ): Promise<OwnerDealDetailResponse> {
   const deal = await findDeal(parseId(rawId));
   if (!deal || (kind !== 'ALL' && deal.kind !== kind)) throw notFound();
@@ -350,5 +356,23 @@ export async function getOwnerDeal(
         : null,
     shipments,
     returns,
+    barter:
+      deal.kind === 'PAID'
+        ? null
+        : {
+            courierPartner: isProducts ? deal.courierPartner : null,
+            shipWithinDays: isProducts ? deal.shipWithinDays : null,
+            contentDueDays: isProducts ? deal.contentDueDays : null,
+            shipByDate: isProducts ? deal.shipByDate : null,
+            shippingOverdue: shippingOverdue(
+              {
+                status: deal.status,
+                kind: deal.kind,
+                shipByDate: deal.shipByDate,
+                latestShipment: latestShipmentStatus(shipments),
+              },
+              now,
+            ),
+          },
   };
 }

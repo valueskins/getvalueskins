@@ -186,7 +186,7 @@ export function ownerAnalyticsRoutes(ctx: ApiContext, razorpay: OwnerRazorpay): 
     try {
       const query = ownerDealDetailQuerySchema.parse(req.query);
       res.set('Cache-Control', 'no-store');
-      res.json(await getOwnerDeal(req.params.id, razorpay, ctx.env, ownerKindOf(query)));
+      res.json(await getOwnerDeal(req.params.id, razorpay, ctx.env, ownerKindOf(query), ctx.now()));
     } catch (error) {
       next(error);
     }

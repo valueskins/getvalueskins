@@ -136,6 +136,10 @@ export type OwnerDealsByKind = z.infer<typeof ownerDealsByKindSchema>;
  */
 export const ownerPeriodNumbersSchema = z.object({
   netRevenuePaise: netPaise,
+  /** The fee before GST, the GST on it, and Razorpay's fees (null when they could not be loaded). */
+  revenuePaise: paise,
+  gstPaise: paise,
+  razorpayFeesPaise: razorpayPaise,
   totalDealValuePaise: paise,
   paidDeals: z.number().int().nonnegative(),
   dealsByKind: ownerDealsByKindSchema,
@@ -336,6 +340,20 @@ export const ownerDealDetailResponseSchema = z.object({
     .nullable(),
   shipments: z.array(shipmentViewSchema),
   returns: z.array(returnViewSchema),
+  /**
+   * Barter deals: the terms the brand set and where shipping stands. Null for a normal deal; the
+   * products fields are null on a location deal. `shippingOverdue` is derived, never stored.
+   */
+  barter: z
+    .object({
+      courierPartner: z.string().nullable(),
+      shipWithinDays: z.number().int().nullable(),
+      contentDueDays: z.number().int().nullable(),
+      /** `YYYY-MM-DD`, set once the creator gives the address. */
+      shipByDate: z.string().nullable(),
+      shippingOverdue: z.boolean(),
+    })
+    .nullable(),
 });
 
 /** GET /api/owner/deals/:id?kind=: a deal whose kind is not the one given is a 404. */

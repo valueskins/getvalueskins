@@ -421,6 +421,52 @@ describe('the deal list and the deal detail', () => {
     expect(res.body.shippingAddress).toEqual({ entered: false, masked: null });
   });
 
+  it('gives a barter deal its terms and shipping state, and a normal deal none', async () => {
+    const w = await mixedWorld();
+    expect((await get(`/api/owner/deals/${w.p1.id}`)).body.barter).toBeNull();
+    expect((await get(`/api/owner/deals/${w.l1.id}`)).body.barter).toEqual({
+      courierPartner: null,
+      shipWithinDays: null,
+      contentDueDays: null,
+      shipByDate: null,
+      shippingOverdue: false,
+    });
+    const products = await get(`/api/owner/deals/${w.x1.id}`);
+    expect(products.body.barter).toMatchObject({
+      courierPartner: 'Delhivery',
+      shipWithinDays: 5,
+      contentDueDays: 14,
+    });
+  });
+
+  it('says shipping is overdue past the ship-by date with nothing shipped, and not once shipped', async () => {
+    const brand = await brandWithBilling();
+    const creator = await creatorWithPayout();
+    // The clock is 9 October 2026; the ship-by date was 8 October.
+    const late = await insertBarterDeal(brand.user.id, 'BARTER_PRODUCTS', 'COMMISSION_PAID', 0, {
+      creatorId: creator.user.id,
+      commissionPaidAt: ago(5),
+      shipByDate: '2026-10-08',
+    });
+    const onTime = await insertBarterDeal(brand.user.id, 'BARTER_PRODUCTS', 'COMMISSION_PAID', 0, {
+      creatorId: creator.user.id,
+      commissionPaidAt: ago(1),
+      shipByDate: '2026-10-09',
+    });
+    const late1 = await get(`/api/owner/deals/${late.id}`);
+    expect(late1.body.barter).toMatchObject({ shipByDate: '2026-10-08', shippingOverdue: true });
+    expect((await get(`/api/owner/deals/${onTime.id}`)).body.barter.shippingOverdue).toBe(false);
+
+    await db.insert(dealShipments).values({
+      dealId: late.id,
+      courierName: 'Delhivery',
+      trackingId: 'DL-1',
+      recordedBy: brand.user.id,
+      recordedAt: ago(0.1),
+    });
+    expect((await get(`/api/owner/deals/${late.id}`)).body.barter.shippingOverdue).toBe(false);
+  });
+
   it('gives a location deal no product, shipment or address fields', async () => {
     const w = await mixedWorld();
     const res = await get(`/api/owner/deals/${w.l1.id}`);
@@ -447,6 +493,37 @@ describe('money in progress, the people lists and the exports follow the kind', 
       (['PAID', 'BARTER_LOCATION', 'BARTER_PRODUCTS'] as const).map(progress),
     );
     expect(parts.reduce((n, p) => n + p.totalOwedPaise, 0)).toBe(all.totalOwedPaise);
+  });
+
+  it('never puts a barter deal in an advance stage: content before approval, final after it', async () => {
+    const w = await mixedWorld();
+    const base = { creatorId: w.creator.user.id, commissionPaidAt: ist('2026-10-06T12:00:00') };
+    const feePaid = await insertBarterDeal(
+      w.brand.user.id,
+      'BARTER_LOCATION',
+      'COMMISSION_PAID',
+      400,
+      base,
+    );
+    const received = await insertBarterDeal(
+      w.brand.user.id,
+      'BARTER_PRODUCTS',
+      'PRODUCT_RECEIVED',
+      200,
+      { ...base, productReceivedAt: ist('2026-10-07T12:00:00') },
+    );
+    const body = (await get('/api/owner/in-progress')).body as {
+      groups: { key: string; deals: { id: string }[] }[];
+    };
+    const groupOf = (id: string) => body.groups.find((g) => g.deals.some((d) => d.id === id))?.key;
+    const barterIds = [w.l2.id, w.x2.id, feePaid.id, received.id];
+    for (const id of barterIds) expect(groupOf(id)).not.toMatch(/^ADVANCE_/);
+    expect(groupOf(feePaid.id)).toBe('CONTENT');
+    expect(groupOf(received.id)).toBe('CONTENT');
+    expect(groupOf(w.l2.id)).toBe('CONTENT');
+    expect(groupOf(w.x2.id)).toBe('FINAL_DUE');
+    // A barter deal with no money is owed nothing, so it is in no stage.
+    expect(groupOf(w.x1.id)).toBeUndefined();
   });
 
   it('narrows the deal columns of the creators and brands lists, not the people', async () => {
