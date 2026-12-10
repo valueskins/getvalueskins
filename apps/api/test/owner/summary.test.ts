@@ -135,6 +135,9 @@ describe('GET /api/owner/summary', () => {
       previousRange: null,
       current: {
         netRevenuePaise: 0,
+        revenuePaise: 0,
+        gstPaise: 0,
+        razorpayFeesPaise: 0,
         totalDealValuePaise: 0,
         paidDeals: 0,
         dealsByKind: { PAID: 0, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
@@ -419,6 +422,9 @@ describe('GET /api/owner/summary: the previous period, the new numbers and the s
     // a and b were paid in the range: revenue 2 x 75,000, deal value 1,000,000 + 333,300.
     expect(res.body.current).toEqual({
       netRevenuePaise: 150_000,
+      revenuePaise: 150_000,
+      gstPaise: 27_000,
+      razorpayFeesPaise: 0,
       totalDealValuePaise: 1_333_300,
       paidDeals: 2,
       dealsByKind: { PAID: 2, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
@@ -430,6 +436,9 @@ describe('GET /api/owner/summary: the previous period, the new numbers and the s
     // c (cancelled, its fee kept) and d were paid 1 to 9 September; the hidden e is left out.
     expect(res.body.previous).toEqual({
       netRevenuePaise: 150_000,
+      revenuePaise: 150_000,
+      gstPaise: 27_000,
+      razorpayFeesPaise: 0,
       totalDealValuePaise: 2_500_000,
       paidDeals: 2,
       dealsByKind: { PAID: 2, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
@@ -455,6 +464,9 @@ describe('GET /api/owner/summary: the previous period, the new numbers and the s
     expect(res.body.current.paidDeals).toBe(2);
     expect(res.body.previous).toEqual({
       netRevenuePaise: 0,
+      revenuePaise: 0,
+      gstPaise: 0,
+      razorpayFeesPaise: 0,
       totalDealValuePaise: 0,
       paidDeals: 0,
       dealsByKind: { PAID: 0, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
@@ -536,8 +548,12 @@ describe('GET /api/owner/summary: the previous period, the new numbers and the s
     // Completion is by the publish date: a on 3 October reached Completed, f on 6 October did not.
     expect(at('2026-10-03').completionRatePercent).toBe(100);
     expect(at('2026-10-06').completionRatePercent).toBe(0);
-    // The series adds up to the cards.
+    // The series adds up to the cards. Each point's deal value is its creator share, fee and GST
+    // together, the total of "Where each rupee went".
     expect(points.reduce((sum, p) => sum + p.revenuePaise, 0)).toBe(res.body.cards.revenuePaise);
+    for (const p of points) {
+      expect(p.totalDealValuePaise).toBe(p.creatorsEarnedPaise + p.revenuePaise + p.gstPaise);
+    }
     expect(points.reduce((sum, p) => sum + p.paidDeals, 0)).toBe(res.body.cards.paidDeals);
   });
 

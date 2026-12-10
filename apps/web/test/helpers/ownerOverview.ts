@@ -9,6 +9,9 @@ type Period = OwnerSummaryResponse['current'];
 
 export const PERIOD: Period = {
   netRevenuePaise: 291_661,
+  revenuePaise: 300_000,
+  gstPaise: 40_500,
+  razorpayFeesPaise: 8_339,
   totalDealValuePaise: 3_833_300,
   paidDeals: 4,
   dealsByKind: { PAID: 2, BARTER_LOCATION: 1, BARTER_PRODUCTS: 1 },
@@ -19,6 +22,9 @@ export const PERIOD: Period = {
 
 export const PREVIOUS: Period = {
   netRevenuePaise: 145_830,
+  revenuePaise: 150_000,
+  gstPaise: 27_000,
+  razorpayFeesPaise: 4_170,
   totalDealValuePaise: 3_833_300,
   paidDeals: 2,
   dealsByKind: { PAID: 2, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },
@@ -98,6 +104,9 @@ export function summary(over: Partial<OwnerSummaryResponse> = {}): OwnerSummaryR
 export function emptySummary(over: Partial<OwnerSummaryResponse> = {}): OwnerSummaryResponse {
   const none: Period = {
     netRevenuePaise: 0,
+    revenuePaise: 0,
+    gstPaise: 0,
+    razorpayFeesPaise: 0,
     totalDealValuePaise: 0,
     paidDeals: 0,
     dealsByKind: { PAID: 0, BARTER_LOCATION: 0, BARTER_PRODUCTS: 0 },

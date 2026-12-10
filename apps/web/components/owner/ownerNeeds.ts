@@ -3,6 +3,7 @@ import {
   formatInr,
   type OwnerAttentionItem,
   type OwnerKindFilter,
+  type OwnerProgressGroup,
   type OwnerProgressGroupKey,
 } from '@valueskins/shared';
 import type { IconName } from '@/components/ui/Icon';
@@ -108,4 +109,40 @@ export function needsYouHref(item: OwnerAttentionItem, kind: OwnerKindFilter): s
 /** The barter alerts are about products deals, so the link narrows to them and to their status. */
 function productsDealsHref(status: string): string {
   return `/owner/deals?${new URLSearchParams({ kind: 'BARTER_PRODUCTS', status }).toString()}`;
+}
+
+/**
+ * Where a row of "Owed to creators" on the Money tab goes (SPEC 12a). One deal opens its drawer.
+ * Otherwise the Deals tab with the status those deals are in: the deal list cannot filter by money
+ * stage, so a status can match a few more deals than the stage holds. Advance stages are normal
+ * deals only (a barter deal has no advance), disputes go to Health. The deal type stays.
+ */
+export function owedStageHref(
+  group: Pick<OwnerProgressGroup, 'key' | 'count' | 'deals'>,
+  kind: OwnerKindFilter,
+): string {
+  const kept = new URLSearchParams();
+  if (kind !== 'ALL') kept.set('kind', kind);
+  const only = group.deals[0];
+  if (group.count === 1 && only) return ownerDealHref(only.id, kept);
+  const deals = (status: string, onlyNormal = false) => {
+    const next = new URLSearchParams(kept);
+    if (onlyNormal) next.set('kind', 'PAID');
+    next.set('status', status);
+    return `/owner/deals?${next.toString()}`;
+  };
+  switch (group.key) {
+    case 'ADVANCE_DUE':
+    case 'ADVANCE_RECORDED':
+      return deals('COMMISSION_PAID', true);
+    case 'ADVANCE_PAID':
+      return deals('ADVANCE_PAID');
+    case 'CONTENT':
+      return deals('CONTENT_UPLOADED');
+    case 'FINAL_DUE':
+    case 'FINAL_RECORDED':
+      return deals('APPROVED');
+    case 'DISPUTED':
+      return kept.size > 0 ? `/owner/health?${kept.toString()}` : '/owner/health';
+  }
 }

@@ -243,9 +243,10 @@ export function useOwnerHealth(range: OwnerDateRange | null) {
 }
 
 /** GET /api/owner/funnel: how far the deals created in the range got. */
-export function useOwnerFunnel(range: OwnerDateRange | null) {
+export function useOwnerFunnel(range: OwnerDateRange | null, enabled = true) {
   const kind = useOwnerKind();
   return useQuery({
+    enabled,
     queryKey: ownerKeys.funnel(range, kind),
     queryFn: () =>
       api<OwnerFunnelResponse>('GET', withQuery('/owner/funnel', rangeSearch(range, kind))),

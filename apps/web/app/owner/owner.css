@@ -303,21 +303,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The deal funnel (SPEC 12a). */
-.owner-funnel-bar {
-  display: block;
-  width: 100%;
-  min-width: 80px;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--hm-bg-2);
-  overflow: hidden;
-}
-.owner-funnel-fill {
-  display: block;
-  height: 100%;
-  background: var(--hm-ink-3);
-}
 /* Download CSV, next to the heading of a table (SPEC 12a). */
 .owner-download {
   display: flex;
@@ -750,6 +735,37 @@
 .owner-dtable-click:hover {
   background: var(--hm-bg-2);
 }
+/* Below 768 pixels a row is a stacked card: each cell on its own line, its header before it. */
+@media (max-width: 767px) {
+  .owner-dtable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .owner-dtable tr {
+    display: block;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--hm-line);
+  }
+  .owner-dtable td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    height: auto;
+    min-height: 32px;
+    padding: 4px 16px;
+    border-bottom: 0;
+    text-align: right;
+  }
+  .owner-dtable td::before {
+    content: attr(data-label);
+    color: var(--hm-ink-3);
+    font-weight: 600;
+    text-align: left;
+  }
+}
 .owner-dtable-pager {
   display: flex;
   align-items: center;
@@ -938,4 +954,195 @@
 }
 .owner-section-head .owner-view-all {
   margin-left: auto;
+}
+
+/* The Money and Deals tabs (docs/DESIGN.md section 5.13). */
+.owner-section-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.owner-swatch-gst {
+  background: var(--hm-ink-3);
+}
+/* The fill of these two comes from the creator-money class; here only their size. */
+.owner-swatch.money-creator {
+  padding: 0;
+}
+.owner-creator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.owner-creator-dot.money-creator {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  flex: none;
+}
+.owner-chart-tooltip-total {
+  margin-top: 4px;
+  font-weight: 600;
+}
+.owner-owed-list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--hm-line);
+  border-radius: var(--hm-r);
+  background: var(--hm-surface);
+  list-style: none;
+}
+.owner-owed-list > li + li {
+  border-top: 1px solid var(--hm-line);
+}
+.owner-owed-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.owner-owed-row:hover {
+  background: var(--hm-bg-2);
+}
+.owner-owed-count {
+  color: var(--hm-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.owner-owed-amount {
+  text-align: right;
+}
+.owner-funnel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.owner-cancelled-line {
+  margin: 0;
+  color: var(--hm-ink-2);
+  font-size: 14px;
+}
+.owner-small-table-wrap {
+  padding: 16px 20px;
+  border: 1px solid var(--hm-line);
+  border-radius: var(--hm-r);
+  background: var(--hm-surface);
+}
+.owner-small-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.owner-small-caption {
+  margin-bottom: 8px;
+  font-weight: 600;
+  text-align: left;
+}
+.owner-small-table th,
+.owner-small-table td {
+  height: 40px;
+  padding: 0 8px;
+  border-top: 1px solid var(--hm-line);
+  text-align: left;
+}
+.owner-small-table thead th {
+  border-top: 0;
+  color: var(--hm-ink-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+.owner-small-table .owner-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Below 768 pixels a row of the small table is a stacked card, like the owner tables. */
+@media (max-width: 767px) {
+  .owner-small-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .owner-small-table tr {
+    display: block;
+    padding: 8px 0;
+    border-top: 1px solid var(--hm-line);
+  }
+  .owner-small-table th,
+  .owner-small-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    height: auto;
+    min-height: 28px;
+    padding: 2px 0;
+    border-top: 0;
+  }
+  .owner-small-table td::before {
+    content: attr(data-label);
+    color: var(--hm-ink-3);
+    font-weight: 600;
+  }
+}
+
+/* The deal drawer: groups under small headings. */
+.owner-deal-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.owner-deal-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.owner-dgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hm-line);
+}
+.owner-dgroup-title {
+  margin: 0;
+  color: var(--hm-ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.owner-dgroup-sub {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.owner-dgroup-empty,
+.owner-dgroup-note {
+  margin: 0;
+  color: var(--hm-ink-3);
+  font-size: 13px;
+}
+.owner-track {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hm-line);
+}
+.owner-email summary {
+  cursor: pointer;
+  list-style: none;
+}
+.owner-email-body {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--hm-ink-2);
 }

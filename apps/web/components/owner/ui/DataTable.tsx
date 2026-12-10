@@ -28,6 +28,7 @@ export function DataTable<Row>({
   rowLabel,
   emptyText,
   initialSort,
+  rowClassName,
 }: {
   caption: string;
   columns: DataColumn<Row>[];
@@ -38,6 +39,8 @@ export function DataTable<Row>({
   rowLabel?: (row: Row) => string;
   emptyText: string;
   initialSort?: { key: string; direction: 'asc' | 'desc' };
+  /** An extra class for a row, such as a greyed-out hidden deal. */
+  rowClassName?: (row: Row) => string | undefined;
 }) {
   const [sort, setSort] = useState(initialSort ?? null);
   const [page, setPage] = useState(0);
@@ -107,7 +110,11 @@ export function DataTable<Row>({
           {shown.map((row) => (
             <tr
               key={rowKey(row)}
-              className={onRowClick ? 'owner-dtable-click' : undefined}
+              className={
+                [onRowClick ? 'owner-dtable-click' : '', rowClassName?.(row) ?? '']
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
               tabIndex={onRowClick ? 0 : undefined}
               aria-label={onRowClick ? rowLabel?.(row) : undefined}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -124,7 +131,11 @@ export function DataTable<Row>({
               }
             >
               {columns.map((column) => (
-                <td key={column.key} className={column.numeric ? 'owner-num' : undefined}>
+                <td
+                  key={column.key}
+                  className={column.numeric ? 'owner-num' : undefined}
+                  data-label={column.header}
+                >
                   {column.render(row)}
                 </td>
               ))}

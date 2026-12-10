@@ -1,14 +1,12 @@
 'use client';
 
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { OwnerDealDetails } from './OwnerDealPage';
-import { OwnerDealsSection } from './OwnerDealsSection';
-import { OwnerFunnel } from './OwnerFunnel';
+import { OwnerDealDetails } from './OwnerDealDrawer';
+import { OwnerDealsTab } from './OwnerDealsTab';
 import { OwnerHealth } from './OwnerHealth';
-import { OwnerInProgress } from './OwnerInProgress';
 import { OwnerOverview } from './OwnerOverview';
 import { OwnerPeopleSection } from './OwnerPeopleSection';
-import { OwnerSettlements } from './OwnerSettlements';
+import { OwnerMoneyTab } from './OwnerMoneyTab';
 import { OwnerTab } from './OwnerTab';
 import { DetailsDrawer } from './ui/DetailsDrawer';
 
@@ -19,16 +17,7 @@ export function OverviewTab() {
 }
 
 export function MoneyTab() {
-  return (
-    <OwnerTab title="Money">
-      {() => (
-        <>
-          <OwnerSettlements />
-          <OwnerInProgress />
-        </>
-      )}
-    </OwnerTab>
-  );
+  return <OwnerTab title="Money">{(range) => <OwnerMoneyTab range={range} />}</OwnerTab>;
 }
 
 export function DealsTab() {
@@ -42,14 +31,7 @@ export function DealsTab() {
   };
   return (
     <>
-      <OwnerTab title="Deals">
-        {(range) => (
-          <>
-            <OwnerFunnel range={range} />
-            <OwnerDealsSection range={range} />
-          </>
-        )}
-      </OwnerTab>
+      <OwnerTab title="Deals">{(range) => <OwnerDealsTab range={range} />}</OwnerTab>
       {id ? (
         <DetailsDrawer title="Deal" onClose={closeTo}>
           <OwnerDealDetails id={id} />
