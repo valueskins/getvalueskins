@@ -234,6 +234,9 @@ export const ownerDealListQuerySchema = withOwnerDateRange(
     .object({
       ...ownerDealRangeShape,
       ...ownerDealFilterShape,
+      /** Only one creator's deals, or one brand's, for the people drawers. Not in the CSV. */
+      creatorId: z.string().uuid().optional(),
+      brandId: z.string().uuid().optional(),
       cursor: z.string().min(1).max(500).optional(),
     })
     .strict(),

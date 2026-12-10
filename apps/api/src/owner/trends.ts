@@ -56,7 +56,7 @@ function oncePerRequest(razorpay: OwnerRazorpay): OwnerRazorpay {
 }
 
 /** A timestamp column's India Standard Time day, Monday of its week, or month, as text. */
-function bucketOf(column: PgColumn, bucket: OwnerSeriesBucket): SQL<string> {
+export function bucketOf(column: PgColumn, bucket: OwnerSeriesBucket): SQL<string> {
   const local = sql`(${column}) at time zone 'Asia/Kolkata'`;
   if (bucket === 'day') return sql<string>`to_char(${local}, 'YYYY-MM-DD')`;
   if (bucket === 'week') return sql<string>`to_char(date_trunc('week', ${local}), 'YYYY-MM-DD')`;

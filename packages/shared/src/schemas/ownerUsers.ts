@@ -28,6 +28,17 @@ const searchText = z
   .transform((v) => v.replace(/^@/, '').trim())
   .pipe(z.string().min(1).max(OWNER_USERS_SEARCH_MAX));
 
+/**
+ * How a people list is ordered (SPEC 12a). `newest` is the sign-up order and the default. The
+ * others rank every account that matches the filters, biggest first, by a deal figure of the deal
+ * type asked for. The CSV files keep the newest-first order and take no sort.
+ */
+export const OWNER_CREATOR_SORTS = ['newest', 'earned', 'completed'] as const;
+export const OWNER_BRAND_SORTS = ['newest', 'spend'] as const;
+
+export type OwnerCreatorSort = (typeof OWNER_CREATOR_SORTS)[number];
+export type OwnerBrandSort = (typeof OWNER_BRAND_SORTS)[number];
+
 /** The filters of the creators list, shared by the list and its CSV file (SPEC 12a). */
 export const ownerCreatorFilterShape = {
   q: searchText.optional(),
@@ -45,6 +56,7 @@ export const ownerCreatorListQuerySchema = withOwnerDateRange(
     .object({
       ...ownerDealRangeShape,
       ...ownerCreatorFilterShape,
+      sort: z.enum(OWNER_CREATOR_SORTS).optional(),
       cursor: z.string().min(1).max(500).optional(),
     })
     .strict(),
@@ -63,6 +75,7 @@ export const ownerBrandListQuerySchema = withOwnerDateRange(
     .object({
       ...ownerDealRangeShape,
       ...ownerBrandFilterShape,
+      sort: z.enum(OWNER_BRAND_SORTS).optional(),
       cursor: z.string().min(1).max(500).optional(),
     })
     .strict(),
@@ -102,12 +115,22 @@ export const ownerUsersSummaryResponseSchema = z.object({
     ...peopleTotals,
     billingAdded: count,
     gstinAdded: count,
+    /** Brands with at least one published deal that is not hidden, of every deal type. */
+    postedDeal: count,
     byBillingState: z.array(ownerBreakdownItemSchema),
   }),
   /** Sign-ups per India Standard Time month, deleted accounts not counted. */
   months: z.array(
     z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), creators: count, brands: count }),
   ),
+  /**
+   * Sign-ups per day, week or month by the length of the range (the money series' rule), for the
+   * Sign-ups charts. All time runs from the first sign-up to today. Deleted accounts not counted.
+   */
+  series: z.object({
+    bucket: z.enum(['day', 'week', 'month']),
+    points: z.array(z.object({ start: z.string(), creators: count, brands: count })),
+  }),
 });
 
 export type OwnerUsersSummaryResponse = z.infer<typeof ownerUsersSummaryResponseSchema>;

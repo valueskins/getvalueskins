@@ -261,6 +261,9 @@ export async function listOwnerDeals(
   const ofKind = kindCondition(kind);
   if (ofKind) filters.push(ofKind);
   if (query.status) filters.push(eq(deals.status, query.status));
+  // The people drawers: one creator's deals, or one brand's.
+  if (query.creatorId) filters.push(eq(deals.creatorId, query.creatorId));
+  if (query.brandId) filters.push(eq(deals.brandId, query.brandId));
   if (query.q) {
     const contains = `%${escapeLike(query.q)}%`;
     filters.push(

@@ -6,6 +6,11 @@ const cursorSchema = z
     /** published_at as an ISO string; only the feed orders by it. */
     p: z.string().datetime().optional(),
     i: z.string().uuid(),
+    /** The sorted value of the last row, for a list ranked by a whole number (owner people lists). */
+    v: z
+      .string()
+      .regex(/^\d{1,18}$/)
+      .optional(),
   })
   .strict();
 
