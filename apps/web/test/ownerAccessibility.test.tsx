@@ -105,13 +105,10 @@ describe('the owner pages and assistive technology (SPEC 12a)', () => {
 describe('the owner phone styles (390px)', () => {
   const css = readFileSync(join(root, 'app', 'owner', 'owner.css'), 'utf8');
 
-  it('stacks a row header like any other cell', () => {
-    expect(css).toMatch(/\.dt-stack th\[scope='row'\]::before/);
-  });
-
   it('keeps every table link at least a finger tall on phones and touch screens', () => {
     expect(css).toMatch(/\(max-width: 767px\), \(pointer: coarse\)/);
-    expect(css).toMatch(/\.dt \.idc[\s\S]*?min-height: var\(--tap\)/);
+    expect(css).toMatch(/\.owner-dtable \.idc[\s\S]*?min-height: var\(--tap\)/);
+    expect(css).not.toContain('.dt-stack');
   });
 
   const block = (selector: string) => {
