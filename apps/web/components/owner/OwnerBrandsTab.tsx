@@ -56,6 +56,7 @@ function BrandCards({ range }: { range: OwnerDateRange | null }) {
   const before = useOwnerUsersSummary(previousRange, previousRange !== null);
   useOwnerSessionExpiry(summary.error);
   useOwnerSessionExpiry(everyone.error);
+  useOwnerSessionExpiry(before.error);
   const allTime = range ? everyone : summary;
   const state = {
     loading: !summary.data && !summary.isError,
