@@ -60,7 +60,7 @@ jobs:
       BARTER_DEALS_MODE: 'on'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v4
 
