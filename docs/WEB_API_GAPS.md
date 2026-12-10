@@ -88,7 +88,7 @@ Found while building W1.
 - **Unused copy:** `payCommissionLabel` in `copy.ts`.
   - **Done.** Deleted.
 - **Preview deployments and sign-in:** a `*.vercel.app` preview cannot sign in (`WEB_ORIGIN` is one origin, the cookie is for `.valueskins.com`, the Instagram callback returns to `WEB_ORIGIN`).
-  - **Not doing.** Sign-in is tested on `staging.valueskins.com` only, by pointing it at a branch for a while (DEPLOYMENT.md sections 9 and 9a). Supporting previews would need several origins in CORS, the Origin check and Socket.io, and a cookie and callback plan for another domain.
+  - **Not doing.** Sign-in was to be tested on `staging.valueskins.com` only, by pointing it at a branch for a while (DEPLOYMENT.md sections 9 and 9a). No staging environment is set up. Supporting previews would need several origins in CORS, the Origin check and Socket.io, and a cookie and callback plan for another domain.
 - **Deploy doc test:** `deployConfig.test.ts` still expected `NEXT_PUBLIC_AUTH_EMAIL_ENABLED` in `docs/DEPLOYMENT.md`.
   - **Done.** The test now checks that the retired web variables are named nowhere in DEPLOYMENT.md or `apps/web/.env.example`.
 

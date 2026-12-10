@@ -29,7 +29,7 @@ If a prompt, the plan, the spec and the code disagree, or something seems wrong,
 - Ask before deleting anything you are not sure is unused.
 - End every task with:
   - what you built or changed
-  - how to run and verify it, locally and on staging
+  - how to run and verify it, locally and then on production (there is no staging environment, section 5)
   - the tests you added
   - the docs you updated
   - anything open or needing a human (keys, dashboard settings, decisions)
@@ -41,7 +41,7 @@ If a prompt, the plan, the spec and the code disagree, or something seems wrong,
 - Node 22, pnpm 9 workspaces, TypeScript `strict` everywhere, ESM.
 - `apps/api`: Express 5, Drizzle ORM on PostgreSQL 16 (node-postgres), Zod, pino, rate-limiter-flexible, PDFKit, Resend. Socket.io from Prompt 16. Deployed on Render, Singapore.
 - `packages/shared`: money math, the deal state machine and allowed actions, enums, Zod request and response schemas, and text constants. Both apps import it, so rules and numbers can never disagree. Any rule needed by both apps lives here.
-- `apps/web`: Next.js. Production is on Netlify's Free plan with no Git link (GitHub Actions builds it and deploys it with the Netlify CLI, started by hand from `main` after CI has passed for that commit; at most 8 production deploys a month); staging is on Vercel. See section 15.
+- `apps/web`: Next.js. Production is on Netlify's Free plan with no Git link (GitHub Actions builds it and deploys it with the Netlify CLI, started by hand from `main` after CI has passed for that commit; at most 8 production deploys a month). No staging environment is set up. See section 15.
 - `docs/`: spec, replacement plan, deployment, runbook.
 
 Commands (from the repo root):
@@ -53,7 +53,7 @@ Commands (from the repo root):
 ## 5. Environments and configuration
 
 - Environments: `development`, `test`, `staging`, `production`.
-  - Staging: `staging.valueskins.com` and `api-staging.valueskins.com`, Razorpay test mode.
+  - **No staging environment is set up.** Production is the only deployed environment. The code still accepts `NODE_ENV=staging`, and `docs/DEPLOYMENT.md` keeps the steps for setting one up (`staging.valueskins.com` and `api-staging.valueskins.com`, Razorpay test mode), but none exists. Check a change locally before it goes to production.
   - Production: `valueskins.com` and `api.valueskins.com`, live mode.
 - All configuration comes from env vars, validated with Zod at startup in `apps/api/src/env/`. The process exits with a clear message if anything is missing or invalid. A new env var needs four things: the schema, `.env.example` (name and one-line comment, no value), CI, and `docs/DEPLOYMENT.md`.
 - Startup guards (`apps/api/src/env/startupGuards.ts`) refuse to start when:

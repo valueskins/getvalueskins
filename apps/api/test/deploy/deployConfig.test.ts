@@ -305,9 +305,11 @@ describe('docs/DEPLOYMENT.md', () => {
     }
   });
 
-  it('says the staging services are managed by hand and are not in render.yaml', () => {
-    expect(deploymentDoc).toContain('Staging is managed by hand');
-    expect(renderYaml).toContain('Staging is managed by hand');
+  it('says no staging environment is set up, and render.yaml has none', () => {
+    expect(deploymentDoc).toContain('No staging environment is set up');
+    expect(renderYaml).toContain('No staging environment is set up');
+    expect(deploymentDoc).not.toContain('Staging is managed by hand');
+    expect(deploymentDoc).not.toContain('valueskins-api-staging` for staging');
   });
 
   it('documents the web env vars', () => {
@@ -347,12 +349,14 @@ describe('SUPPORT_EMAIL (SPEC 21)', () => {
     expect(example).toMatch(/^SUPPORT_EMAIL=\s*$/m);
   });
 
-  it('is documented as founder@valueskins.com for staging and production', () => {
+  it('is documented as founder@valueskins.com in production, and on staging if one is set up', () => {
     const section = deploymentDoc.slice(
       deploymentDoc.indexOf('**`SUPPORT_EMAIL` in every environment.**'),
     );
-    expect(section.slice(0, 700)).toContain('`founder@valueskins.com` on staging');
-    expect(section.slice(0, 700)).toContain('and in production');
+    expect(section.slice(0, 700)).toContain('`founder@valueskins.com` in production');
+    expect(section.slice(0, 700)).toContain(
+      'on staging (set by hand in the dashboard) if one is set up',
+    );
     expect(deploymentDoc).toMatch(/\| `SUPPORT_EMAIL`\s+\| `founder@valueskins\.com`/);
   });
 });

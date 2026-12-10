@@ -9,9 +9,8 @@
 # is described in docs/DEPLOYMENT.md section 21.9, and must happen before PAYMENTS_MODE or
 # DEAL_POSTING_MODE leave `off`.
 #
-# STAGING is not in this file. The staging services already exist and are managed by hand in the
-# Render dashboard (docs/DEPLOYMENT.md, "Staging is managed by hand"). Applying this Blueprint
-# creates production only.
+# STAGING is not in this file. No staging environment is set up (docs/DEPLOYMENT.md, the note at
+# the top). Applying this Blueprint creates production only.
 #
 # Variables marked `sync: false` are prompted for in the dashboard when the
 # Blueprint is first applied (or when a service is added to it), and are then owned
@@ -34,7 +33,7 @@ services:
     plan: free
     region: singapore
     branch: main
-    # Deployed by hand (Render: Manual Deploy), after staging has shown the change works,
+    # Deployed by hand (Render: Manual Deploy), after the change has been checked locally,
     # and after any new migration has been run by hand against the production database
     # (docs/DEPLOYMENT.md section 21.4).
     autoDeployTrigger: 'off'

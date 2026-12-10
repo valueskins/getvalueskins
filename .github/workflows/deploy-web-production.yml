@@ -1,8 +1,8 @@
 # Deploys the production web app (valueskins.com) to Netlify. docs/DEPLOYMENT.md section 21.6.
 #
 # The Netlify site has no Git link (the Free plan cannot connect a private organization repo), so
-# this workflow builds apps/web and uploads it with the Netlify CLI. Staging is on Vercel and is
-# not touched.
+# this workflow builds apps/web and uploads it with the Netlify CLI. No staging environment is
+# set up.
 #
 # It runs only when started by hand (Actions > deploy-web-production > Run workflow), from main,
 # and never for a fork. A production deploy costs 15 of the Free plan's 300 monthly credits, so
