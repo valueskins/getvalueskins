@@ -209,7 +209,7 @@ const CREATOR_COLUMNS: DataColumn<OwnerCreatorRow>[] = [
 function CreatorDrawer({ row, onClose }: { row: OwnerCreatorRow; onClose: () => void }) {
   return (
     <DetailsDrawer title={at(row.username)} onClose={onClose}>
-      <div className="owner-drawer">
+      <div className="owner-person-drawer">
         <Group title="Contact">
           <Facts>
             <dt>Name</dt>

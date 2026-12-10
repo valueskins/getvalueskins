@@ -165,6 +165,30 @@ describe('DataTable', () => {
       'descending',
     );
   });
+  it('leaves the order to the server when it is told the sort, and asks for a column', () => {
+    const onSort = vi.fn();
+    render(
+      <DataTable
+        caption="Rows"
+        columns={COLUMNS}
+        rows={ROWS.slice(0, 3)}
+        rowKey={(r) => r.id}
+        emptyText="None"
+        sort={{ key: 'amount', direction: 'desc' }}
+        onSort={onSort}
+      />,
+    );
+    const first = () => within(screen.getAllByRole('row')[1]!).getAllByRole('cell')[0]!.textContent;
+    // The rows stay in the order they came, and the header shows the server's order.
+    expect(first()).toBe('Row 00');
+    expect(screen.getByRole('columnheader', { name: /Amount/ })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Amount/ }));
+    expect(onSort).toHaveBeenCalledWith('amount');
+    expect(first()).toBe('Row 00');
+  });
   it('right-aligns numbers', () => {
     render(
       <DataTable

@@ -195,7 +195,7 @@ const BRAND_COLUMNS: DataColumn<OwnerBrandRow>[] = [
 function BrandDrawer({ row, onClose }: { row: OwnerBrandRow; onClose: () => void }) {
   return (
     <DetailsDrawer title={at(row.username)} onClose={onClose}>
-      <div className="owner-drawer">
+      <div className="owner-person-drawer">
         <Group title="Contact">
           <Facts>
             <dt>Name</dt>

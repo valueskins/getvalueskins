@@ -1024,7 +1024,7 @@
   font-size: 13px;
   color: var(--hm-ink-3);
 }
-.owner-drawer {
+.owner-person-drawer {
   display: flex;
   flex-direction: column;
   gap: 16px;

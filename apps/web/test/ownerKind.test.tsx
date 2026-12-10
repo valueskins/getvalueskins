@@ -243,10 +243,10 @@ describe('every owner request carries the deal type', () => {
 
   it('sends it with the Health requests and the Health dot of the sidebar', async () => {
     setSearch('kind=BARTER_PRODUCTS');
-    const requests = await requestsOf('health', ['/health']);
-    expect(requests.get('/health')!.length).toBeGreaterThan(0);
-    for (const query of requests.get('/health')!) {
-      expect(query.get('kind')).toBe('BARTER_PRODUCTS');
+    const requests = await requestsOf('health', ['/health', '/attention']);
+    for (const path of ['/health', '/attention']) {
+      expect(requests.get(path)!.length).toBeGreaterThan(0);
+      for (const query of requests.get(path)!) expect(query.get('kind')).toBe('BARTER_PRODUCTS');
     }
   });
 });
@@ -283,13 +283,9 @@ describe('the sections that never follow the deal type', () => {
     for (const tab of ['creators', 'brands'] as const) {
       mockApi(overviewRoutes({ ...OWNER_PEOPLE_EMPTY }));
       const view = renderWithProviders(<OwnerPage tab={tab} />);
-      const heading = await screen.findByRole('heading', {
-        name: tab === 'creators' ? /^Creators/ : /^Brands/,
-        level: 2,
-      });
-      const tip = within(heading).getByRole('button', { name: 'About Sign-ups and totals' });
+      const tip = await screen.findByRole('button', { name: 'About New in range' });
       fireEvent.focus(tip);
-      expect(await within(heading).findByRole('tooltip')).toHaveTextContent('All deal types');
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('All deal types');
       view.unmount();
     }
   });
@@ -297,9 +293,9 @@ describe('the sections that never follow the deal type', () => {
   it('say it on the webhook events of Health', async () => {
     mockApi(overviewRoutes({ 'GET /owner/health': EMPTY_HEALTH }));
     renderWithProviders(<OwnerPage tab="health" />);
-    const heading = await screen.findByRole('heading', { name: /Webhook events/ });
-    expect(
-      within(heading).getByRole('button', { name: /About Webhook events/ }),
-    ).toBeInTheDocument();
+    const heading = await screen.findByRole('heading', { name: /Webhook errors/ });
+    const tip = within(heading).getByRole('button', { name: 'About Webhook errors' });
+    fireEvent.focus(tip);
+    expect(await within(heading).findByRole('tooltip')).toHaveTextContent('All deal types');
   });
 });

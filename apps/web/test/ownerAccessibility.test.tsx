@@ -7,6 +7,7 @@ import OwnerLoginPage from '@/app/owner/login/page';
 import { OwnerPage } from './helpers/ownerPage';
 import { apiError, json, mockApi } from './helpers/api';
 import { setSearch } from './helpers/nav';
+import { OWNER_PEOPLE_EMPTY } from './helpers/ownerPeople';
 import { renderWithProviders } from './helpers/render';
 
 const root = join(__dirname, '..');
@@ -59,8 +60,14 @@ describe('the owner pages and assistive technology (SPEC 12a)', () => {
     setSearch('cq=first&bq=brandone');
     let total = 0;
     const page = () => ({ items: [], nextCursor: null, total: total++ });
+    // The sign-up numbers change on each load, so the section around the search box draws again.
+    const signups = () => {
+      const summary = OWNER_PEOPLE_EMPTY['GET /owner/users/summary'];
+      return { ...summary, creators: { ...summary.creators, total: total++ } };
+    };
     mockApi({
       'GET /owner/me': true,
+      'GET /owner/users/summary': () => json(200, signups()),
       'GET /owner/creators': () => json(200, page()),
       'GET /owner/brands': () => json(200, page()),
     });
