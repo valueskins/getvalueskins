@@ -2,10 +2,11 @@
 
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { OwnerDealDetails } from './OwnerDealDrawer';
+import { OwnerBrandsTab } from './OwnerBrandsTab';
+import { OwnerCreatorsTab } from './OwnerCreatorsTab';
 import { OwnerDealsTab } from './OwnerDealsTab';
 import { OwnerHealth } from './OwnerHealth';
 import { OwnerOverview } from './OwnerOverview';
-import { OwnerPeopleSection } from './OwnerPeopleSection';
 import { OwnerMoneyTab } from './OwnerMoneyTab';
 import { OwnerTab } from './OwnerTab';
 import { DetailsDrawer } from './ui/DetailsDrawer';
@@ -42,19 +43,11 @@ export function DealsTab() {
 }
 
 export function CreatorsTab() {
-  return (
-    <OwnerTab title="Creators">
-      {(range) => <OwnerPeopleSection which="creators" range={range} />}
-    </OwnerTab>
-  );
+  return <OwnerTab title="Creators">{(range) => <OwnerCreatorsTab range={range} />}</OwnerTab>;
 }
 
 export function BrandsTab() {
-  return (
-    <OwnerTab title="Brands">
-      {(range) => <OwnerPeopleSection which="brands" range={range} />}
-    </OwnerTab>
-  );
+  return <OwnerTab title="Brands">{(range) => <OwnerBrandsTab range={range} />}</OwnerTab>;
 }
 
 export function HealthTab() {

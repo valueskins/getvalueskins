@@ -6,6 +6,8 @@ import { apiError, mockApi } from './helpers/api';
 import { nav, setSearch } from './helpers/nav';
 import { OwnerPage, type OwnerTabName } from './helpers/ownerPage';
 import { renderWithProviders } from './helpers/render';
+import type { OwnerAttentionItem } from '@valueskins/shared';
+import { healthProblemCount } from '@/components/owner/OwnerFrame';
 import {
   ownerComparisonText,
   ownerPreviousRange,
@@ -80,28 +82,58 @@ describe('the six owner tabs (SPEC 12a)', () => {
 });
 
 describe('the Health dot', () => {
-  const health = (n: number) => ({
-    range: { from: null, to: null },
-    openDisputes: { total: n, rows: [] },
-    failedPayments: { total: 0, rows: [] },
-    notReceived: { total: 0, rows: [] },
-    failedEmails: { total: 0, rows: [], byProvider: [] },
-    webhooks: { withError: 0, neverProcessed: 0, rows: [] },
+  const item = (type: OwnerAttentionItem['type'], count: number): OwnerAttentionItem => ({
+    type,
+    group: null,
+    count,
+    amountPaise: null,
+    dealIds: [],
   });
 
-  it('shows a count only when there is a problem', async () => {
-    mockApi({ 'GET /owner/me': { ok: true }, 'GET /owner/health': health(3) });
-    renderWithProviders(<OwnerPage tab="overview" />);
+  it('counts every problem from the attention list, and never what creators are owed', async () => {
+    const api = mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/attention': {
+        kind: 'ALL',
+        items: [
+          item('OWED_TO_CREATORS', 9),
+          item('OPEN_DISPUTES', 1),
+          item('FAILED_EMAILS', 2),
+          item('SHIPPING_OVERDUE', 1),
+        ],
+      },
+    });
+    renderWithProviders(<OwnerPage tab="money" />);
     const side = await screen.findByRole('navigation', { name: 'Owner' });
-    expect(await within(side).findByLabelText('3 to look at')).toHaveTextContent('3');
+    const dot = await within(side).findByLabelText('4 to look at');
+    expect(dot).toHaveTextContent('4');
+    expect(dot.closest('a')).toHaveTextContent('Health');
+    // The dot no longer asks for the Health tab's numbers.
+    const paths = api.fetchMock.mock.calls.map(
+      ([i]) => new URL(String(i), 'http://localhost').pathname,
+    );
+    expect(paths).not.toContain('/api/owner/health');
   });
 
-  it('draws nothing when all is fine', async () => {
-    mockApi({ 'GET /owner/me': { ok: true }, 'GET /owner/health': health(0) });
-    renderWithProviders(<OwnerPage tab="overview" />);
+  it('draws nothing when the only item is money owed to creators', async () => {
+    mockApi({
+      'GET /owner/me': { ok: true },
+      'GET /owner/attention': { kind: 'ALL', items: [item('OWED_TO_CREATORS', 9)] },
+    });
+    renderWithProviders(<OwnerPage tab="money" />);
     const side = await screen.findByRole('navigation', { name: 'Owner' });
     await waitFor(() => expect(side).toBeInTheDocument());
     expect(within(side).queryByRole('img')).toBeNull();
+  });
+
+  it('works the count out from the items', () => {
+    expect(healthProblemCount(undefined)).toBe(0);
+    expect(
+      healthProblemCount({
+        kind: 'ALL',
+        items: [item('OWED_TO_CREATORS', 5), item('WEBHOOK_PROBLEMS', 2), item('NOT_RECEIVED', 1)],
+      }),
+    ).toBe(3);
   });
 });
 

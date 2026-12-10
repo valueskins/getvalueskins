@@ -11,8 +11,9 @@ import { LoadError } from '@/components/ui/LoadError';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Wordmark } from '@/components/shell/Wordmark';
 import { OwnerHeader } from './OwnerHeader';
-import { useOwnerHealth } from './ownerApi';
-import { OWNER_TABS, ownerTabHref, readOwnerRange } from './ownerRange';
+import type { OwnerAttentionResponse } from '@valueskins/shared';
+import { useOwnerAttention } from './ownerApi';
+import { OWNER_TABS, ownerTabHref } from './ownerRange';
 import { ownerSessionKey, useOwnerSession } from './useOwnerSession';
 
 /**
@@ -34,22 +35,14 @@ export function isTabCurrent(tabHref: string, pathname: string): boolean {
 }
 
 /**
- * How many things on the Health tab need a look: the six numbers of platform health added up.
- * Zero draws no dot.
+ * How many problems the Health tab's checks have (SPEC 12a), from GET /owner/attention: every item
+ * but what creators are owed, which is money in progress, not a problem. Zero draws no dot.
  */
-function useHealthProblemCount(): number {
-  const params = useSearchParams();
-  const range = readOwnerRange(params, new Date()).range;
-  const health = useOwnerHealth(range).data;
-  if (!health) return 0;
-  return (
-    health.openDisputes.total +
-    health.failedPayments.total +
-    health.notReceived.total +
-    health.failedEmails.total +
-    health.webhooks.withError +
-    health.webhooks.neverProcessed
-  );
+export function healthProblemCount(attention: OwnerAttentionResponse | undefined): number {
+  if (!attention) return 0;
+  return attention.items
+    .filter((item) => item.type !== 'OWED_TO_CREATORS')
+    .reduce((n, item) => n + item.count, 0);
 }
 
 /**
@@ -59,7 +52,7 @@ function useHealthProblemCount(): number {
 function OwnerSidebar({ busy, onLogOut }: { busy: boolean; onLogOut: () => void }) {
   const pathname = usePathname() ?? '/owner';
   const params = useSearchParams();
-  const problems = useHealthProblemCount();
+  const problems = healthProblemCount(useOwnerAttention().data);
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
   return (

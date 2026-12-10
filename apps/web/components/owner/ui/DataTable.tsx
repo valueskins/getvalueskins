@@ -29,6 +29,8 @@ export function DataTable<Row>({
   emptyText,
   initialSort,
   rowClassName,
+  sort: sortProp,
+  onSort,
 }: {
   caption: string;
   columns: DataColumn<Row>[];
@@ -41,11 +43,20 @@ export function DataTable<Row>({
   initialSort?: { key: string; direction: 'asc' | 'desc' };
   /** An extra class for a row, such as a greyed-out hidden deal. */
   rowClassName?: (row: Row) => string | undefined;
+  /**
+   * A table the server sorts: `sort` is the order shown and `onSort` asks for a column's order.
+   * The rows are then shown as they come, and only the columns with `sortValue` have a button.
+   */
+  sort?: { key: string; direction: 'asc' | 'desc' } | null;
+  onSort?: (key: string) => void;
 }) {
-  const [sort, setSort] = useState(initialSort ?? null);
+  const [localSort, setSort] = useState(initialSort ?? null);
+  const controlled = onSort !== undefined;
+  const sort = controlled ? (sortProp ?? null) : localSort;
   const [page, setPage] = useState(0);
 
   const sorted = useMemo(() => {
+    if (controlled) return rows;
     const column = columns.find((c) => c.key === sort?.key);
     if (!column?.sortValue || !sort) return rows;
     const value = column.sortValue;
@@ -56,7 +67,7 @@ export function DataTable<Row>({
       if (x === y) return 0;
       return (x < y ? -1 : 1) * sign;
     });
-  }, [columns, rows, sort]);
+  }, [columns, rows, sort, controlled]);
 
   if (rows.length === 0) return <p className="owner-table-empty">{emptyText}</p>;
 
@@ -69,6 +80,10 @@ export function DataTable<Row>({
 
   function toggle(key: string) {
     setPage(0);
+    if (onSort) {
+      onSort(key);
+      return;
+    }
     setSort((now) =>
       now?.key === key
         ? { key, direction: now.direction === 'asc' ? 'desc' : 'asc' }

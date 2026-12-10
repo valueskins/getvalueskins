@@ -1,18 +1,19 @@
 'use client';
 
-import {
-  OWNER_HEALTH_ROWS_SHOWN,
-  type OwnerDateRange,
-  type OwnerHealthResponse,
-} from '@valueskins/shared';
+import type { OwnerBarterAlertRow, OwnerDateRange, OwnerHealthResponse } from '@valueskins/shared';
+import { useRouter, useSearchParams } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { LoadError } from '@/components/ui/LoadError';
 import { Money } from '@/components/ui/Money';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { at } from '@/lib/dealView';
 import { formatCount, formatDate } from '@/lib/format';
 import { OwnerDealLink } from './OwnerDealLink';
-import { InfoTip } from './ui/InfoTip';
 import { useOwnerSessionExpiry } from './OwnerFrame';
+import { CreatorMoney } from './OwnerMoney';
 import { useOwnerHealth } from './ownerApi';
+import { ownerDealHref } from './ownerRange';
+import { DataTable, type DataColumn } from './ui/DataTable';
+import { InfoTip } from './ui/InfoTip';
 
 const PROVIDER_LABEL: Record<string, string> = {
   resend: 'Resend',
@@ -30,281 +31,384 @@ export function templateLabel(template: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function Card({ label, hint, value }: { label: string; hint: string; value: number }) {
-  return (
-    <div className="owner-card">
-      <dt className="owner-card-label">{label}</dt>
-      <dd className="owner-card-value hm-num">{formatCount(value)}</dd>
-      <dd className="hm-small">{hint}</dd>
-    </div>
-  );
-}
+const ALL_TYPES =
+  'All deal types. A webhook event is not tied to a deal, so hidden deals cannot be left out.';
+const RIGHT_NOW = 'Right now, whatever the range.';
 
-function DealLink({ id, shortId }: { id: string; shortId: string }) {
-  return <OwnerDealLink id={id}>{shortId}</OwnerDealLink>;
-}
-
-/** A small table of the newest rows of one list, and a line when the list is longer than that. */
-function List({
-  title,
-  total,
-  shown,
-  headings,
-  info,
-  children,
-}: {
+/** One check of the Health tab (SPEC 12a): its count and, when there is a problem, its rows. */
+export interface HealthCheck {
+  key: string;
   title: string;
-  /** A small tooltip beside the heading, for a list the deal type filter does not narrow. */
-  info?: string;
-  total: number;
+  info: string;
+  count: number;
+  /** How many rows the API sent; fewer than `count` adds a "newest" line. */
   shown: number;
-  headings: string[];
-  children: React.ReactNode;
-}) {
-  if (total === 0) return null;
-  return (
-    <div className="owner-people">
-      <h3 className="hm-h3 owner-heading-tip">
-        {title}
-        {info ? <InfoTip label={title}>{info}</InfoTip> : null}
-      </h3>
-      <div
-        className="dt-wrap owner-deals-wrap"
-        tabIndex={0}
-        role="region"
-        aria-label={`${title} table`}
-      >
-        <table className="dt dt-stack">
-          <thead>
-            <tr>
-              {headings.map((h) => (
-                <th key={h} scope="col">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>{children}</tbody>
-        </table>
+  table: ReactNode;
+}
+
+type Keyed<T> = T & { rowKey: string };
+
+/** Rows of a check with a key each: one deal can have more than one failed payment. */
+function keyed<T extends object>(rows: T[]): Keyed<T>[] {
+  return rows.map((row, i) => ({ ...row, rowKey: String(i) }));
+}
+
+function grey(text: string) {
+  return <span className="c-ink-3">{text}</span>;
+}
+
+const dealColumn = <T extends { shortId: string }>(): DataColumn<T> => ({
+  key: 'deal',
+  header: 'Deal',
+  render: (r) => <span className="t-mono">{r.shortId}</span>,
+});
+
+const BARTER_COLUMNS: DataColumn<Keyed<OwnerBarterAlertRow>>[] = [
+  {
+    key: 'deal',
+    header: 'Deal',
+    render: (r) => (
+      <div className="owner-cell-lines min-w-0">
+        <span className="owner-cell-title">{r.title ?? 'Untitled draft'}</span>
+        <span className="c-ink-3 t-small t-mono">{r.shortId}</span>
       </div>
-      {total > shown ? (
-        <p className="hm-small">
-          Showing the newest {formatCount(shown)} of {formatCount(total)}.
+    ),
+  },
+  {
+    key: 'people',
+    header: 'Brand to creator',
+    render: (r) => (
+      <span>
+        {at(r.brandUsername)} <span className="c-ink-3">to</span>{' '}
+        {r.creatorUsername ? at(r.creatorUsername) : grey('no creator yet')}
+      </span>
+    ),
+  },
+  { key: 'since', header: 'Since', render: (r) => formatDate(r.startedAt) },
+];
+
+/** Every check in its order, from the health response, each defined once (SPEC 12a). */
+export function healthChecks(
+  data: OwnerHealthResponse,
+  openDeal: (id: string) => void,
+): HealthCheck[] {
+  const { openDisputes, failedPayments, notReceived, failedEmails, webhooks } = data;
+  const errors = keyed(webhooks.rows.filter((r) => r.state === 'ERROR'));
+  const notProcessed = keyed(webhooks.rows.filter((r) => r.state === 'NOT_PROCESSED'));
+  const webhookColumns: DataColumn<(typeof errors)[number]>[] = [
+    {
+      key: 'event',
+      header: 'Event',
+      render: (r) => <span className="t-mono owner-cell-email">{r.id}</span>,
+    },
+    { key: 'type', header: 'Type', render: (r) => r.eventType },
+    { key: 'received', header: 'Received', render: (r) => formatDate(r.receivedAt) },
+  ];
+  const onDeal = (r: { dealId: string }) => openDeal(r.dealId);
+  const label = (r: { shortId: string }) => `Open deal ${r.shortId}`;
+  const barter = (
+    key: string,
+    title: string,
+    info: string,
+    section: OwnerHealthResponse['shippingOverdue'],
+  ): HealthCheck => ({
+    key,
+    title,
+    info: `${info} ${RIGHT_NOW} Products deals only.`,
+    count: section.total,
+    shown: section.rows.length,
+    table: (
+      <DataTable
+        caption={title}
+        columns={BARTER_COLUMNS}
+        rows={keyed(section.rows)}
+        rowKey={(r) => r.rowKey}
+        onRowClick={onDeal}
+        rowLabel={label}
+        emptyText="None"
+      />
+    ),
+  });
+
+  return [
+    {
+      key: 'disputes',
+      title: 'Open disputes',
+      info: `Disputes still open. ${RIGHT_NOW}`,
+      count: openDisputes.total,
+      shown: openDisputes.rows.length,
+      table: (
+        <DataTable
+          caption="Open disputes"
+          columns={[
+            dealColumn(),
+            { key: 'subject', header: 'Subject', render: (r) => r.subject },
+            { key: 'raised', header: 'Raised', render: (r) => formatDate(r.raisedAt) },
+          ]}
+          rows={keyed(openDisputes.rows)}
+          rowKey={(r) => r.rowKey}
+          onRowClick={onDeal}
+          rowLabel={label}
+          emptyText="None"
+        />
+      ),
+    },
+    {
+      key: 'failed-payments',
+      title: 'Failed fee payments',
+      info: 'Fee payments that failed in the range: a declined attempt the brand may retry, or a duplicate payment to refund by hand. The reason tells them apart.',
+      count: failedPayments.total,
+      shown: failedPayments.rows.length,
+      table: (
+        <DataTable
+          caption="Failed fee payments"
+          columns={[
+            dealColumn(),
+            {
+              key: 'amount',
+              header: 'Amount',
+              numeric: true,
+              render: (r) => <Money paise={r.amountPaise} />,
+            },
+            { key: 'reason', header: 'Reason', render: (r) => r.reason ?? grey('None given') },
+            { key: 'failed', header: 'Failed', render: (r) => formatDate(r.failedAt) },
+          ]}
+          rows={keyed(failedPayments.rows)}
+          rowKey={(r) => r.rowKey}
+          onRowClick={onDeal}
+          rowLabel={label}
+          emptyText="None"
+        />
+      ),
+    },
+    {
+      key: 'not-received',
+      title: 'Not received payments',
+      info: 'Payments from a brand that the creator marked Not received in the range, counted by the day they were marked.',
+      count: notReceived.total,
+      shown: notReceived.rows.length,
+      table: (
+        <DataTable
+          caption="Not received payments"
+          columns={[
+            dealColumn(),
+            {
+              key: 'stage',
+              header: 'Stage',
+              render: (r) => (r.stage === 'ADVANCE' ? 'Advance' : 'Final'),
+            },
+            {
+              key: 'amount',
+              header: 'Amount',
+              numeric: true,
+              render: (r) => <CreatorMoney paise={r.amountPaise} />,
+            },
+            { key: 'reason', header: 'Reason', render: (r) => r.reason ?? grey('None given') },
+            { key: 'marked', header: 'Marked', render: (r) => formatDate(r.markedAt) },
+          ]}
+          rows={keyed(notReceived.rows)}
+          rowKey={(r) => r.rowKey}
+          onRowClick={onDeal}
+          rowLabel={label}
+          emptyText="None"
+        />
+      ),
+    },
+    {
+      key: 'failed-emails',
+      title: 'Failed emails',
+      info: 'Emails that could not be sent in the range, by provider. An email with no deal, such as a sign-in code, is counted too.',
+      count: failedEmails.total,
+      shown: failedEmails.rows.length,
+      table: (
+        <>
+          <p className="owner-check-note">
+            By provider:{' '}
+            {failedEmails.byProvider
+              .map((p) => `${providerLabel(p.provider)} ${formatCount(p.count)}`)
+              .join(', ')}
+          </p>
+          <DataTable
+            caption="Failed emails"
+            columns={[
+              { key: 'email', header: 'Email', render: (r) => templateLabel(r.template) },
+              { key: 'provider', header: 'Provider', render: (r) => providerLabel(r.provider) },
+              {
+                key: 'deal',
+                header: 'Deal',
+                render: (r) =>
+                  r.dealId && r.shortId ? (
+                    <OwnerDealLink id={r.dealId}>{r.shortId}</OwnerDealLink>
+                  ) : (
+                    grey('No deal')
+                  ),
+              },
+              { key: 'date', header: 'Date', render: (r) => formatDate(r.createdAt) },
+            ]}
+            rows={keyed(failedEmails.rows)}
+            rowKey={(r) => r.rowKey}
+            emptyText="None"
+          />
+        </>
+      ),
+    },
+    {
+      key: 'webhook-errors',
+      title: 'Webhook errors',
+      info: `Razorpay events received in the range that failed. ${ALL_TYPES}`,
+      count: webhooks.withError,
+      shown: errors.length,
+      table: (
+        <DataTable
+          caption="Webhook errors"
+          columns={webhookColumns}
+          rows={errors}
+          rowKey={(r) => r.rowKey}
+          emptyText="None"
+        />
+      ),
+    },
+    {
+      key: 'webhooks-not-processed',
+      title: 'Webhook events not processed',
+      info: `Razorpay events received in the range more than 2 minutes ago and never handled. ${ALL_TYPES}`,
+      count: webhooks.neverProcessed,
+      shown: notProcessed.length,
+      table: (
+        <DataTable
+          caption="Webhook events not processed"
+          columns={webhookColumns}
+          rows={notProcessed}
+          rowKey={(r) => r.rowKey}
+          emptyText="None"
+        />
+      ),
+    },
+    barter(
+      'shipping-overdue',
+      'Shipping overdue',
+      'Products deals past their ship-by day with no shipment waiting or received.',
+      data.shippingOverdue,
+    ),
+    barter(
+      'products-not-received',
+      'Products not received',
+      'Deals whose latest shipment the creator marked not received.',
+      data.productsNotReceived,
+    ),
+    barter(
+      'returns-not-received',
+      'Returns not received back',
+      'Deals whose latest return the brand marked not received back.',
+      data.returnsNotReceived,
+    ),
+    barter(
+      'address-missing',
+      'Address missing after a day',
+      'Products deals more than a day after the fee was paid with no shipping address saved.',
+      data.addressMissing,
+    ),
+  ];
+}
+
+/** "8 other checks are fine", or "1 other check is fine". */
+export function fineLine(count: number): string {
+  return count === 1 ? '1 other check is fine' : `${formatCount(count)} other checks are fine`;
+}
+
+function ProblemCard({ check }: { check: HealthCheck }) {
+  return (
+    <section className="owner-check-card" aria-labelledby={`owner-check-${check.key}`}>
+      <div className="owner-check-head">
+        <h2 id={`owner-check-${check.key}`} className="owner-chart-title">
+          {check.title}
+          <InfoTip label={check.title}>{check.info}</InfoTip>
+        </h2>
+        <p className="owner-check-count">{formatCount(check.count)}</p>
+      </div>
+      {check.table}
+      {check.shown < check.count ? (
+        <p className="owner-check-note">
+          Showing the newest {formatCount(check.shown)} of {formatCount(check.count)}.
         </p>
       ) : null}
-    </div>
+    </section>
   );
 }
 
-function Lists({ data }: { data: OwnerHealthResponse }) {
-  const { openDisputes, failedPayments, notReceived, failedEmails, webhooks } = data;
-  const webhookTotal = webhooks.withError + webhooks.neverProcessed;
+/** Nothing wrong: one large "All clear" card and every check with a tick and 0. */
+function AllClearCard({ checks }: { checks: HealthCheck[] }) {
   return (
-    <>
-      <List
-        title="Open disputes"
-        total={openDisputes.total}
-        shown={openDisputes.rows.length}
-        headings={['Deal', 'Subject', 'Raised']}
-      >
-        {openDisputes.rows.map((r) => (
-          <tr key={r.dealId}>
-            <td data-label="Deal">
-              <DealLink id={r.dealId} shortId={r.shortId} />
-            </td>
-            <td data-label="Subject">{r.subject}</td>
-            <td data-label="Raised">{formatDate(r.raisedAt)}</td>
-          </tr>
+    <section className="owner-allclear-card" aria-label="All clear">
+      <p className="owner-allclear-big">
+        <span className="owner-allclear-tick" aria-hidden="true">
+          ✓
+        </span>
+        All clear
+      </p>
+      <ul className="owner-checklist">
+        {checks.map((c) => (
+          <li key={c.key}>
+            <span className="owner-allclear-tick" aria-hidden="true">
+              ✓
+            </span>
+            <span>{c.title}</span>
+            <span className="owner-checklist-count">0</span>
+          </li>
         ))}
-      </List>
-      <List
-        title="Failed fee payments"
-        total={failedPayments.total}
-        shown={failedPayments.rows.length}
-        headings={['Deal', 'Amount', 'Reason', 'Failed']}
-      >
-        {failedPayments.rows.map((r, i) => (
-          <tr key={`${r.dealId}-${i}`}>
-            <td data-label="Deal">
-              <DealLink id={r.dealId} shortId={r.shortId} />
-            </td>
-            <td data-label="Amount" className="num">
-              <Money paise={r.amountPaise} />
-            </td>
-            <td data-label="Reason">{r.reason ?? <span className="c-ink-3">None given</span>}</td>
-            <td data-label="Failed">{formatDate(r.failedAt)}</td>
-          </tr>
-        ))}
-      </List>
-      <List
-        title="Payments marked Not received"
-        total={notReceived.total}
-        shown={notReceived.rows.length}
-        headings={['Deal', 'Stage', 'Amount', 'Reason', 'Marked']}
-      >
-        {notReceived.rows.map((r, i) => (
-          <tr key={`${r.dealId}-${i}`}>
-            <td data-label="Deal">
-              <DealLink id={r.dealId} shortId={r.shortId} />
-            </td>
-            <td data-label="Stage">{r.stage === 'ADVANCE' ? 'Advance' : 'Final'}</td>
-            <td data-label="Amount" className="num">
-              <Money paise={r.amountPaise} creator={r.stage === 'ADVANCE' ? 'advance' : 'final'} />
-            </td>
-            <td data-label="Reason">{r.reason ?? <span className="c-ink-3">None given</span>}</td>
-            <td data-label="Marked">{formatDate(r.markedAt)}</td>
-          </tr>
-        ))}
-      </List>
-      {failedEmails.total > 0 ? (
-        <div className="owner-people">
-          <h3 className="hm-h3">Failed emails by provider</h3>
-          <div
-            className="owner-table-wrap"
-            role="region"
-            aria-label="Failed emails by provider"
-            tabIndex={0}
-          >
-            <table className="owner-table">
-              <thead>
-                <tr>
-                  <th scope="col">Provider</th>
-                  <th scope="col" className="num">
-                    Failed emails
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {failedEmails.byProvider.map((p) => (
-                  <tr key={p.provider ?? 'none'}>
-                    <th scope="row">{providerLabel(p.provider)}</th>
-                    <td className="num hm-num">{formatCount(p.count)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : null}
-      <List
-        title="Failed emails"
-        total={failedEmails.total}
-        shown={failedEmails.rows.length}
-        headings={['Email', 'Provider', 'Deal', 'Date']}
-      >
-        {failedEmails.rows.map((r) => (
-          <tr key={r.id}>
-            <td data-label="Email">{templateLabel(r.template)}</td>
-            <td data-label="Provider">{providerLabel(r.provider)}</td>
-            <td data-label="Deal">
-              {r.dealId && r.shortId ? (
-                <DealLink id={r.dealId} shortId={r.shortId} />
-              ) : (
-                <span className="c-ink-3">No deal</span>
-              )}
-            </td>
-            <td data-label="Date">{formatDate(r.createdAt)}</td>
-          </tr>
-        ))}
-      </List>
-      <List
-        title="Webhook events"
-        info="All deal types"
-        total={webhookTotal}
-        shown={webhooks.rows.length}
-        headings={['Event', 'Type', 'State', 'Received']}
-      >
-        {webhooks.rows.map((r) => (
-          <tr key={r.id}>
-            <td data-label="Event">
-              <span className="t-mono owner-cell-email">{r.id}</span>
-            </td>
-            <td data-label="Type">{r.eventType}</td>
-            <td data-label="State">{r.state === 'ERROR' ? 'Error' : 'Never processed'}</td>
-            <td data-label="Received">{formatDate(r.receivedAt)}</td>
-          </tr>
-        ))}
-      </List>
-    </>
+      </ul>
+    </section>
   );
 }
 
 /**
- * Platform health (SPEC 12a): what went wrong in the range. Open disputes are always right now.
- * Webhook events are not tied to a deal, so hidden deals cannot be left out of them.
+ * The Health tab (SPEC 12a): one card for each check with a problem and one line for the rest, or
+ * one "All clear" card when nothing is wrong. Open disputes and the barter alerts are right now;
+ * the other checks are for the range.
  */
 export function OwnerHealth({ range }: { range: OwnerDateRange | null }) {
+  const router = useRouter();
+  const params = useSearchParams();
   const query = useOwnerHealth(range);
   useOwnerSessionExpiry(query.error);
-  const data = query.data;
-  return (
-    <section className="owner-section" aria-labelledby="owner-health-heading">
-      <div className="owner-section-head">
-        <h2 id="owner-health-heading" className="hm-h3">
-          Platform health
-        </h2>
-        <p className="hm-small">
-          By the date it happened. Dates in India Standard Time. Open disputes are always right now.
-          Hidden deals are left out, except from webhook events, which are not tied to a deal.
-        </p>
+  if (query.isError) {
+    return (
+      <LoadError
+        title="We could not load platform health"
+        error={query.error}
+        onRetry={() => void query.refetch()}
+      />
+    );
+  }
+  if (!query.data) {
+    return (
+      <div
+        className="owner-chart-card"
+        role="status"
+        aria-busy="true"
+        aria-label="Loading platform health"
+      >
+        <div className="owner-skeleton-block" />
       </div>
-      {query.isError ? (
-        <LoadError
-          title="We could not load platform health"
-          error={query.error}
-          onRetry={() => void query.refetch()}
-        />
-      ) : !data ? (
-        <div
-          className="owner-cards"
-          role="status"
-          aria-busy="true"
-          aria-label="Loading platform health"
-        >
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="owner-card">
-              <Skeleton className="h-4 w-2/3" />
-              <Skeleton className="mt-2 h-7 w-1/2" />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <>
-          <dl className="owner-cards">
-            <Card
-              label="Open disputes"
-              hint="Right now, not the range"
-              value={data.openDisputes.total}
-            />
-            <Card
-              label="Failed fee payments"
-              hint="A fee payment that failed, or a duplicate to refund"
-              value={data.failedPayments.total}
-            />
-            <Card
-              label="Marked Not received"
-              hint="Creators who said a payment did not arrive"
-              value={data.notReceived.total}
-            />
-            <Card
-              label="Failed emails"
-              hint="Emails that could not be sent"
-              value={data.failedEmails.total}
-            />
-            <Card
-              label="Webhook events with an error"
-              hint={`Razorpay events that failed (newest ${OWNER_HEALTH_ROWS_SHOWN} listed)`}
-              value={data.webhooks.withError}
-            />
-            <Card
-              label="Webhook events never processed"
-              hint="Received over 2 minutes ago, not handled"
-              value={data.webhooks.neverProcessed}
-            />
-          </dl>
-          <Lists data={data} />
-        </>
-      )}
-    </section>
+    );
+  }
+  const checks = healthChecks(query.data, (id) => router.push(ownerDealHref(id, params)));
+  const problems = checks.filter((c) => c.count > 0);
+  if (problems.length === 0) return <AllClearCard checks={checks} />;
+  const fine = checks.length - problems.length;
+  return (
+    <>
+      {problems.map((c) => (
+        <ProblemCard key={c.key} check={c} />
+      ))}
+      {fine > 0 ? (
+        <p className="owner-fine-line">
+          <span className="owner-allclear-tick" aria-hidden="true">
+            ✓
+          </span>
+          {fineLine(fine)}
+        </p>
+      ) : null}
+    </>
   );
 }

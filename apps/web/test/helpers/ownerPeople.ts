@@ -24,9 +24,11 @@ export const OWNER_PEOPLE_EMPTY = {
       active30Days: 0,
       billingAdded: 0,
       gstinAdded: 0,
+      postedDeal: 0,
       byBillingState: [],
     },
     months: [],
+    series: { bucket: 'month', points: [] },
   },
   'GET /owner/in-progress': {
     groups: [
@@ -42,13 +44,19 @@ export const OWNER_PEOPLE_EMPTY = {
     totalOwedPaise: 0,
   },
   'GET /owner/health': {
+    kind: 'ALL',
     range: { from: null, to: null },
     openDisputes: { total: 0, rows: [] },
     failedPayments: { total: 0, rows: [] },
     notReceived: { total: 0, rows: [] },
     failedEmails: { total: 0, byProvider: [], rows: [] },
     webhooks: { withError: 0, neverProcessed: 0, rows: [] },
+    shippingOverdue: { total: 0, rows: [] },
+    productsNotReceived: { total: 0, rows: [] },
+    returnsNotReceived: { total: 0, rows: [] },
+    addressMissing: { total: 0, rows: [] },
   },
+  'GET /owner/attention': { kind: 'ALL', items: [] },
   'GET /owner/funnel': {
     range: { from: null, to: null },
     stages: [
@@ -73,14 +81,6 @@ export const OWNER_PEOPLE_EMPTY = {
       revisionRequestsPerDeal: null,
       daysBetweenStages: [],
     },
-  },
-  'GET /owner/leaderboards': {
-    range: { from: null, to: null },
-    brandsBySpend: [],
-    brandsByDeals: [],
-    creatorsByEarnings: [],
-    creatorsByCompletedDeals: [],
-    citiesByCompletedDeals: [],
   },
   'GET /owner/creators': { items: [], nextCursor: null, total: 0 },
   'GET /owner/brands': { items: [], nextCursor: null, total: 0 },

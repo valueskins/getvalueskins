@@ -1,9 +1,15 @@
 import {
   OWNER_AGE_BANDS,
   OWNER_FOLLOWER_BANDS,
+  OWNER_NOT_GIVEN,
+  OWNER_OTHER_CITIES,
   OWNER_USERS_PAGE,
   currentAge,
   owedPaise,
+  ownerBucketKeys,
+  ownerRangeDays,
+  ownerSeriesBucket,
+  todayIST,
   type OwnerBand,
   type OwnerBrandListQuery,
   type OwnerBrandListResponse,
@@ -35,6 +41,7 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import { escapeLike } from '../admin/dealActivity.js';
+import { AppError } from '../errors/AppError.js';
 import { db } from '../db/client.js';
 import { applications, brandBilling, deals, users } from '../db/schema/index.js';
 import { decodeCursor, encodeCursor } from '../deals/cursor.js';
@@ -44,6 +51,7 @@ import { notHiddenFromOwner } from './hidden.js';
 import { kindCondition } from './kind.js';
 import { istMonthOf, monthsBetween, ownerRangeInstants } from './range.js';
 import { toSafeInteger } from './summary.js';
+import { bucketOf } from './trends.js';
 
 /** How many cities the creators breakdown names before it groups the rest (SPEC 12a). */
 const TOP_CITIES = 15;
@@ -166,8 +174,8 @@ async function creatorBreakdowns(range: OwnerDateRange | null, now: Date, total:
   const withCity = cityRows.reduce((sum, r) => sum + r.n, 0);
   const byCity = [
     ...cityItems,
-    ...(otherCities > 0 ? [{ label: 'Other cities', count: otherCities }] : []),
-    ...(total - withCity > 0 ? [{ label: 'Not given', count: total - withCity }] : []),
+    ...(otherCities > 0 ? [{ label: OWNER_OTHER_CITIES, count: otherCities }] : []),
+    ...(total - withCity > 0 ? [{ label: OWNER_NOT_GIVEN, count: total - withCity }] : []),
   ];
 
   const genders = [
@@ -181,8 +189,8 @@ async function creatorBreakdowns(range: OwnerDateRange | null, now: Date, total:
   return {
     upiSaved: toSafeInteger(counts.upiSaved ?? 0),
     byCity,
-    byGender: [...genders, { label: 'Not given', count: total - withGender }],
-    byAge: bandItems(counts, 'age:', OWNER_AGE_BANDS, total, 'Not given'),
+    byGender: [...genders, { label: OWNER_NOT_GIVEN, count: total - withGender }],
+    byAge: bandItems(counts, 'age:', OWNER_AGE_BANDS, total, OWNER_NOT_GIVEN),
     byFollowers: bandItems(counts, 'followers:', OWNER_FOLLOWER_BANDS, total, 'Not known'),
   };
 }
@@ -196,6 +204,10 @@ async function brandBreakdowns(range: OwnerDateRange | null, total: number) {
       ),
       gstinAdded: liveCount(
         sql`exists (select 1 from ${brandBilling} where ${brandBilling.userId} = ${users.id} and ${brandBilling.gstin} is not null)`,
+      ),
+      // Written out with aliases: a deals subquery inside a users query must not leave a column bare.
+      postedDeal: liveCount(
+        sql`exists (select 1 from deals d where d.brand_id = "users"."id" and d.published_at is not null and not exists (select 1 from owner_hidden_deals h where h.deal_id = d.id))`,
       ),
     })
     .from(users)
@@ -213,6 +225,7 @@ async function brandBreakdowns(range: OwnerDateRange | null, total: number) {
   return {
     billingAdded: toSafeInteger(row?.billingAdded ?? 0),
     gstinAdded: toSafeInteger(row?.gstinAdded ?? 0),
+    postedDeal: toSafeInteger(row?.postedDeal ?? 0),
     byBillingState: [
       ...stateRows.map((r) => ({ label: r.state, count: r.n })),
       ...(total - withBilling > 0 ? [{ label: 'No billing yet', count: total - withBilling }] : []),
@@ -260,6 +273,7 @@ export async function ownerUsersSummary(
 
   const currentMonth = istMonthOf(now);
   const firstAt = first?.at ? new Date(first.at) : null;
+  const series = await signupSeries(range, firstAt, now);
   const firstMonth = range ? range.from.slice(0, 7) : firstAt ? istMonthOf(firstAt) : null;
   const lastMonth =
     range && range.to.slice(0, 7) < currentMonth ? range.to.slice(0, 7) : currentMonth;
@@ -282,6 +296,95 @@ export async function ownerUsersSummary(
           brands: perMonth.get(month)?.brands ?? 0,
         }))
       : [],
+    series,
+  };
+}
+
+/**
+ * Sign-ups per day, week or month (the money series' rule, SPEC 12a), with empty ones as 0. All
+ * time runs from the first sign-up to today. Deleted accounts are not counted.
+ */
+async function signupSeries(
+  range: OwnerDateRange | null,
+  firstAt: Date | null,
+  now: Date,
+): Promise<OwnerUsersSummaryResponse['series']> {
+  const span = range ?? (firstAt ? { from: todayIST(firstAt), to: todayIST(now) } : null);
+  if (!span) return { bucket: 'month', points: [] };
+  const bucket = ownerSeriesBucket(ownerRangeDays(span));
+  const key = bucketOf(users.createdAt, bucket);
+  const instants = ownerRangeInstants(span)!;
+  const rows = await db
+    .select({ key, role: users.role, n: count() })
+    .from(users)
+    .where(
+      and(
+        inArray(users.role, ['CREATOR', 'BRAND']),
+        live,
+        gte(users.createdAt, instants.start),
+        lt(users.createdAt, instants.end),
+      ),
+    )
+    .groupBy(key, users.role);
+  const byKey = new Map<string, { creators: number; brands: number }>();
+  for (const r of rows) {
+    const entry = byKey.get(r.key) ?? { creators: 0, brands: 0 };
+    if (r.role === 'CREATOR') entry.creators = r.n;
+    else entry.brands = r.n;
+    byKey.set(r.key, entry);
+  }
+  return {
+    bucket,
+    points: ownerBucketKeys(span, bucket).map((start) => ({
+      start,
+      creators: byKey.get(start)?.creators ?? 0,
+      brands: byKey.get(start)?.brands ?? 0,
+    })),
+  };
+}
+
+/**
+ * The deal figure a people list is ranked by (SPEC 12a), for the user of the row, following the
+ * deal type and leaving hidden deals out, on the same terms as `creatorFigures` and `brandFigures`.
+ * Written with aliases, because it runs inside a query on `users`.
+ */
+function rankValue(sort: 'earned' | 'completed' | 'spend', kind: OwnerKindFilter): SQL<string> {
+  const ofKind = kind === 'ALL' ? sql`` : sql` and d.kind = ${kind}`;
+  const visible = sql`not exists (select 1 from owner_hidden_deals h where h.deal_id = d.id)`;
+  if (sort === 'spend') {
+    return sql<string>`coalesce((select sum(d.budget_paise) from deals d where d.brand_id = "users"."id" and d.commission_paid_at is not null and ${visible}${ofKind}), 0)`;
+  }
+  if (sort === 'earned') {
+    return sql<string>`coalesce((select sum(d.creator_amount_paise) from deals d where d.creator_id = "users"."id" and d.status = 'COMPLETED' and ${visible}${ofKind}), 0)`;
+  }
+  return sql<string>`(select count(*) from deals d where d.creator_id = "users"."id" and d.status = 'COMPLETED' and ${visible}${ofKind})`;
+}
+
+/**
+ * The order and the page condition of a people list. Newest is `users.id` descending (UUID version
+ * 7). A ranked list is the figure descending, then the id, with the figure in the cursor.
+ */
+function listOrder(
+  sort: 'newest' | 'earned' | 'completed' | 'spend',
+  kind: OwnerKindFilter,
+  rawCursor: string | undefined,
+) {
+  const after = rawCursor ? decodeCursor(rawCursor, { needsTime: false }) : null;
+  if (sort === 'newest') {
+    return {
+      value: null,
+      orderBy: [desc(users.id)],
+      after: after ? lt(users.id, after.i) : undefined,
+    };
+  }
+  if (after && after.v === undefined) throw new AppError('INVALID_CURSOR', 400, 'Invalid cursor');
+  const value = rankValue(sort, kind);
+  return {
+    value,
+    orderBy: [sql`${value} desc`, desc(users.id)],
+    after: after
+      ? sql`(${value} < ${after.v}::bigint or (${value} = ${after.v}::bigint and "users"."id" < ${after.i}::uuid))`
+      : undefined,
   };
 }
 
@@ -307,9 +410,9 @@ export async function listOwnerCreators(
   if (query.onboarded === 'true') filters.push(isNotNull(users.onboardingCompletedAt));
   if (query.onboarded === 'false') filters.push(isNull(users.onboardingCompletedAt));
   const where = listWhere('CREATOR', query, filters);
-
-  const after = query.cursor ? decodeCursor(query.cursor, { needsTime: false }) : null;
-  const pageWhere = after ? and(where, lt(users.id, after.i)) : where;
+  const kind = ownerKindOf(query);
+  const order = listOrder(query.sort ?? 'newest', kind, query.cursor);
+  const pageWhere = order.after ? and(where, order.after) : where;
 
   const [rows, [totalRow]] = await Promise.all([
     db
@@ -330,17 +433,17 @@ export async function listOwnerCreators(
         lastActiveAt: users.lastActiveAt,
         // Only whether a UPI ID is saved: the ID itself is never selected here.
         upiSaved: upiIdSavedSql,
+        rank: order.value ?? sql<string>`null`,
       })
       .from(users)
       .where(pageWhere)
-      .orderBy(desc(users.id))
+      .orderBy(...order.orderBy)
       .limit(pageSize + 1),
     db.select({ n: count() }).from(users).where(where),
   ]);
 
   const page = rows.slice(0, pageSize);
   const ids = page.map((r) => r.id);
-  const kind = ownerKindOf(query);
   const figures = await creatorFigures(ids, kind);
   const last = page[page.length - 1];
 
@@ -371,9 +474,14 @@ export async function listOwnerCreators(
   return {
     kind,
     items,
-    nextCursor: rows.length > pageSize && last ? encodeCursor({ i: last.id }) : null,
+    nextCursor: rows.length > pageSize && last ? nextCursorOf(last) : null,
     total: totalRow?.n ?? 0,
   };
+}
+
+/** The cursor after a row: its id, and for a ranked list its figure. */
+function nextCursorOf(row: { id: string; rank: string | null }): string {
+  return encodeCursor(row.rank === null ? { i: row.id } : { i: row.id, v: String(row.rank) });
 }
 
 /**
@@ -468,9 +576,9 @@ export async function listOwnerBrands(
     );
   }
   const where = listWhere('BRAND', query, filters);
-
-  const after = query.cursor ? decodeCursor(query.cursor, { needsTime: false }) : null;
-  const pageWhere = after ? and(where, lt(users.id, after.i)) : where;
+  const kind = ownerKindOf(query);
+  const order = listOrder(query.sort ?? 'newest', kind, query.cursor);
+  const pageWhere = order.after ? and(where, order.after) : where;
 
   const [rows, [totalRow]] = await Promise.all([
     db
@@ -487,11 +595,12 @@ export async function listOwnerBrands(
         joinedAt: users.createdAt,
         onboardingCompletedAt: users.onboardingCompletedAt,
         lastActiveAt: users.lastActiveAt,
+        rank: order.value ?? sql<string>`null`,
       })
       .from(users)
       .leftJoin(brandBilling, eq(brandBilling.userId, users.id))
       .where(pageWhere)
-      .orderBy(desc(users.id))
+      .orderBy(...order.orderBy)
       .limit(pageSize + 1),
     db
       .select({ n: count() })
@@ -501,7 +610,6 @@ export async function listOwnerBrands(
   ]);
 
   const page = rows.slice(0, pageSize);
-  const kind = ownerKindOf(query);
   const figures = await brandFigures(
     page.map((r) => r.id),
     kind,
@@ -534,7 +642,7 @@ export async function listOwnerBrands(
   return {
     kind,
     items,
-    nextCursor: rows.length > pageSize && last ? encodeCursor({ i: last.id }) : null,
+    nextCursor: rows.length > pageSize && last ? nextCursorOf(last) : null,
     total: totalRow?.n ?? 0,
   };
 }

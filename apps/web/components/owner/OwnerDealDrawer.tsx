@@ -53,7 +53,7 @@ function day(date: string): string {
 }
 
 /** One group of the drawer, under a small heading (docs/DESIGN.md section 5.13). */
-function Group({ title, children }: { title: string; children: ReactNode }) {
+export function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="owner-dgroup" aria-label={title}>
       <h4 className="owner-dgroup-title">{title}</h4>
@@ -62,7 +62,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Facts({ children }: { children: ReactNode }) {
+export function Facts({ children }: { children: ReactNode }) {
   return <dl className="kv owner-dgroup-kv">{children}</dl>;
 }
 
