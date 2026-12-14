@@ -1,7 +1,7 @@
 import express from 'express';
 import request from 'supertest';
 import { RateLimiterRes } from 'rate-limiter-flexible';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { errorMiddleware } from '../../src/errors/errorMiddleware.js';
 import { createRateLimiter } from '../../src/rateLimit/factory.js';
 import { closeDb, resetDb } from '../db/testDb.js';
@@ -15,6 +15,13 @@ afterAll(async () => {
 });
 
 describe('createRateLimiter', () => {
+  it('starts no cleanup timer, which would keep the database awake', () => {
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    createRateLimiter({ points: 1, duration: 60, keyPrefix: 'test-timer', keyFn: () => 'key' });
+    expect(timers).not.toHaveBeenCalled();
+    timers.mockRestore();
+  });
+
   it('rejects with a RateLimiterRes (not an Error) once points are exhausted', async () => {
     const middleware = createRateLimiter({
       points: 1,

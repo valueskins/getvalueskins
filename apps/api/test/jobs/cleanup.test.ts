@@ -5,6 +5,7 @@ import {
   emailVerificationTokens,
   ownerLoginCodes,
   ownerSessions,
+  rateLimiterPoints,
   sessions,
   users,
 } from '../../src/db/schema/index.js';
@@ -61,6 +62,7 @@ describe('cleanup', () => {
       emailLogins: 2,
       ownerLogins: 0,
       ownerSessions: 0,
+      rateLimits: 0,
     });
     // createUserWithSession made one live session of its own.
     expect((await db.select().from(sessions)).map((s) => s.tokenHash)).toContain('live');
@@ -80,6 +82,7 @@ describe('cleanup', () => {
       emailLogins: 0,
       ownerLogins: 0,
       ownerSessions: 0,
+      rateLimits: 0,
     });
   });
 
@@ -110,5 +113,24 @@ describe('cleanup', () => {
       'o-live',
     ]);
     expect((await db.select().from(ownerSessions)).map((s) => s.tokenHash)).toEqual(['os-live']);
+  });
+
+  it('deletes rate limit rows more than an hour past their expiry, and keeps the rest', async () => {
+    const row = (key: string, expire: number | null) => ({ key, points: 1, expire });
+    await db
+      .insert(rateLimiterPoints)
+      .values([
+        row('old', after(-61 * 60 * 1000).getTime()),
+        row('just-expired', after(-60 * 1000).getTime()),
+        row('live', after(60 * 1000).getTime()),
+        row('no-expiry', null),
+      ]);
+
+    expect(await cleanupJob.run(jobCtx())).toMatchObject({ rateLimits: 1 });
+    expect((await db.select().from(rateLimiterPoints)).map((r) => r.key).sort()).toEqual([
+      'just-expired',
+      'live',
+      'no-expiry',
+    ]);
   });
 });

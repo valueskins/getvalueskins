@@ -11,7 +11,7 @@ afterAll(closeDb);
 
 /** The schedule table of SPEC 14. */
 const EXPECTED: Record<string, string> = {
-  'webhook-sweeper': '*/10 * * * *',
+  'webhook-sweeper': '0 */1 * * *',
   'instagram-refresh': '15 8 * * *',
   'fee-reminder': '0 10 * * *',
   'payment-due-reminder': '0 10 * * *',
