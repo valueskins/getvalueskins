@@ -21,6 +21,9 @@ function buildLimiter(opts: Omit<RateLimiterOptions, 'keyFn'>): RateLimiterPostg
     storeClient: pool,
     tableName: 'rate_limiter_points',
     tableCreated: true,
+    // The library's own cleanup runs a DELETE every 5 minutes for every limiter. That alone keeps
+    // the free Neon database awake (docs/DEPLOYMENT.md section 21.8). The daily cleanup job does it.
+    clearExpiredByTimeout: false,
     points: opts.points,
     duration: opts.duration,
     blockDuration: opts.blockDuration,

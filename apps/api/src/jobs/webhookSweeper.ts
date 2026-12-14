@@ -23,7 +23,7 @@ function routeHandlers(ctx: JobContext): WebhookHandlerRegistry {
 }
 
 /**
- * Every 10 minutes: processes the webhook events that were stored but never processed (SPEC 7.3,
+ * Every hour: processes the webhook events that were stored but never processed (SPEC 7.3,
  * 14). The webhook route answers 200 and then processes the event in the background, so a restart in
  * between leaves `processed_at` empty, and Razorpay does not send the same event id again. This
  * picks up the rows with no `processed_at` and no `error` that are more than 2 minutes old, oldest
@@ -37,7 +37,8 @@ export function createWebhookSweeperJob(
 ): JobDefinition {
   return {
     name: 'webhook-sweeper',
-    schedule: '*/10 * * * *',
+    // Not more often: each run wakes the free Neon database for at least 5 minutes.
+    schedule: '0 */1 * * *',
     description:
       'Process webhook events that were stored but never processed, because the API stopped after answering 200',
     async run(ctx): Promise<JobCounts> {
